@@ -1980,6 +1980,49 @@
    ]
   },
   {
+   "key": "sanctuary-rudra-challenge",
+   "category": "성역",
+   "categoryOrd": 3,
+   "name": "심연의 재련 : 루드라 챌린지",
+   "variantType": "all",
+   "bosses": [
+    {
+     "index": 1,
+     "name": "영겁의 루드라"
+    },
+    {
+     "index": 2,
+     "name": "심연의 날개 케투"
+    },
+    {
+     "index": 3,
+     "name": "이격의 라후"
+    }
+   ],
+   "variants": [
+    {
+     "label": "전체",
+     "dungeonId": 600084,
+     "difficulty": null,
+     "stage": null,
+     "mobs": [
+      [
+       2301079,
+       1
+      ],
+      [
+       2301072,
+       2
+      ],
+      [
+       2301071,
+       3
+      ]
+     ]
+    }
+   ]
+  },
+  {
    "key": "sanctuary-corrupted-purification-site",
    "category": "성역",
    "categoryOrd": 3,
