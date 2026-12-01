@@ -41717,5 +41717,75 @@
     "code": 2350315,
     "name": "크로메데의 욕망",
     "boss": true
+  },
+  {
+    "code": 2301047,
+    "name": "루드라 추종 드라칸",
+    "boss": false
+  },
+  {
+    "code": 2301048,
+    "name": "루드라 추종 야수",
+    "boss": false
+  },
+  {
+    "code": 2301049,
+    "name": "루드라 추종 마법병",
+    "boss": false
+  },
+  {
+    "code": 2301069,
+    "name": "루드라 추종 장교",
+    "boss": false
+  },
+  {
+    "code": 2301071,
+    "name": "이격의 라후",
+    "boss": true
+  },
+  {
+    "code": 2301072,
+    "name": "심연의 날개 케투",
+    "boss": true
+  },
+  {
+    "code": 2301073,
+    "name": "중앙 심연 융합로",
+    "boss": true
+  },
+  {
+    "code": 2301074,
+    "name": "심연 보조 융합로",
+    "boss": false
+  },
+  {
+    "code": 2301075,
+    "name": "레이저",
+    "boss": false
+  },
+  {
+    "code": 2301076,
+    "name": "레이저",
+    "boss": false
+  },
+  {
+    "code": 2301077,
+    "name": "심연 보조 융합로",
+    "boss": false
+  },
+  {
+    "code": 2301078,
+    "name": "심연 보조 융합로",
+    "boss": false
+  },
+  {
+    "code": 2301079,
+    "name": "영겁의 루드라",
+    "boss": true
+  },
+  {
+    "code": 2921798,
+    "name": "심연 포식자",
+    "boss": false
   }
 ]

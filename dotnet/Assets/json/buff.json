@@ -35492,16 +35492,16 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_GL_SKILL_008",
     "icon_view": true,
-    "summary": "방어력 감소, 받는 치유량 감소, 생명력 물약 회복량 감소",
-    "effect": "방어력 <desc_point>{abe:1108000011:value02:divide100abs}%</> 감소\n받는 치유량 <desc_point>{abe:1108000012:value02:divide100}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1108000013:value02:divide100abs}%</> 감소"
+    "summary": "방어력 감소, 받는 치유량 감소, 생명력 물약 회복량 감소, 생명력 흡수량 감소",
+    "effect": "방어력 <desc_point>{abe:1108000011:value02:divide100abs}%</> 감소\n받는 치유량 <desc_point>{abe:1108000012:value02:divide100}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1108000013:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1108000014:value02:divide100abs}%</> 감소"
   },
   "110800101": {
     "name": "칼날 날리기",
     "type": "DeBuff",
     "icon": "Skill/ICON_GL_SKILL_008",
     "icon_view": true,
-    "summary": "방어력 감소, 받는 치유량 감소, 생명력 물약 회복량 감소",
-    "effect": "방어력 <desc_point>{abe:1108001011:value02:divide100abs}%</> 감소\n받는 치유량 <desc_point>{abe:1108001012:value02:divide100}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1108001013:value02:divide100abs}%</> 감소"
+    "summary": "방어력 감소, 받는 치유량 감소, 생명력 물약 회복량 감소, 생명력 흡수량 감소",
+    "effect": "방어력 <desc_point>{abe:1108001011:value02:divide100abs}%</> 감소\n받는 치유량 <desc_point>{abe:1108001012:value02:divide100}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1108001013:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1108001014:value02:divide100abs}%</> 감소"
   },
   "111000071": {
     "name": "광분",
@@ -37548,8 +37548,8 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_AS_SKILL_Passive_003",
     "icon_view": true,
-    "summary": "받는 치유량, 생명력 물약 회복량 감소, 중독 상태",
-    "effect": "받는 치유량 <desc_point>{abe:1373000713:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1373000714:value02:divide100abs}%</> 감소\n지속 피해"
+    "summary": "받는 치유량, 생명력 물약 회복량 및 생명력 흡수량 감소, 중독 상태",
+    "effect": "받는 치유량 <desc_point>{abe:1373000713:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1373000714:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1373000715:value02:divide100abs}%</> 감소\n지속 피해"
   },
   "137400001": {
     "name": "배후 강타",
@@ -37636,16 +37636,16 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_Common_Abnormal_Bleed",
     "icon_view": true,
-    "summary": "출혈 상태, 받는 치유량, 생명력 물약 회복량 감소",
-    "effect": "지속 피해를 입는 출혈 상태\n받는 치유량 <desc_point>{abe:1405000013:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1405000014:value02:divide100abs}%</> 감소"
+    "summary": "출혈 상태, 받는 치유량, 생명력 물약 회복량, 생명력 흡수량 감소",
+    "effect": "지속 피해를 입는 출혈 상태\n받는 치유량 <desc_point>{abe:1405000013:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1405000014:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1405000015:value02:divide100abs}%</> 감소"
   },
   "140500002": {
     "name": "출혈",
     "type": "DeBuff",
     "icon": "Skill/ICON_Common_Abnormal_Bleed",
     "icon_view": true,
-    "summary": "출혈 상태, 받는 치유량, 생명력 물약 회복량 감소",
-    "effect": "지속 피해를 입는 출혈 상태\n받는 치유량 <desc_point>{abe:1405000013:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1405000014:value02:divide100abs}%</> 감소"
+    "summary": "출혈 상태, 받는 치유량, 생명력 물약 회복량, 생명력 흡수량 감소",
+    "effect": "지속 피해를 입는 출혈 상태\n받는 치유량 <desc_point>{abe:1405000013:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1405000014:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1405000015:value02:divide100abs}%</> 감소"
   },
   "140500071": {
     "name": "None",
@@ -37668,16 +37668,16 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_Common_Abnormal_Bleed",
     "icon_view": true,
-    "summary": "출혈 상태, 받는 치유량, 생명력 물약 회복량 감소",
-    "effect": "지속 피해를 입는 출혈 상태\n받는 치유량 <desc_point>{abe:1405000013:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1405000014:value02:divide100abs}%</> 감소"
+    "summary": "출혈 상태, 받는 치유량, 생명력 물약 회복량, 생명력 흡수량 감소",
+    "effect": "지속 피해를 입는 출혈 상태\n받는 치유량 <desc_point>{abe:1405000013:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1405000014:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1405000015:value02:divide100abs}%</> 감소"
   },
   "140500202": {
     "name": "출혈",
     "type": "DeBuff",
     "icon": "Skill/ICON_Common_Abnormal_Bleed",
     "icon_view": true,
-    "summary": "출혈 상태, 받는 치유량, 생명력 물약 회복량 감소",
-    "effect": "지속 피해를 입는 출혈 상태\n받는 치유량 <desc_point>{abe:1405000013:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1405000014:value02:divide100abs}%</> 감소"
+    "summary": "출혈 상태, 받는 치유량, 생명력 물약 회복량, 생명력 흡수량 감소",
+    "effect": "지속 피해를 입는 출혈 상태\n받는 치유량 <desc_point>{abe:1405000013:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1405000014:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1405000015:value02:divide100abs}%</> 감소"
   },
   "140600001": {
     "name": "홍염",
@@ -38964,8 +38964,8 @@
     "type": "Passive",
     "icon": "Skill/ICON_SO_SKILL_Passive_003",
     "icon_view": false,
-    "summary": "둔화 대상 추가 피해",
-    "effect": "둔화 대상 공격 시 50% 확률로 추가 피해"
+    "summary": "둔화 및 동상 대상 추가 피해, 냉기 효과 부여",
+    "effect": "둔화 및 동상 대상 공격 시 50% 확률로 추가 피해 및 냉기 효과 부여"
   },
   "157400001": {
     "name": "불꽃의 로브",
@@ -40796,32 +40796,32 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_EL_SKILL_014",
     "icon_view": true,
-    "summary": "지속적인 피해, 정령성에게 주는 피해 감소, 받는 치유량 및 생명력 물약 회복량 감소",
-    "effect": "1초 간격으로 지속 피해\n정령성에게 주는 피해 10% 감소\n받는 치유량 {abe:1614000013:value02:divide100abs}% 감소\n생명력 물약 회복량 {abe:1614000014:value02:divide100abs}% 감소"
+    "summary": "지속적인 피해, 정령성에게 주는 피해 감소, 받는 치유량 및 생명력 물약 회복량 감소, 생명력 흡수량 감소",
+    "effect": "1초 간격으로 지속 피해\n정령성에게 주는 피해 10% 감소\n받는 치유량 <desc_point>{abe:1614000013:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1614000014:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1614000015:value02:divide100abs}%</> 감소"
   },
   "161400003": {
     "name": "저주",
     "type": "DeBuff",
     "icon": "Skill/ICON_EL_SKILL_014",
     "icon_view": true,
-    "summary": "지속적인 피해, 정령성에게 주는 피해 감소, 받는 치유량 및 생명력 물약 회복량 감소",
-    "effect": "1초 간격으로 지속 피해\n정령성에게 주는 피해 10% 감소\n받는 치유량 {abe:1614000013:value02:divide100abs}% 감소\n생명력 물약 회복량 {abe:1614000014:value02:divide100abs}% 감소"
+    "summary": "지속적인 피해, 정령성에게 주는 피해 감소, 받는 치유량 및 생명력 물약 회복량 감소, 생명력 흡수량 감소",
+    "effect": "1초 간격으로 지속 피해\n정령성에게 주는 피해 10% 감소\n받는 치유량 <desc_point>{abe:1614000013:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1614000014:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1614000015:value02:divide100abs}%</> 감소"
   },
   "161400005": {
     "name": "저주",
     "type": "DeBuff",
     "icon": "Skill/ICON_EL_SKILL_014",
     "icon_view": true,
-    "summary": "지속적인 피해, 정령성에게 주는 피해 감소, 받는 치유량 및 생명력 물약 회복량 감소",
-    "effect": "1초 간격으로 지속 피해\n정령성에게 주는 피해 10% 감소\n받는 치유량 {abe:1614000013:value02:divide100abs}% 감소\n생명력 물약 회복량 {abe:1614000014:value02:divide100abs}% 감소"
+    "summary": "지속적인 피해, 정령성에게 주는 피해 감소, 받는 치유량 및 생명력 물약 회복량 감소, 생명력 흡수량 감소",
+    "effect": "1초 간격으로 지속 피해\n정령성에게 주는 피해 10% 감소\n받는 치유량 <desc_point>{abe:1614000013:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1614000014:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1614000015:value02:divide100abs}%</> 감소"
   },
   "161400007": {
     "name": "저주",
     "type": "DeBuff",
     "icon": "Skill/ICON_EL_SKILL_014",
     "icon_view": true,
-    "summary": "지속적인 피해, 정령성에게 주는 피해 감소, 받는 치유량 및 생명력 물약 회복량 감소",
-    "effect": "1초 간격으로 지속 피해\n정령성에게 주는 피해 10% 감소\n받는 치유량 {abe:1614000013:value02:divide100abs}% 감소\n생명력 물약 회복량 {abe:1614000014:value02:divide100abs}% 감소"
+    "summary": "지속적인 피해, 정령성에게 주는 피해 감소, 받는 치유량 및 생명력 물약 회복량 감소, 생명력 흡수량 감소",
+    "effect": "1초 간격으로 지속 피해\n정령성에게 주는 피해 10% 감소\n받는 치유량 <desc_point>{abe:1614000013:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1614000014:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1614000015:value02:divide100abs}%</> 감소"
   },
   "161500001": {
     "name": "부식",
@@ -42004,24 +42004,24 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_CL_SKILL_030",
     "icon_view": true,
-    "summary": "지속 피해 상태, 받는 치유량 감소, 생명력 물약 회복량 감소",
-    "effect": "지속 피해\n받는 치유량 <desc_point>{abe:1730000011:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1730000013:value02:divide100abs}%</> 감소"
+    "summary": "지속 피해 상태, 받는 치유량 감소, 생명력 물약 회복량 감소, 생명력 흡수량 감소",
+    "effect": "지속 피해\n받는 치유량 <desc_point>{abe:1730000011:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1730000013:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1730000014:value02:divide100abs}%</> 감소"
   },
   "173000301": {
     "name": "파멸의 목소리",
     "type": "DeBuff",
     "icon": "Skill/ICON_CL_SKILL_030",
     "icon_view": true,
-    "summary": "지속 피해 상태, 받는 치유량 감소, 생명력 물약 회복량 감소, 치명타 저항 감소",
-    "effect": "지속 피해\n받는 치유량 <desc_point>{abe:1730000011:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1730000013:value02:divide100abs}%</> 감소\n치명타 저항 <desc_point>{abe:1730003014:value02:noneabs}</> 감소"
+    "summary": "지속 피해 상태, 받는 치유량 감소, 생명력 물약 회복량 감소, 생명력 흡수량 감소, 치명타 저항 감소",
+    "effect": "지속 피해\n받는 치유량 <desc_point>{abe:1730000011:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1730000013:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1730000014:value02:divide100abs}%</> 감소\n치명타 저항 <desc_point>{abe:1730003014:value02:noneabs}</> 감소"
   },
   "173000401": {
     "name": "파멸의 목소리",
     "type": "DeBuff",
     "icon": "Skill/ICON_CL_SKILL_030",
     "icon_view": true,
-    "summary": "지속 피해 상태, 받는 치유량 감소, 생명력 물약 회복량 감소, 치명타 저항 감소",
-    "effect": "지속 피해\n받는 치유량 <desc_point>{abe:1730000011:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1730000013:value02:divide100abs}%</> 감소\n치명타 저항 <desc_point>{abe:1730003014:value02:noneabs}</> 감소"
+    "summary": "지속 피해 상태, 받는 치유량 감소, 생명력 물약 회복량 감소, 생명력 흡수량 감소, 치명타 저항 감소",
+    "effect": "지속 피해\n받는 치유량 <desc_point>{abe:1730000011:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1730000013:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1730000014:value02:divide100abs}%</> 감소\n치명타 저항 <desc_point>{abe:1730003014:value02:noneabs}</> 감소"
   },
   "173900002": {
     "name": "소환 부활",
@@ -42397,15 +42397,15 @@
     "icon": "Skill/ICON_CL_SKILL_Passive_006",
     "icon_view": false,
     "summary": "공격 적중 시 일정 확률로 대상 회복 감소",
-    "effect": "공격 적중 시 7%의 확률로 대상의 받는 치유량 및 생명력 물약 회복량 <desc_point>{abe:1776000111:value02:divide100}%</> 감소"
+    "effect": "공격 적중 시 7%의 확률로 대상의 받는 치유량 및 생명력 물약 회복량 <desc_point>{abe:1776000111:value02:divide100}%</>만큼, 생명력 흡수량 <chat_combat>{abe:1776000113:value02:divide100abs}%</>만큼 감소"
   },
   "177600011": {
     "name": "회복 차단",
     "type": "DeBuff",
     "icon": "Skill/ICON_CL_SKILL_Passive_006",
     "icon_view": true,
-    "summary": "받는 치유량 및 생명력 물약 회복량 감소",
-    "effect": "받는 치유량 및 생명력 물약 회복량 <desc_point>{abe:1776000111:value02:divide100}%</> 감소"
+    "summary": "받는 치유량 및 생명력 물약 회복량, 생명력 흡수량 감소",
+    "effect": "받는 치유량 및 생명력 물약 회복량 <desc_point>{abe:1776000111:value02:divide100}%</> 감소\n생명력 흡수량 <chat_combat>{abe:1776000113:value02:divide100abs}%</>감소"
   },
   "177700001": {
     "name": "집중의 기도",
@@ -42476,8 +42476,8 @@
     "type": "Passive",
     "icon": "Skill/ICON_CL_SKILL_Passive_010",
     "icon_view": false,
-    "summary": "공격 적중 시 자신 및 파티원 생명력 회복",
-    "effect": "공격 적중 시 자신 및 파티원 생명력 <desc_point>{se_dmg:1780000111:SkillUIHPHealMin:total}~{se_dmg:1780000111:SkillUIHPHealMax:total}</> 회복"
+    "summary": "공격 적중 시 자신 및 파티원 생명력 회복, 자신의 모든 속성 피해 증폭 증가",
+    "effect": "공격 적중 시 자신 및 파티원 생명력 <desc_point>{se_dmg:1780000111:SkillUIHPHealMin:total}~{se_dmg:1780000111:SkillUIHPHealMax:total}</> 회복\n공격 적중 시 자신의 모든 속성 피해 증폭 <desc_point>{abe:1780001111:value02:divide100}%</> 증가"
   },
   "180000001": {
     "name": "None",
@@ -42916,8 +42916,8 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_CH_SKILL_033",
     "icon_view": true,
-    "summary": "받는 치유량 및 생명력 물약 회복량 감소",
-    "effect": "받는 치유량 및 생명력 물약 회복량 <desc_point>{abe:1833003011:value02:divide100abs}%</> 감소"
+    "summary": "받는 치유량 감소, 생명력 물약 회복량 감소, 생명력 흡수 감소",
+    "effect": "받는 치유량 및 생명력 물약 회복량 <desc_point>{abe:1833003011:value02:divide100abs}%</> 감소\n생명력 흡수 <desc_point>{abe:1833003013:value02:divide100abs}%</> 감소"
   },
   "184200001": {
     "name": "수호의 축복",
@@ -43620,8 +43620,8 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_GT_SKILL_032",
     "icon_view": true,
-    "summary": "받는 치유량 및 생명력 물약 회복량 감소",
-    "effect": "받는 치유량 {abe:1932000011:value02:divide100}% 감소\n생명력 물약 회복량 {abe:1932000012:value02:divide100abs}% 감소"
+    "summary": "받는 치유량, 생명력 물약 회복량, 생명력 흡수량 감소",
+    "effect": "받는 치유량 {abe:1932000011:value02:divide100}% 감소\n생명력 물약 회복량 {abe:1932000012:value02:divide100abs}% 감소\n생명력 흡수 {abe:1932000013:value02:divide100abs}% 감소"
   },
   "193300001": {
     "name": "분신",
@@ -43820,8 +43820,8 @@
     "type": "Passive",
     "icon": "Skill/ICON_GT_SKILL_Passive_007",
     "icon_view": false,
-    "summary": "최대 분노 증가, [폭주 상태] 분노 소모량 감소",
-    "effect": "최대 분노 <chat_combat>{abe:1977000011:value02}</> 증가\n[폭주 상태] 중 소모되는 분노량 감소"
+    "summary": "최대 분노 증가, 비전투 분노 자연 회복 증가, [폭주 상태] 분노 소모량 감소",
+    "effect": "최대 분노 <chat_combat>{abe:1977000011:value02}</> 증가\n비전투 분노 자연 회복 100 증가\n[폭주 상태] 중 소모되는 분노량 감소"
   },
   "197800001": {
     "name": "충격타",
@@ -47108,16 +47108,16 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_TE_SKILL_025",
     "icon_view": true,
-    "summary": "방어력, 받는 치유량, 생명력 물약 회복량 감소",
-    "effect": "방어력 <desc_point>{abe:1227003021:value02:divide100abs}%</> 감소\n받는 치유량 <desc_point>{abe:1227003022:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1227003023:value02:divide100abs}%</> 감소"
+    "summary": "방어력, 받는 치유량, 생명력 물약 회복량 및 생명력 흡수량 감소",
+    "effect": "방어력 <desc_point>{abe:1227003021:value02:divide100abs}%</> 감소\n받는 치유량 <desc_point>{abe:1227003022:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1227003023:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1227003014:value02:divide100abs}%</> 감소"
   },
   "122700302": {
     "name": "쇠약",
     "type": "DeBuff",
     "icon": "Skill/ICON_TE_SKILL_025",
     "icon_view": true,
-    "summary": "방어력, 받는 치유량, 생명력 물약 회복량 감소",
-    "effect": "방어력 <desc_point>{abe:1227003021:value02:divide100abs}%</> 감소\n받는 치유량 <desc_point>{abe:1227003022:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1227003023:value02:divide100abs}%</> 감소"
+    "summary": "방어력, 받는 치유량, 생명력 물약 회복량 및 생명력 흡수량 감소",
+    "effect": "방어력 <desc_point>{abe:1227003021:value02:divide100abs}%</> 감소\n받는 치유량 <desc_point>{abe:1227003022:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1227003023:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1227003014:value02:divide100abs}%</> 감소"
   },
   "123200005": {
     "name": "네자칸의 방패",
@@ -47372,8 +47372,8 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_SO_SKILL_004",
     "icon_view": true,
-    "summary": "받는 치유량 감소, 생명력 물약 회복량 감소",
-    "effect": "받는 치유량 <desc_point>{abe:1504003711:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1504003712:value02:divide100abs}%</> 감소"
+    "summary": "받는 치유량 감소, 생명력 물약 회복량 감소, 생명력 흡수량 감소",
+    "effect": "받는 치유량 <desc_point>{abe:1504003711:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1504003712:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1504003713:value02:divide100abs}%</> 감소"
   },
   "150600261": {
     "name": "화염",
@@ -48060,24 +48060,24 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_CL_SKILL_030",
     "icon_view": true,
-    "summary": "지속 피해 상태, 받는 치유량 감소, 생명력 물약 회복량 감소",
-    "effect": "지속 피해\n받는 치유량 <desc_point>{abe:1730000011:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1730000013:value02:divide100abs}%</> 감소"
+    "summary": "지속 피해 상태, 받는 치유량 감소, 생명력 물약 회복량 감소, 생명력 흡수량 감소",
+    "effect": "지속 피해\n받는 치유량 <desc_point>{abe:1730000011:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1730000013:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1730000014:value02:divide100abs}%</> 감소"
   },
   "173000201": {
     "name": "파멸의 목소리",
     "type": "DeBuff",
     "icon": "Skill/ICON_CL_SKILL_030",
     "icon_view": true,
-    "summary": "지속 피해 상태, 받는 치유량 감소, 생명력 물약 회복량 감소",
-    "effect": "지속 피해\n받는 치유량 <desc_point>{abe:1730000011:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1730000013:value02:divide100abs}%</> 감소"
+    "summary": "지속 피해 상태, 받는 치유량 감소, 생명력 물약 회복량 감소, 생명력 흡수량 감소",
+    "effect": "지속 피해\n받는 치유량 <desc_point>{abe:1730000011:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1730000013:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1730000014:value02:divide100abs}%</> 감소"
   },
   "173000501": {
     "name": "파멸의 목소리",
     "type": "DeBuff",
     "icon": "Skill/ICON_CL_SKILL_030",
     "icon_view": true,
-    "summary": "지속 피해 상태, 받는 치유량 감소, 생명력 물약 회복량 감소, 치명타 저항 감소, 상태이상 저항 감소",
-    "effect": "지속 피해\n받는 치유량 <desc_point>{abe:1730000011:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1730000013:value02:divide100abs}%</> 감소\n치명타 저항 <desc_point>{abe:1730003014:value02:noneabs}</> 감소\n상태이상 저항 <desc_point>{abe:1730005015:value02:divide100abs}%</> 감소"
+    "summary": "지속 피해 상태, 받는 치유량 감소, 생명력 물약 회복량 감소, 생명력 흡수량 감소, 치명타 저항 감소, 상태이상 저항 감소",
+    "effect": "지속 피해\n받는 치유량 <desc_point>{abe:1730000011:value02:divide100abs}%</> 감소\n생명력 물약 회복량 <desc_point>{abe:1730000013:value02:divide100abs}%</> 감소\n생명력 흡수량 <desc_point>{abe:1730000014:value02:divide100abs}%</> 감소\n치명타 저항 <desc_point>{abe:1730003014:value02:noneabs}</> 감소\n상태이상 저항 <desc_point>{abe:1730005015:value02:divide100abs}%</> 감소"
   },
   "173900501": {
     "name": "환생의 축복",
@@ -48372,8 +48372,8 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_CH_SKILL_033",
     "icon_view": true,
-    "summary": "받는 치유량 및 생명력 물약 회복량 감소",
-    "effect": "받는 치유량 및 생명력 물약 회복량 <desc_point>{abe:1833003011:value02:divide100abs}%</> 감소"
+    "summary": "받는 치유량 감소, 생명력 물약 회복량 감소, 생명력 흡수 감소",
+    "effect": "받는 치유량 및 생명력 물약 회복량 <desc_point>{abe:1833003011:value02:divide100abs}%</> 감소\n생명력 흡수 <desc_point>{abe:1833003013:value02:divide100abs}%</> 감소"
   },
   "184200501": {
     "name": "수호의 축복",
@@ -48788,8 +48788,8 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_GT_SKILL_032",
     "icon_view": true,
-    "summary": "받는 치유량 및 생명력 물약 회복량 감소",
-    "effect": "받는 치유량 {abe:1932000011:value02:divide100}% 감소\n생명력 물약 회복량 {abe:1932000012:value02:divide100abs}% 감소"
+    "summary": "받는 치유량, 생명력 물약 회복량, 생명력 흡수량 감소",
+    "effect": "받는 치유량 {abe:1932000011:value02:divide100}% 감소\n생명력 물약 회복량 {abe:1932000012:value02:divide100abs}% 감소\n생명력 흡수 {abe:1932000013:value02:divide100abs}% 감소"
   },
   "193500002": {
     "name": "집중 막기",
@@ -49110,5 +49110,37 @@
     "icon_view": true,
     "summary": "1인 모드로 진입한 권성에게 버프를 부여합니다.",
     "effect": "전방 피해 증폭의 <desc_point>{abe:199972011:value02:divide100}%</>만큼 후방 피해 증폭 증가"
+  },
+  "1746": {
+    "name": "군림하는 데바",
+    "type": "Buff",
+    "icon": "Abnormal/ICON_Abnormal_StatUp",
+    "icon_view": true,
+    "summary": "1인 모드로 진입한 데바에게 버프를 부여합니다.",
+    "effect": "후방 피해 증폭의 <desc_point>{abe:17431:value02:divide100}%</>만큼 전방 피해 증폭 증가"
+  },
+  "18034511": {
+    "name": "군림하는 데바",
+    "type": "Buff",
+    "icon": "Abnormal/ICON_Abnormal_StatUp",
+    "icon_view": true,
+    "summary": "루드라에 도전하는 데바에게 버프를 부여합니다.",
+    "effect": "후방 피해 증폭의 <desc_point>{abe:180345111:value02:divide100}%</>만큼 전방 피해 증폭 증가"
+  },
+  "157300071": {
+    "name": "냉기",
+    "type": "DeBuff",
+    "icon": "Skill/ICON_SO_SKILL_Passive_003",
+    "icon_view": true,
+    "summary": "빙결 저항 감소",
+    "effect": "빙결 저항 <desc_point>{abe:1573000711:value02:divide100abs}%</> 감소"
+  },
+  "178000111": {
+    "name": "찬란한 가호",
+    "type": "Buff",
+    "icon": "Skill/ICON_CL_SKILL_Passive_010",
+    "icon_view": true,
+    "summary": "모든 속성 피해 증폭 증가",
+    "effect": "모든 속성 피해 증폭 <desc_point>{abe:1780001111:value02:divide100}%</> 증가"
   }
 }
