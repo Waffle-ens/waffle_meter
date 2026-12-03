@@ -81,6 +81,16 @@ public static class PlayerStatIds
     public const int FrontDamageAmplifyPercent = 589;        // 전방 피해 증폭
     public const int BackDamageAmplifyPercent = 102;         // 후방 피해 증폭
 
+    /// <summary>모든 속성 증폭 — 직업 버프가 주는 속성 증폭의 <b>합계</b>(basis point).
+    /// <para>패킷 관측으로 확정, 인게임 스탯창 대조 전(2026-12-03 궁성 허수아비: 정밀 500 + 감응 2000 + 난사
+    /// 100×중첩이 그대로 더해져 500/1500/2500…3500 으로 움직였다). 피해 증폭 묶음에 더해지는 항이 아니라
+    /// 피해에 따로 곱해지는 <c>×(1+값)</c> 이다.</para>
+    /// <para>⚠️ 버프로만 생기는 값이라 순간값이 크게 흔들린다(마을 0, 감응 순간 35%). 계산기로는 전투 평균을
+    /// 넘긴다(PlayerStatStore.TimeWeightedPercent) — 스탯 시트의 순간값을 그대로 싣지 말 것.</para>
+    /// <para>⚠️ 게임 데이터의 Skill.AttributeType=None 은 '무속성'이 아니다(궁성 None 스킬도 똑같이 증폭됨).
+    /// 그 칸으로 이 증폭의 적용 여부를 가르지 말 것.</para></summary>
+    public const int AttributeAmplifyAllPercent = 188;
+
     // ---- 방어·내성 (2026-08-31 인게임 '세부 스탯' 탭과 값이 정확히 일치해 확정) ----
     // 🔑 id 배치에 규칙이 있다: 공격 쪽 id 바로 뒤(+1)나 일정 간격(+3, +42)에 그 방어 짝이 온다.
     //    98 후방 공격력 → 99 후방 방어력, 100 후방 치명타 → 101 후방 치명타 저항,
@@ -162,6 +172,7 @@ public static class PlayerStatIds
         CombatSpeedPercent => "전투 속도 (확인 필요)",
         FrontDamageAmplifyPercent => "전방 피해 증폭",
         BackDamageAmplifyPercent => "후방 피해 증폭",
+        AttributeAmplifyAllPercent => "모든 속성 증폭",
         CriticalDefense => "치명타 방어력",
         CriticalDamageResistPercent => "치명타 피해 내성",
         DamageResistPercent => "피해 내성",
@@ -187,5 +198,5 @@ public static class PlayerStatIds
         or BackDamageAmplifyPercent or CooldownBasePercent or CooldownBonusPercent
         or CriticalDamageResistPercent or DamageResistPercent or WeaponDamageResistPercent
         or BackDamageResistPercent or AdditionalHitResistPercent or IronWallPercent
-        or IronWallPenetrationPercent or FrontDamageResistPercent;
+        or IronWallPenetrationPercent or FrontDamageResistPercent or AttributeAmplifyAllPercent;
 }

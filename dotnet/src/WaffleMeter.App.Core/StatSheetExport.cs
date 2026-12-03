@@ -124,8 +124,15 @@ public static class StatSheetExport
     /// 못 채우는 칸은 아예 안 싣는다 — 사이트가 빠진 키를 기본값으로 두기 때문이고, 0을 실으면 "관통 0"처럼
     /// 사용자가 고칠 줄 모르는 거짓말이 된다.
     /// </summary>
+    /// <param name="attributeAmplifyAverage">모든 속성 증폭(스탯 188)의 <b>가장 최근 전투 시간가중 평균</b>(%) —
+    /// <see cref="PlayerStatStore.TimeWeightedPercent"/>. 시트의 순간값이 아니다: 버프로만 생기는 값이라 마을에서는 0,
+    /// 감응 순간에는 35%처럼 흔들리는데, 계산기 칸의 뜻은 전투 평균이다(독립 곱이라 평균이 기대 피해를 정확히
+    /// 맞춘다). null 이면 <c>aa</c> 를 싣지 않는다 — 웹 기본 0.</param>
     public static string BuildCalculatorUrl(
-        PlayerStatSheet sheet, MeasuredCombatRates? measured = null, string baseUrl = CalculatorUrl)
+        PlayerStatSheet sheet,
+        MeasuredCombatRates? measured = null,
+        string baseUrl = CalculatorUrl,
+        double? attributeAmplifyAverage = null)
     {
         var query = new List<string> { "c=1" };
 
@@ -169,6 +176,13 @@ public static class StatSheetExport
         Pct("ba", PlayerStatIds.BossDamageAmplifyPercent);
         Pct("mh", PlayerStatIds.AdditionalHitAccuracyPercent);
 
+        // 속성 피해 증폭. 위의 Pct 처럼 시트에서 읽지 않는다 — 순간값이 아니라 전투 평균을 넘긴다(파라미터 주석).
+        // 대상 속성 내성(tt)은 대상 쪽 값이고 실측이 없어 싣지 않는다.
+        if (RoundedAttributeAmplify(attributeAmplifyAverage) is { } aa)
+        {
+            query.Add($"aa={aa.ToString("0.#", Inv)}");
+        }
+
         // 방향 증폭은 앞/뒤가 따로 실린다. 실제로 그 방향으로 때린 비율이 큰 쪽을 고른다 — 계산기가 한 방향만
         // 받기 때문이다. 측정값이 없으면 값이 있는 쪽, 둘 다 있으면 큰 쪽.
         bool preferBack = measured?.PreferBack
@@ -190,6 +204,11 @@ public static class StatSheetExport
 
         return baseUrl + "?" + string.Join("&", query);
     }
+
+    /// <summary>계산기로 넘길 속성 피해 증폭: 소수 1자리. 0 이하(반올림 후 포함)는 "한 번도 켜진 적 없음"과
+    /// 같으니 null 로 돌려 키를 생략하게 한다.</summary>
+    private static double? RoundedAttributeAmplify(double? average) =>
+        average is { } v && Math.Round(v, 1) > 0.0 ? Math.Round(v, 1) : null;
 
     /// <summary>사용자에게 보여줄 "무엇이 아직 안 채워졌나" 목록. 빈 목록이면 딥링크가 계산기 입력을 다 채운다는 뜻.
     /// <para>계산기가 요구하지만 <b>어떤 경로로도</b> 자동으로 못 채우는 칸은 여기 고정으로 들어간다 — 사용자가
@@ -218,7 +237,9 @@ public static class StatSheetExport
     /// unnamed, in its <c>raw</c> block. An id whose value we stopped capturing could never be named later;
     /// an id we merely stopped drawing can.</para>
     /// </summary>
-    public static IReadOnlyList<StatSheetGroup> Groups(PlayerStatSheet sheet)
+    /// <param name="attributeAmplifyAverage"><see cref="BuildCalculatorUrl"/> 에 넘기는 것과 같은 값. 화면에 보이는
+    /// 값과 넘어가는 값이 어긋나지 않도록 시트의 순간값 대신 이걸 보여 준다.</param>
+    public static IReadOnlyList<StatSheetGroup> Groups(PlayerStatSheet sheet, double? attributeAmplifyAverage = null)
     {
         StatSheetGroup Group(string title, params int[] ids)
         {
@@ -274,6 +295,12 @@ public static class StatSheetExport
                 PlayerStatIds.MinimumAttack, PlayerStatIds.MaximumAttack,
                 PlayerStatIds.AttackIncreasePercent),
         };
+
+        // 속성 피해 증폭은 순간값이 아니라 최근 전투 평균이 넘어가므로 그 값을 따로 붙인다.
+        if (RoundedAttributeAmplify(attributeAmplifyAverage) is { } aa)
+        {
+            groups[1].Rows.Add(new StatSheetRow("속성 피해 증폭 (최근 전투 평균)", aa.ToString("0.#", Inv) + "%"));
+        }
 
         return groups.Where(g => g.Rows.Count > 0).ToList();
     }

@@ -2147,7 +2147,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         StatGroups.Clear();
         if (Sheet is not { } sheet) return;
 
-        foreach (StatSheetGroup group in StatSheetExport.Groups(sheet))
+        foreach (StatSheetGroup group in StatSheetExport.Groups(sheet, AttributeAmplifyAverage()))
         {
             StatGroups.Add(new StatGroupVM(group));
         }
@@ -2185,6 +2185,18 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             preferBack);
     }
 
+    /// <summary>모든 속성 증폭(스탯 188)의 가장 최근 전투 시간가중 평균(%). 계산기 <c>aa</c> 칸은 순간값이 아니라
+    /// 전투 평균을 원한다 — 버프로만 생기는 값이라 순간값은 마을 0, 감응 순간 35%처럼 흔들린다. 전투 기록이 없거나,
+    /// 그 전투 동안의 기록이 모자라거나, 한 번도 0보다 크지 않았으면 null(키 생략 → 웹 기본 0).</summary>
+    private double? AttributeAmplifyAverage()
+    {
+        DpsReport? report = _services.Calculator.GetRecentData();
+        if (report == null || report.BattleStart <= 0L) return null;
+
+        return _services.Data.PlayerStats.TimeWeightedPercent(
+            PlayerStatIds.AttributeAmplifyAllPercent, report.BattleStart, report.BattleEnd);
+    }
+
     /// <summary>"내 스탯 복사" — 클립보드에 WAFFLE_STATS_V1 블록을 넣는다.</summary>
     public bool CopyStatSheet()
     {
@@ -2216,7 +2228,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         if (Sheet is not { } sheet) return;
 
         string url = StatSheetExport.BuildCalculatorUrl(
-            sheet, MeasuredRates(), StatsApiClient.CalculatorPageUrl);
+            sheet, MeasuredRates(), StatsApiClient.CalculatorPageUrl, AttributeAmplifyAverage());
         Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
     }
 
