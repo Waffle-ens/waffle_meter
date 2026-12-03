@@ -194,9 +194,17 @@ public sealed class PlayerStatStore
     /// covers a slow zone load without holding a whole session's strangers.</summary>
     private const long PendingTtlMs = 60_000L;
 
+    /// <summary>시각별로 기록해 두는 스탯. 순간값이 버프에 따라 크게 흔들려 "전투 평균"이 필요한 것만 둔다.</summary>
+    private static readonly int[] TimelineStats = { PlayerStatIds.AttributeAmplifyAllPercent };
+
+    /// <summary>스탯 하나당 보관하는 변화 지점 수. 난사 중첩처럼 초 단위로 움직여도 두 시간 넘게 남는다 —
+    /// 필요한 건 "가장 최근 전투" 하나뿐이다.</summary>
+    private const int MaxTimelinePoints = 8192;
+
     private readonly object _gate = new();
     private readonly Dictionary<int, int> _values = new();
     private readonly Dictionary<int, (Dictionary<int, int> Values, long At, bool Full)> _pending = new();
+    private readonly Dictionary<int, List<(long At, int Value)>> _timelines = new();
 
     private int _ownerId;
     private long _updatedAt;
@@ -294,6 +302,7 @@ public sealed class PlayerStatStore
             if (resetSheet && _values.Count > 0)
             {
                 _values.Clear();
+                _timelines.Clear(); // 다른 캐릭터의 버프 이력으로 이 캐릭터의 평균을 내면 안 된다
                 _fullSeen = false;
                 _updatedAt = 0;
                 changed = true;
@@ -340,6 +349,96 @@ public sealed class PlayerStatStore
         }
 
         if (arrivedAt > _updatedAt) _updatedAt = arrivedAt;
+
+        foreach (int stat in TimelineStats)
+        {
+            // 전체 스냅샷에 없는 스탯은 0이다(스냅샷이 시트를 통째로 갈아 끼운다). 변경분에 없는 스탯은
+            // 안 바뀐 것이라 기록하지 않는다.
+            if (_values.TryGetValue(stat, out int value)) Record(stat, value, arrivedAt);
+            else if (fullSnapshot) Record(stat, 0, arrivedAt);
+        }
+    }
+
+    private void Record(int stat, int value, long at)
+    {
+        if (!_timelines.TryGetValue(stat, out List<(long At, int Value)>? points))
+        {
+            points = new List<(long At, int Value)>();
+            _timelines[stat] = points;
+        }
+
+        if (points.Count > 0)
+        {
+            (long lastAt, int lastValue) = points[^1];
+            if (lastValue == value) return; // 계단 함수라 같은 값의 반복은 정보가 없다
+            if (at < lastAt) at = lastAt;   // 보류분 재생은 도착 순서지만 시각이 거꾸로 올 수 있다 — 단조 유지
+            if (at == lastAt)
+            {
+                points[^1] = (at, value);
+                return;
+            }
+        }
+
+        points.Add((at, value));
+        if (points.Count > MaxTimelinePoints) points.RemoveRange(0, points.Count - MaxTimelinePoints);
+    }
+
+    /// <summary>
+    /// basis-point 스탯 하나의 <c>[from, to]</c> 구간 <b>시간가중 평균</b>(%). 변화 지점 사이를 계단 함수로 보고
+    /// 적분한 뒤 구간 길이로 나눈다.
+    ///
+    /// <para><b>모르는 구간은 0으로 치지 않는다.</b> 첫 기록 이전의 값은 알 수 없다(미터를 전투 도중 켰거나,
+    /// 기록이 다른 캐릭터로 바뀌며 지워졌거나, 저장된 옛 전투를 보고 있는 경우). 그 앞부분은 분모에서도 뺀다.
+    /// 다만 아는 부분이 구간의 절반에 못 미치면 null — 그럴듯한 틀린 숫자보다 빈 칸이 낫다.</para>
+    ///
+    /// <para>기록이 없거나 구간이 비었거나 아는 부분의 값이 한 번도 0보다 크지 않았으면 null.</para>
+    /// </summary>
+    public double? TimeWeightedPercent(int statId, long from, long to)
+    {
+        if (to <= from) return null;
+
+        lock (_gate)
+        {
+            if (!_timelines.TryGetValue(statId, out List<(long At, int Value)>? points) || points.Count == 0)
+            {
+                return null;
+            }
+
+            // from 시점의 값 = from 이전 마지막 지점. 없으면 첫 지점부터 안다.
+            int index = points.FindLastIndex(p => p.At <= from);
+            long cursor;
+            int current;
+            if (index >= 0)
+            {
+                cursor = from;
+                current = points[index].Value;
+            }
+            else
+            {
+                if (points[0].At >= to) return null;
+                index = 0;
+                cursor = points[0].At;
+                current = points[0].Value;
+            }
+
+            long known = to - cursor;
+            if (known * 2 < to - from) return null;
+
+            double integral = 0.0;
+            bool positive = current > 0;
+            for (int i = index + 1; i < points.Count && points[i].At < to; i++)
+            {
+                integral += (double)current * (points[i].At - cursor);
+                cursor = points[i].At;
+                current = points[i].Value;
+                positive |= current > 0;
+            }
+
+            integral += (double)current * (to - cursor);
+            if (!positive) return null;
+
+            return integral / known / 100.0;
+        }
     }
 
     private void Park(int entityId, IReadOnlyList<(int Stat, int Value)> stats, bool fullSnapshot, long arrivedAt)
