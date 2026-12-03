@@ -43,6 +43,8 @@ This project uses free code signing provided by [SignPath.io](https://signpath.i
 
 ## 업데이트 기록
 
+- v3.4.8 (2026-12-03)
+  - [추가] 스탯 계산기에 속성 피해 증폭(최근 전투 평균) 자동 입력.
 - v3.4.7 (2026-12-02)
   - [추가] 신규 레이드 '루드라 챌린지' 집계, 12월 2일 직업 개편 스킬·버프 반영.
 - v3.4.6 (2026-11-25)
