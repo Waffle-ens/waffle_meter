@@ -830,6 +830,14 @@
                             </StackPanel>
                             <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding LowSpecMode}"/>
                         </Grid>
+                        <Grid Margin="0,10,0,4">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="버프·쿨 링 부드럽게" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="버프·쿨타임 오버레이의 남은 시간 링을 끊김 없이 줄입니다. 끄면 CPU를 조금 덜 쓰는 대신 링이 한 칸씩 움직입니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding OverlayRingInterpolation}"/>
+                        </Grid>
                         <Border Style="{StaticResource SectionDivider}"/>
                         <TextBlock Text="업데이트" Style="{StaticResource SectionHeader}" Margin="0,0,0,10"/>
                         <Grid Margin="0,0,0,4">

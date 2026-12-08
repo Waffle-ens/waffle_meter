@@ -132,6 +132,7 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _dimDeadRows = ReadBool("dimDeadRows", true);
         _bossEnrageForecast = ReadBool("bossEnrageForecast", true);
         _lowSpecMode = ReadBool("lowSpecMode", false);
+        _overlayRingInterpolation = ReadBool("overlayRingInterpolation", true);
         _showAetherStatus = ReadBool("showAetherStatus", true);
         _showLatencyIndicator = ReadBool("showLatencyIndicator", false);
         _vrrCompatMode = ReadBool("vrrCompatMode", true);
@@ -527,6 +528,12 @@ public sealed class MeterSettings : INotifyPropertyChanged
     /// <summary>Frame-drop relief: pins the refresh interval to a low-churn value and force-disables any
     /// display-only embellishments, prioritizing the game's frame rate. See <see cref="EffectiveRefreshIntervalMs"/>.</summary>
     public bool LowSpecMode { get => _lowSpecMode; set => SetBool(ref _lowSpecMode, "lowSpecMode", value); }
+
+    private bool _overlayRingInterpolation;
+    /// <summary>버프·쿨타임 오버레이의 링·파이를 데이터 틱 사이에 프레임 단위로 부드럽게 줄인다. 기본 켜짐.
+    /// <para>끄면 데이터 틱(버프 500ms·쿨 250ms)마다 한 칸씩 움직이던 예전 모습으로 돌아간다. 쿨 16칸이 동시에 돌 때
+    /// 코어 약 +4%p(SoftwareOnly 합성 실측)라 저사양 PC가 덜어 낼 수 있게 둔 손잡이다. 저사양 모드와는 따로 논다.</para></summary>
+    public bool OverlayRingInterpolation { get => _overlayRingInterpolation; set => SetBool(ref _overlayRingInterpolation, "overlayRingInterpolation", value); }
 
     /// <summary>The refresh interval actually applied: low-spec pins it to 500 ms (ignoring the slider);
     /// otherwise the slider value clamped to [100, 1000].</summary>

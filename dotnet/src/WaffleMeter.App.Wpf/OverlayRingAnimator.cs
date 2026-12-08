@@ -26,6 +26,26 @@ internal sealed class OverlayRingAnimator
     private bool _visible;
     private bool _subscribed;
 
+    private static bool _enabled = true;
+    private static event Action? EnabledChanged;
+
+    /// <summary>설정 "버프·쿨 링 부드럽게"(<c>overlayRingInterpolation</c>). 끄면 모든 구동기가 구독을 떼고, 링은 데이터 틱이
+    /// 놓는 자리에서 한 칸씩 움직이던 예전 모습으로 돌아간다(뷰모델이 틱마다 진행률을 직접 놓으므로 따로 할 일이 없다).</summary>
+    public static bool Enabled
+    {
+        get => _enabled;
+        set
+        {
+            if (_enabled == value)
+            {
+                return;
+            }
+
+            _enabled = value;
+            EnabledChanged?.Invoke();
+        }
+    }
+
     /// <summary>지금 구독 중인 구동기 수(진단·측정용).</summary>
     public static int Running { get; private set; }
 
@@ -33,6 +53,14 @@ internal sealed class OverlayRingAnimator
     {
         _hasActiveTimers = hasActiveTimers;
         _frame = frame;
+        EnabledChanged += Sync;
+    }
+
+    /// <summary>창이 닫혔다: 렌더 구독과 전역 토글 구독을 함께 뗀다(정적 이벤트가 닫힌 창을 붙잡지 않게).</summary>
+    public void Detach()
+    {
+        EnabledChanged -= Sync;
+        SetVisible(false);
     }
 
     /// <summary>패널이 화면에 떴다/내려갔다(OverlayPanelWindow.OnPresented/OnParked).</summary>
@@ -45,7 +73,7 @@ internal sealed class OverlayRingAnimator
     /// <summary>수요(흘러가는 타이머 유무)가 바뀌었을 수 있다 — 뷰모델의 ActiveTimersChanged 에 물린다.</summary>
     public void Sync()
     {
-        bool want = _visible && _hasActiveTimers();
+        bool want = _enabled && _visible && _hasActiveTimers();
         if (want == _subscribed)
         {
             return;

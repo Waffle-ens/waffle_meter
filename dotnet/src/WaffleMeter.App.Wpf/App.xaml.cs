@@ -680,11 +680,16 @@ public partial class App : Application
         // header toggle / settings tab / hotkey all write MeterSettings — one source of truth) onto the gate.
         services.Data.DummyTestMode = _settings.DummyTestMode;
         services.Data.DummyDurationSec = _settings.DummyDurationSec;
+        OverlayRingAnimator.Enabled = _settings.OverlayRingInterpolation;
         _settings.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(MeterSettings.RefreshIntervalMs) or nameof(MeterSettings.LowSpecMode))
             {
                 engine.ReportIntervalMs = _settings.EffectiveRefreshIntervalMs;
+            }
+            else if (e.PropertyName == nameof(MeterSettings.OverlayRingInterpolation))
+            {
+                OverlayRingAnimator.Enabled = _settings.OverlayRingInterpolation;
             }
             else if (e.PropertyName == nameof(MeterSettings.DummyTestMode))
             {

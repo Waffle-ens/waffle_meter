@@ -174,6 +174,7 @@ public static class SettingsKeyCatalog
         // ── 성능 ───────────────────────────────────────────────────────────────────
         new("refreshIntervalMs", F, "성능", "갱신 주기", PERF),
         new("lowSpecMode", F, "성능", "저사양 모드", PERF),
+        new("overlayRingInterpolation", F, "성능", "버프·쿨 링 부드럽게", PERF),
 
         // ── 창 동작 ────────────────────────────────────────────────────────────────
         new("isAutoHide", F, "창 동작", "아이온 활성화 시 표시", WIN, External: true),

@@ -17,7 +17,7 @@ public partial class CooldownOverlayPanel : OverlayPanelWindow
         _pies = new OverlayRingAnimator(() => viewModel.HasActiveTimers, viewModel.AnimateFrame);
         viewModel.ActiveTimersChanged += _pies.Sync;
         // 정적 렌더 이벤트가 닫힌 창을 붙잡지 않게: 닫히면 구독을 뗀다.
-        Closed += (_, _) => _pies.SetVisible(false);
+        Closed += (_, _) => _pies.Detach();
     }
 
     protected override void OnPresented() => _pies.SetVisible(true);

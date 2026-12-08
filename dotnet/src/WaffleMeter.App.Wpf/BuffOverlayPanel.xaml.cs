@@ -17,7 +17,7 @@ public partial class BuffOverlayPanel : OverlayPanelWindow
         _rings = new OverlayRingAnimator(() => viewModel.HasActiveTimers, viewModel.AnimateFrame);
         viewModel.ActiveTimersChanged += _rings.Sync;
         // 정적 렌더 이벤트가 닫힌 창을 붙잡지 않게: 닫히면 구독을 뗀다.
-        Closed += (_, _) => _rings.SetVisible(false);
+        Closed += (_, _) => _rings.Detach();
     }
 
     protected override void OnPresented() => _rings.SetVisible(true);

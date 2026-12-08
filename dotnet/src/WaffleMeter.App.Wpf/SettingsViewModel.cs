@@ -679,6 +679,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         set { _settings.LowSpecMode = value; OnPropertyChanged(); OnPropertyChanged(nameof(RefreshSliderEnabled)); }
     }
 
+    public bool OverlayRingInterpolation { get => _settings.OverlayRingInterpolation; set { _settings.OverlayRingInterpolation = value; OnPropertyChanged(); } }
+
     /// <summary>The refresh-interval slider is disabled while low-spec mode pins the interval.</summary>
     public bool RefreshSliderEnabled => !_settings.LowSpecMode;
     public string TargetInfoDisplayMode { get => _settings.TargetInfoDisplayMode; set { _settings.TargetInfoDisplayMode = value; OnPropertyChanged(); } }
