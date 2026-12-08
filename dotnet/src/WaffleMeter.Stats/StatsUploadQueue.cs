@@ -62,6 +62,26 @@ public sealed class StatsUploadQueue : IDisposable
     private readonly StatsUploadOutbox? _outbox;
     private bool _draining;
 
+    /// <summary>Spooled battles that failed a resend in this session: how often, and when to try next. Worker
+    /// thread only. See <see cref="DrainOutbox"/> for why one failing entry must not hold the rest back.</summary>
+    private readonly Dictionary<string, (int Failures, long NextTryMs)> _deferred = new(StringComparer.Ordinal);
+
+    /// <summary>Characters whose consent the server confirmed in this session, so each is asked once. Worker
+    /// thread only.</summary>
+    private readonly HashSet<string> _consentVerified = new(StringComparer.Ordinal);
+
+    /// <summary>From the second failed resend on, an entry waits this long before the next try, doubling each time
+    /// up to <see cref="MaxDeferMs"/>. The first failure is not deferred: it is usually the outage itself.</summary>
+    private const long BaseDeferMs = 5 * 60_000;
+    private const long MaxDeferMs = 30 * 60_000;
+
+    /// <summary>Two transient failures in a row end a drain: the server is not answering, and the entries behind
+    /// them would only fail the same way.</summary>
+    private const int MaxConsecutiveDrainFailures = 2;
+
+    /// <summary>The app is closing (<see cref="FlushForExit"/>): queued battles are spooled, nothing is sent.</summary>
+    private volatile bool _closing;
+
     public StatsUploadQueue(
         StatsConsentManager consent,
         StatsPayloadBuilder builder,
@@ -109,6 +129,45 @@ public sealed class StatsUploadQueue : IDisposable
         {
             // A withdrawal purges what that character still had waiting — right away, not at the next send.
             _consent.UploadConsentWithdrawn += PurgeWithdrawn;
+        }
+    }
+
+    /// <summary>
+    /// The app is closing: put every battle still waiting its turn on disk instead of losing it with the process.
+    /// <para>The spool write happens on the worker, right before the first send — so a battle queued BEHIND a slow
+    /// send (or waiting out the 4 s kill re-check) had nothing on disk yet, and closing the app dropped it; only the
+    /// one in flight survived. From here on a job builds and spools but does not send, and this thread works the
+    /// queue alongside the worker so a worker stuck in a network timeout cannot hold the rest hostage. What is
+    /// spooled goes out at the next start.</para>
+    /// <para>Bounded by <paramref name="timeoutMs"/>; never throws. If the process survives this call after all,
+    /// the queue keeps spooling without sending — late, never lost.</para>
+    /// </summary>
+    public void FlushForExit(int timeoutMs = 1_500)
+    {
+        _closing = true;
+        if (_queue is null)
+        {
+            return; // an injected dispatcher runs jobs inline: nothing is ever waiting
+        }
+
+        long deadline = Environment.TickCount64 + Math.Max(0, timeoutMs);
+        try
+        {
+            while (Environment.TickCount64 < deadline && _queue.TryTake(out Action? job))
+            {
+                try
+                {
+                    job();
+                }
+                catch
+                {
+                    // one bad battle must not cost the rest their place on disk
+                }
+            }
+        }
+        catch
+        {
+            // the queue was disposed under us — the process is going down anyway
         }
     }
 
@@ -215,7 +274,11 @@ public sealed class StatsUploadQueue : IDisposable
             Interlocked.Increment(ref _pending);
             try
             {
-                _killRecheckDelay();
+                if (!_closing)
+                {
+                    _killRecheckDelay();
+                }
+
                 if (IsKillConfirmed(log))
                 {
                     UploadPayload(log, killConfirmed: true);
@@ -287,6 +350,15 @@ public sealed class StatsUploadQueue : IDisposable
                 break;
             case BuildResult.Payload built:
                 StatsUploadPayload payload = built.Value;
+
+                // Consent again, now that the worker got to it: the offer was checked on the report thread, and a
+                // battle can wait here behind a slow send or the kill re-check while the user withdraws.
+                if (_consent.SpoolDecisionFor(payload.Character.IdentityHash) != StatsConsentManager.SpoolDecision.Send)
+                {
+                    MarkSkipped("consent_not_allowed");
+                    return;
+                }
+
                 lock (_hashLock)
                 {
                     if (_uploadedHashes.Contains(payload.BattleHash))
@@ -307,6 +379,11 @@ public sealed class StatsUploadQueue : IDisposable
                 // Spooled BEFORE the first attempt, so a crash or a close while it is in flight still leaves it on
                 // disk; Send deletes it once the server has it (or has refused it for good).
                 _outbox?.Save(entry);
+                if (_closing)
+                {
+                    return; // closing: it is on disk, the next session sends it
+                }
+
                 if (Send(entry) == SendOutcome.Sent)
                 {
                     DrainOutbox(); // the server is answering — the moment to send what an outage left behind
@@ -320,11 +397,13 @@ public sealed class StatsUploadQueue : IDisposable
     {
         Sent,
 
-        /// <summary>A verdict on the request (4xx other than 408/429, or ok=false): sending it again gets the same
-        /// answer, so it leaves the spool.</summary>
+        /// <summary>The stats server's own verdict on the request (a non-transient status carrying its
+        /// <c>{"ok":false,…}</c> envelope, or a 200 with ok=false): sending it again gets the same answer, so it
+        /// leaves the spool.</summary>
         Rejected,
 
-        /// <summary>Transient (transport, 5xx, 408, 429): stays spooled for a later try.</summary>
+        /// <summary>Not a verdict: transient (transport, 5xx, 408, 429), or an answer that did not come from the
+        /// stats server at all (see <see cref="IsServerVerdict"/>). Stays spooled for a later try.</summary>
         Failed,
     }
 
@@ -378,7 +457,7 @@ public sealed class StatsUploadQueue : IDisposable
         {
             Interlocked.Increment(ref _failed);
             UpdateLast(_api.ReportEndpoint(), $"upload_failed:{Summarize(e)}");
-            if (IsRetryable(e))
+            if (IsRetryable(e) || !IsServerVerdict(e))
             {
                 return SendOutcome.Failed;
             }
@@ -389,15 +468,59 @@ public sealed class StatsUploadQueue : IDisposable
     }
 
     /// <summary>
-    /// Send what the spool holds, oldest first — at startup, and after any successful upload. Stops at the first
-    /// transient failure (the server is not answering; the retry pause takes over) and does nothing while the pause
-    /// is running. Before each send it re-checks that the battle's character may still upload, and drops the entry
-    /// otherwise: consent can be withdrawn on the server, or on another screen, after the battle was spooled.
-    /// Runs on the upload worker like every other send, so it never races the live path.
+    /// Whether a failure is the stats server ruling on THIS request — the only kind that may delete a spooled
+    /// battle. The server answers every refusal with a JSON envelope (<c>{"ok":false,"error":{…}}</c>); a 403 from
+    /// the proxy/WAF in front of it, a 404 during a bad deploy, or a block page from the user's own network carries
+    /// HTML or nothing. Those say nothing about the battle, and treating them as verdicts deleted every spooled
+    /// battle in one drain the moment such an answer appeared (3.5.0). Kept instead; the age cap still bounds them.
+    /// </summary>
+    private static bool IsServerVerdict(Exception e)
+    {
+        if (e is not StatsApiException { IsTransient: false } api || string.IsNullOrWhiteSpace(api.ResponseBody))
+        {
+            return false;
+        }
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(api.ResponseBody);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("ok", out JsonElement ok)
+                && ok.ValueKind == JsonValueKind.False;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Send what the spool holds, oldest first — at startup, and after any successful upload. Does nothing while
+    /// the retry pause is running. Runs on the upload worker like every other send, so it never races the live path.
+    ///
+    /// <para><b>Consent, twice.</b> Before a send the battle's character is checked against this install's record
+    /// (<see cref="StatsConsentManager.SpoolDecisionFor"/>: send, hold, or drop) and — once per character per
+    /// session — against the server (<see cref="StatsConsentManager.IsWithdrawnOnServer"/>), because the local
+    /// record can be stale: consent withdrawn on another PC is unknown here until that character next connects.
+    /// A character the server says has withdrawn loses its spooled battles; one the server cannot be asked about
+    /// is left for a later drain.</para>
+    ///
+    /// <para><b>One failing entry does not hold the rest back.</b> This used to stop at the first transient
+    /// failure. The oldest entry goes first, so one battle the server kept failing on (a 5xx for that body) was
+    /// retried and failed at the head of every drain while everything behind it waited out the 7-day age cap. Now
+    /// a failure moves on to the next entry, and only <see cref="MaxConsecutiveDrainFailures"/> in a row end the
+    /// drain (that is an outage, not an entry; the probe after the first failure is a single attempt because the
+    /// retry pause is already open). An entry that keeps failing while others get through is deferred with a
+    /// growing delay (<see cref="_deferred"/>) so it stops costing its retry budget on every drain.</para>
     /// </summary>
     public void DrainOutbox()
     {
-        if (_outbox == null || _draining)
+        if (_outbox == null || _draining || _closing)
+        {
+            return;
+        }
+
+        if (_clock() < Interlocked.Read(ref _retryPausedUntilMs))
         {
             return;
         }
@@ -405,9 +528,11 @@ public sealed class StatsUploadQueue : IDisposable
         _draining = true;
         try
         {
+            int consecutiveFailures = 0;
+            HashSet<string>? unverifiable = null; // characters the server could not be asked about in this drain
             foreach (PendingUpload entry in _outbox.Load())
             {
-                if (_clock() < Interlocked.Read(ref _retryPausedUntilMs))
+                if (_closing)
                 {
                     return;
                 }
@@ -418,16 +543,69 @@ public sealed class StatsUploadQueue : IDisposable
                     already = _uploadedHashes.Contains(entry.BattleHash);
                 }
 
-                if (already || !_consent.IsUploadAllowedFor(entry.IdentityHash))
+                StatsConsentManager.SpoolDecision decision = _consent.SpoolDecisionFor(entry.IdentityHash);
+                if (already || decision == StatsConsentManager.SpoolDecision.Drop)
                 {
                     _outbox.Delete(entry.BattleHash);
+                    _deferred.Remove(entry.BattleHash);
                     continue;
+                }
+
+                if (decision == StatsConsentManager.SpoolDecision.Hold)
+                {
+                    continue; // accepted, but the accept never reached the server — neither sent nor deleted
+                }
+
+                long now = _clock();
+                if (_deferred.TryGetValue(entry.BattleHash, out (int Failures, long NextTryMs) deferred)
+                    && now < deferred.NextTryMs)
+                {
+                    continue;
+                }
+
+                string identity = entry.IdentityHash!; // SpoolDecision.Send implies a non-empty hash
+                if (unverifiable?.Contains(identity) == true)
+                {
+                    continue;
+                }
+
+                if (!_consentVerified.Contains(identity))
+                {
+                    bool? withdrawn = _consent.IsWithdrawnOnServer(identity);
+                    if (withdrawn is null)
+                    {
+                        (unverifiable ??= new HashSet<string>(StringComparer.Ordinal)).Add(identity);
+                        if (++consecutiveFailures >= MaxConsecutiveDrainFailures)
+                        {
+                            return;
+                        }
+
+                        continue;
+                    }
+
+                    if (withdrawn == true)
+                    {
+                        _outbox.RemoveWhere(e => string.Equals(e.IdentityHash, identity, StringComparison.Ordinal));
+                        continue;
+                    }
+
+                    _consentVerified.Add(identity);
                 }
 
                 Interlocked.Increment(ref _pending);
                 try
                 {
-                    if (Send(entry) == SendOutcome.Failed)
+                    if (Send(entry) != SendOutcome.Failed)
+                    {
+                        consecutiveFailures = 0;
+                        _deferred.Remove(entry.BattleHash);
+                        continue;
+                    }
+
+                    int failures = deferred.Failures + 1;
+                    long wait = failures < 2 ? 0 : Math.Min(BaseDeferMs << Math.Min(failures - 2, 10), MaxDeferMs);
+                    _deferred[entry.BattleHash] = (failures, _clock() + wait);
+                    if (++consecutiveFailures >= MaxConsecutiveDrainFailures)
                     {
                         return;
                     }
@@ -448,13 +626,24 @@ public sealed class StatsUploadQueue : IDisposable
         }
     }
 
-    /// <summary>Consent was withdrawn somewhere: drop every spooled battle whose character may no longer upload.
-    /// Quarantined (unreadable) files go too — they cannot be attributed to a character.</summary>
-    private void PurgeWithdrawn()
+    /// <summary>Consent was withdrawn for <paramref name="identityHash"/>: drop that character's spooled battles,
+    /// along with any whose character may not upload at all. Battles merely on hold for ANOTHER character (its
+    /// accept has not reached the server yet) are left alone. With no hash to go by, everything that is not
+    /// cleared to send goes — the fail-safe direction is less data. Quarantined (unreadable) files go too: they
+    /// cannot be attributed to a character.</summary>
+    private void PurgeWithdrawn(string? identityHash)
     {
         try
         {
-            _outbox?.RemoveWhere(e => !_consent.IsUploadAllowedFor(e.IdentityHash), includeQuarantine: true);
+            _outbox?.RemoveWhere(
+                e => _consent.SpoolDecisionFor(e.IdentityHash) switch
+                {
+                    StatsConsentManager.SpoolDecision.Send => false,
+                    StatsConsentManager.SpoolDecision.Hold =>
+                        identityHash is null || string.Equals(e.IdentityHash, identityHash, StringComparison.Ordinal),
+                    _ => true,
+                },
+                includeQuarantine: true);
         }
         catch
         {

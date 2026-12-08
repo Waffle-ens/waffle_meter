@@ -88,27 +88,106 @@ public sealed class StatsConsentManager
     public Info Set(string state, bool uploadEnabled, bool publicCharacter, string clientVersion = "dev",
         bool explicitChoice = true)
     {
+        string? identityHash = CurrentIdentityHash() ?? NonBlank(_props.GetProperty(KeyIdentityHash));
         Info result = SetCore(state, uploadEnabled, publicCharacter, clientVersion, explicitChoice);
-        if (!(result.State == State.accepted.ToString() && result.UploadEnabled))
+        bool allowed = result.State == State.accepted.ToString() && result.UploadEnabled;
+
+        // 철회는 사용자가 '보내지 말라'고 했을 때다. 업로드를 켜 달라고 눌렀는데 전송이 실패해(오프라인) 결과만
+        // 꺼져 있는 경우는 철회가 아니다 — 그걸 철회로 처리하면 네트워크가 끊긴 동안 설정의 '적용'을 누르는 것만으로
+        // 그 끊김 때문에 보관해 둔 전투가 전부 지워진다(3.5.0). 그런 캐릭터의 보관분은 보내지도 지우지도 않고
+        // 둔다(SpoolDecision.Hold) — 동의가 서버에 닿은 뒤에야 나간다.
+        bool askedToUpload = (TryState(state) ?? State.unknown) == State.accepted && uploadEnabled;
+        bool sendFailedOnly = askedToUpload && result.State == State.accepted.ToString();
+        if (!allowed && !sendFailedOnly)
         {
-            UploadConsentWithdrawn?.Invoke();
+            UploadConsentWithdrawn?.Invoke(identityHash);
         }
 
         return result;
     }
 
     /// <summary>Raised (on the caller's thread) after a local decision leaves a character NOT allowed to upload —
-    /// a revoke, a decline, or upload switched off. The upload spool purges what that character still had
-    /// waiting (<see cref="StatsUploadQueue"/>); it must not be left to send after the user said no.</summary>
-    public event Action? UploadConsentWithdrawn;
+    /// a revoke, a decline, or upload switched off. The argument is that character's identity hash (null when it
+    /// could not be determined). The upload spool purges what that character still had waiting
+    /// (<see cref="StatsUploadQueue"/>); it must not be left to send after the user said no.</summary>
+    public event Action<string?>? UploadConsentWithdrawn;
 
     /// <summary>Whether a SPECIFIC remembered character may upload (accepted with upload on). Used before
     /// re-sending a spooled battle, which may belong to a character other than the current one.</summary>
-    public bool IsUploadAllowedFor(string? identityHash) =>
-        !string.IsNullOrEmpty(identityHash)
-        && LoadCharacters().TryGetValue(identityHash!, out CharConsent? entry)
-        && TryState(entry.State) == State.accepted
-        && entry.UploadEnabled;
+    public bool IsUploadAllowedFor(string? identityHash) => SpoolDecisionFor(identityHash) == SpoolDecision.Send;
+
+    /// <summary>What to do with a battle of this character that is waiting to be (re)sent.</summary>
+    public enum SpoolDecision
+    {
+        /// <summary>Accepted with upload on.</summary>
+        Send,
+
+        /// <summary>Accepted, but upload is off on this install and nobody asked to withdraw — the state a failed
+        /// accept leaves behind (<c>sync_failed</c>). Neither sent nor deleted; the spool's age cap bounds it.
+        /// An explicit "upload off" purges that character's battles at the moment it is chosen
+        /// (<see cref="UploadConsentWithdrawn"/>), so nothing of it is left to hold.</summary>
+        Hold,
+
+        /// <summary>Revoked, declined, never decided, or unknown to this install: it must not be sent.</summary>
+        Drop,
+    }
+
+    public SpoolDecision SpoolDecisionFor(string? identityHash)
+    {
+        if (string.IsNullOrEmpty(identityHash))
+        {
+            return SpoolDecision.Drop;
+        }
+
+        State state;
+        bool uploadEnabled;
+        if (LoadCharacters().TryGetValue(identityHash, out CharConsent? entry))
+        {
+            state = TryState(entry.State) ?? State.unknown;
+            uploadEnabled = entry.UploadEnabled;
+        }
+        else if (string.Equals(NonBlank(_props.GetProperty(KeyIdentityHash)), identityHash, StringComparison.Ordinal))
+        {
+            // The same migration fallback LocalInfo uses: a consent given before per-character records existed
+            // lives only in the global keys, and IsUploadAllowed() honours it for that character.
+            state = TryState(_props.GetProperty(KeyState)) ?? State.unknown;
+            uploadEnabled = ParseBoolStrict(_props.GetProperty(KeyUploadEnabled)) ?? false;
+        }
+        else
+        {
+            return SpoolDecision.Drop;
+        }
+
+        if (state != State.accepted)
+        {
+            return SpoolDecision.Drop;
+        }
+
+        return uploadEnabled ? SpoolDecision.Send : SpoolDecision.Hold;
+    }
+
+    /// <summary>
+    /// Ask the SERVER whether this character has withdrawn consent (revoked or declined). <c>null</c> = could not
+    /// ask (offline, server error) — the caller must not send on a guess.
+    /// <para>Why the spool asks before a resend: a spooled battle can be days old, and consent may have been
+    /// withdrawn on another PC in the meantime. This install's local record still says accepted until that
+    /// character next connects here (<see cref="SyncCurrentCharacter"/>), and the report endpoint does not check
+    /// consent itself — so without this a withdrawn character's battle went out the moment the app started.</para>
+    /// <para>Read-only: the local record is left for the normal per-character sync to update. ⚠ Blocking HTTP.</para>
+    /// </summary>
+    public bool? IsWithdrawnOnServer(string identityHash)
+    {
+        try
+        {
+            ConsentStatusResponse response = _api.GetConsentStatus(identityHash);
+            State remote = TryState(response.ConsentState) ?? State.unknown;
+            return response.Exists && remote is (State.revoked or State.declined);
+        }
+        catch
+        {
+            return null;
+        }
+    }
 
     private Info SetCore(string state, bool uploadEnabled, bool publicCharacter, string clientVersion,
         bool explicitChoice)
@@ -683,7 +762,7 @@ public sealed class StatsConsentManager
         if (identityHash == CurrentIdentityHash())
         {
             Revoke(clientVersion);
-            UploadConsentWithdrawn?.Invoke();
+            UploadConsentWithdrawn?.Invoke(identityHash);
             return;
         }
 
@@ -704,7 +783,7 @@ public sealed class StatsConsentManager
                 entry?.Nickname, entry?.Server ?? 0, entry?.Job, explicitChoice: true);
         }
 
-        UploadConsentWithdrawn?.Invoke();
+        UploadConsentWithdrawn?.Invoke(identityHash);
     }
 
     private Info LocalInfo()
