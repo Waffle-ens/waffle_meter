@@ -127,6 +127,11 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
     /// the rows stay on raw DPS.</summary>
     public Func<DpsReport, IReadOnlyDictionary<int, DpsMetricResult>>? MetricsResolver { get; set; }
 
+    /// <summary>미터 행 hover 요약 카드 공급자. 툴팁이 <b>열릴 때만</b> 부른다(행은 500ms 마다 다시 그려지므로 틱마다
+    /// 집계하면 아무도 안 보는 카드에 비용을 쓴다). null 을 돌려주면 카드를 띄우지 않는다(설정 꺼짐·데이터 없음).
+    /// 다른 resolver 와 같은 이유로 주입한다 — 이 뷰모델은 계산기를 들고 있지 않다.</summary>
+    public Func<RowViewModel, RowHoverCardViewModel?>? HoverCardResolver { get; set; }
+
     private NameFxRoster _nameFx = NameFxRoster.Empty;
     /// <summary>Grant lookups memoised on (server, nickname) — the hot loop must not hash per row per tick.
     /// Keyed on identity only, NOT on skin or mode, so switching either does not have to invalidate it.</summary>

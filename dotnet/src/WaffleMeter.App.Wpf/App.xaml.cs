@@ -168,7 +168,6 @@ public partial class App : Application
     private UpdateToast? _updateToast;
     private UpdateToastViewModel? _updateToastVm;
     private AlarmToast? _alarmToast;
-    private AlarmToastViewModel? _alarmToastVm;
     private AlarmController? _alarms;
     private volatile bool _combatActive; // recent damage activity — gates the "mute field-boss alarm in combat" option
     private BuffOverlayPanel? _buffOverlay;
@@ -308,6 +307,10 @@ public partial class App : Application
         // nDPS/rDPS 도 같은 방식으로 표시 중인 리포트에서 파생시킨다. 저장 전투는 저장 시점에 얼려 둔 값을
         // 그대로 돌려주고(버프 저장소가 이미 비워졌으므로 재계산이 불가능하다), 라이브는 지금 값을 다시 센다.
         viewModel.MetricsResolver = report => services.Calculator.GetDpsMetrics(report);
+
+        // 미터 행 hover 요약 카드. 툴팁이 열리는 순간에만 부른다 — 표시 중인 리포트(기록 재생 포함)에서 상세창과
+        // 같은 DetailModel 을 한 번 계산한다.
+        viewModel.HoverCardResolver = row => BuildRowHoverCard(viewModel, row, services);
 
         // 죽어 있는 동안 그 행을 흐리게. 라이브 상태라서 기록 재생에서는 묻지 않는다 — 지난 전투를 보는데
         // "지금 죽어 있는 사람"이 회색으로 뜨면 그 화면이 말하는 시점이 뒤섞인다(바로 위 티어와 같은 이유).
@@ -920,7 +923,7 @@ public partial class App : Application
         _updateToast.Show();
         _updateToast.Park();
         _controller?.RegisterOverlay(_updateToast);
-        _updateToast.CloseRequested += () => _updateToast.Park();
+        _updateToast.CloseRequested += () => _updateToast.DismissAnimated();
 
         // One-time post-update patch-note popup: the first launch after updating to a NEW version shows that
         // version's notes once. Deferred to ApplicationIdle so it appears after the overlay has settled; the
@@ -934,12 +937,12 @@ public partial class App : Application
         TtsSpeech.SetVoicePack(new BakedVoicePack(AppContext.BaseDirectory, _settings!.TtsVoice));
 
         // 슈고 페스타 (top-of-hour event) reminder: a transient toast + an app-scoped clock that fires it.
-        _alarmToastVm = new AlarmToastViewModel();
-        _alarmToast = new AlarmToast { DataContext = _alarmToastVm };
+        // 알림은 카드마다 자기 뷰모델을 갖고 한 창 안에 쌓인다(AlarmToast) — 같은 분에 두 알림이 오면 서로 덮어쓰던
+        // 단일 토스트를 대신한다. 카드의 ✕ 는 그 카드만 닫으므로 창 전체 CloseRequested 는 쓰지 않는다.
+        _alarmToast = new AlarmToast();
         _alarmToast.Show();
         _alarmToast.Park();
         _controller?.RegisterOverlay(_alarmToast);
-        _alarmToast.CloseRequested += () => _alarmToast.Park();
         _alarms = new AlarmController(
             _settings,
             lead => Dispatcher.Invoke(() => ShowShugoAlarm(lead)),
@@ -1546,6 +1549,38 @@ public partial class App : Application
         _controller?.RegisterOverlay(_detailWindow); // poll re-claims its topmost on alt-tab return to the game
         AttachScreenClamp(_detailWindow);
         AttachResize(_detailWindow, services.Props, "detailWidth", "detailHeight");
+    }
+
+    /// <summary>
+    /// 미터 행 hover 요약 카드를 만든다(툴팁 열림 시 1회). 입력 선택은 <see cref="DetailsViewModel.Refresh"/> 와 같다 —
+    /// 표시 중인 리포트, 저장 전투면 얼려 둔 버프 가동률, 라이브면 지금 저장소에서 재계산. 보스 디버프·nDPS 는 카드에
+    /// 안 나오므로 계산하지 않는다. 설정이 꺼졌거나 그 uid 가 리포트에 없으면 null(카드 안 뜸).
+    /// </summary>
+    private RowHoverCardViewModel? BuildRowHoverCard(OverlayViewModel meterVm, RowViewModel row, MeterServices services)
+    {
+        if (_settings is not { ShowRowHoverSummary: true })
+        {
+            return null;
+        }
+
+        DpsReport? report = meterVm.CurrentReport ?? _lastReport;
+        int uid = row.Id;
+        if (report == null || !report.Information.TryGetValue(uid, out DpsInformation? info))
+        {
+            return null;
+        }
+
+        DpsCalculator calc = services.Calculator;
+        Dictionary<string, AnalyzedSkill> skills = calc.BattleDetails(report, uid);
+        List<OperatingData> own = report.BuffRates.Count > 0
+            ? report.BuffRates.GetValueOrDefault(uid) ?? new()
+            : calc.GetBuffOperatingRate(uid, report.BattleStart, report.BattleEnd);
+        User? user = report.Contributors.FirstOrDefault(c => c.Id == uid);
+        long combatMs = Math.Max(report.BattleEnd - report.BattleStart, 0);
+        DetailModel model = DetailModel.Compute(
+            skills, own, Array.Empty<OperatingData>(), uid, user?.Job, info.Contribution, combatMs,
+            resolveActor: calc.ResolveSummonOwner);
+        return new RowHoverCardViewModel(row, user?.Job, RowHoverSummary.From(model));
     }
 
     /// <summary>Place the detail window beside the meter: to its RIGHT by default, flipped to the LEFT
@@ -3528,60 +3563,50 @@ public partial class App : Application
 
     private void ShowShugoAlarm(int lead)
     {
-        if (_alarmToast is null || _alarmToastVm is null)
+        if (_alarmToast is null)
         {
             return;
         }
 
-        _alarmToastVm.SetShugo(lead);
-        if (_overlayWindow is { } w)
-        {
-            _alarmToast.Left = w.Left;
-            _alarmToast.Top = w.Top + w.ActualHeight + 8;
-        }
-
-        _alarmToast.Present(true);
-        PlayAlert(_alarmToastVm.SpokenText);
+        var toast = new AlarmToastViewModel();
+        toast.SetShugo(lead);
+        _alarmToast.Push(toast, AlarmToastAnchor());
+        PlayAlert(toast.SpokenText);
     }
+
+    /// <summary>알림 스택의 기준 사각형 = 미터 창(DIP). 종전 단일 토스트가 "미터 바로 아래"에 붙던 것과 같은 기준이며,
+    /// 스택은 공간이 없으면 미터 위로 뒤집고 작업 영역 밖으로는 절대 나가지 않는다(ToastStackLayout).</summary>
+    private Rect? AlarmToastAnchor() =>
+        _overlayWindow is { } w ? new Rect(w.Left, w.Top, w.ActualWidth, w.ActualHeight) : null;
 
     /// <summary>Show the 감시자 카이라 clock reminder toast + alert sound/voice. Unlike the respawn-timer
     /// alerts this is not gated on being in the abyss — the reminder exists to get you there in time.</summary>
     private void ShowKairaAlarm(int lead, DateTime spawn)
     {
-        if (_alarmToast is null || _alarmToastVm is null)
+        if (_alarmToast is null)
         {
             return;
         }
 
-        _alarmToastVm.SetKaira(lead, spawn);
-        if (_overlayWindow is { } w)
-        {
-            _alarmToast.Left = w.Left;
-            _alarmToast.Top = w.Top + w.ActualHeight + 8;
-        }
-
-        _alarmToast.Present(true);
-        PlayAlert(_alarmToastVm.SpokenText);
+        var toast = new AlarmToastViewModel();
+        toast.SetKaira(lead, spawn);
+        _alarmToast.Push(toast, AlarmToastAnchor());
+        PlayAlert(toast.SpokenText);
     }
 
     /// <summary>Show a field-boss respawn reminder toast (docked under the meter) + alert sound/voice.</summary>
     private void ShowFieldBossAlarm(FieldBossAlarm.Due due)
     {
-        if (_alarmToast is null || _alarmToastVm is null)
+        if (_alarmToast is null)
         {
             return;
         }
 
         DateTime respawn = DateTimeOffset.FromUnixTimeMilliseconds(due.TargetMs).LocalDateTime;
-        _alarmToastVm.SetFieldBoss(FieldBossCatalog.Name(due.Code), due.LeadMinutes, respawn);
-        if (_overlayWindow is { } w)
-        {
-            _alarmToast.Left = w.Left;
-            _alarmToast.Top = w.Top + w.ActualHeight + 8;
-        }
-
-        _alarmToast.Present(true);
-        PlayAlert(_alarmToastVm.SpokenText);
+        var toast = new AlarmToastViewModel();
+        toast.SetFieldBoss(FieldBossCatalog.Name(due.Code), due.LeadMinutes, respawn);
+        _alarmToast.Push(toast, AlarmToastAnchor());
+        PlayAlert(toast.SpokenText);
     }
 
     /// <summary>
@@ -3975,20 +4000,15 @@ public partial class App : Application
     /// <summary>Show a user custom-alarm toast (docked under the meter) + play the alarm chime.</summary>
     private void ShowCustomAlarm(CustomAlarm alarm)
     {
-        if (_alarmToast is null || _alarmToastVm is null)
+        if (_alarmToast is null)
         {
             return;
         }
 
-        _alarmToastVm.SetCustom(alarm.Title);
-        if (_overlayWindow is { } w)
-        {
-            _alarmToast.Left = w.Left;
-            _alarmToast.Top = w.Top + w.ActualHeight + 8;
-        }
-
-        _alarmToast.Present(true);
-        PlayAlert(_alarmToastVm.SpokenText);
+        var toast = new AlarmToastViewModel();
+        toast.SetCustom(alarm.Title);
+        _alarmToast.Push(toast, AlarmToastAnchor());
+        PlayAlert(toast.SpokenText);
     }
 
     protected override void OnExit(ExitEventArgs e)

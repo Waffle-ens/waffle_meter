@@ -7,9 +7,20 @@ namespace WaffleMeter.App.Wpf;
 /// and users park them in different places.</summary>
 public partial class CooldownOverlayPanel : OverlayPanelWindow
 {
+    // 파이 프레임 보간. 패널이 떠 있고 쿨이 도는 슬롯이 있을 때만 렌더 콜백을 구독한다(OverlayRingAnimator).
+    private readonly OverlayRingAnimator _pies;
+
     public CooldownOverlayPanel(CooldownOverlayViewModel viewModel)
     {
         InitializeComponent();
         DataContext = viewModel;
+        _pies = new OverlayRingAnimator(() => viewModel.HasActiveTimers, viewModel.AnimateFrame);
+        viewModel.ActiveTimersChanged += _pies.Sync;
+        // 정적 렌더 이벤트가 닫힌 창을 붙잡지 않게: 닫히면 구독을 뗀다.
+        Closed += (_, _) => _pies.SetVisible(false);
     }
+
+    protected override void OnPresented() => _pies.SetVisible(true);
+
+    protected override void OnParked() => _pies.SetVisible(false);
 }

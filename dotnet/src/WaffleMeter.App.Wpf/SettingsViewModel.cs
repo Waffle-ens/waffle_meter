@@ -938,6 +938,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public bool ShowCombatTimerInMinimal { get => _settings.ShowCombatTimerInMinimal; set { _settings.ShowCombatTimerInMinimal = value; OnPropertyChanged(); } }
     public bool ShowTargetInfoInMinimal { get => _settings.ShowTargetInfoInMinimal; set { _settings.ShowTargetInfoInMinimal = value; OnPropertyChanged(); } }
     public bool ShowServerTag { get => _settings.ShowServerTag; set { _settings.ShowServerTag = value; OnPropertyChanged(); } }
+    public bool ShowRowHoverSummary { get => _settings.ShowRowHoverSummary; set { _settings.ShowRowHoverSummary = value; OnPropertyChanged(); } }
 
     public string TierEffects
     {
@@ -2988,7 +2989,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         int BossSlotScalePercent,
         int MeterScalePercent,
         double MemoOpacity,
-        string MemoTextColor)
+        string MemoTextColor,
+        bool ShowRowHoverSummary)
     {
         public static Snapshot Capture(MeterSettings s, OverlayController c) => new(
             s.DisplayMode, s.DamageValueMode, s.RowDpsMetric, s.ContributionMode, s.NameDisplay,
@@ -3004,7 +3006,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             s.BossSlotScalePercent,
             s.MeterScalePercent,
             s.MemoOpacity,
-            s.MemoTextColor);
+            s.MemoTextColor,
+            s.ShowRowHoverSummary);
 
         public void Apply(MeterSettings s, OverlayController c)
         {
@@ -3068,6 +3071,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             // 토글(표시·유지·잠금)은 미터 쪽 토글들처럼 다시 누르면 되는 값이라 넣지 않는다.
             s.MemoOpacity = MemoOpacity;
             s.MemoTextColor = MemoTextColor;
+            // 행 요약 카드 토글. 서버 표시처럼 세터가 곧바로 저장하므로 여기 없으면 취소가 안 먹는다.
+            s.ShowRowHoverSummary = ShowRowHoverSummary;
             NameFxSheen.Rebuild(NameFxBrightnessPercent);
         }
     }

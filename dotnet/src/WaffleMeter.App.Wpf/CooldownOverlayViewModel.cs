@@ -141,6 +141,45 @@ public sealed class CooldownOverlayViewModel : INotifyPropertyChanged
         }
 
         RecomputePlaceholder();
+        RecomputeActiveTimers();
+    }
+
+    private bool _hasActiveTimers;
+    /// <summary>파이가 흘러가는 슬롯이 하나라도 있는가. 패널이 이걸 보고 프레임 보간 구독을 켜고 끈다
+    /// (<see cref="OverlayRingAnimator"/>) — 전부 준비 상태면 구독 자체가 없다.</summary>
+    public bool HasActiveTimers => _hasActiveTimers;
+
+    /// <summary><see cref="HasActiveTimers"/> 가 바뀌었다.</summary>
+    public event Action? ActiveTimersChanged;
+
+    /// <summary>프레임 보간 한 번: 모든 슬롯의 파이를 지금 시각으로 민다. 계단이 바뀐 슬롯만 다시 그려진다.</summary>
+    public void AnimateFrame(long nowTicks)
+    {
+        foreach (CooldownSlotVM slot in Slots)
+        {
+            slot.Animate(nowTicks);
+        }
+    }
+
+    private void RecomputeActiveTimers()
+    {
+        bool any = false;
+        foreach (CooldownSlotVM slot in Slots)
+        {
+            if (slot.IsAnimating)
+            {
+                any = true;
+                break;
+            }
+        }
+
+        if (any == _hasActiveTimers)
+        {
+            return;
+        }
+
+        _hasActiveTimers = any;
+        ActiveTimersChanged?.Invoke();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -225,9 +264,22 @@ public sealed class CooldownSlotVM : INotifyPropertyChanged
     /// spending an alpha-composited surface per icon.</summary>
     public double ReadyOpacity { get => _readyOpacity; private set => Set(ref _readyOpacity, value); }
 
+    // 프레임 보간용 스냅샷(BuffSlotVM 과 같은 방식). 파이를 그리는 동안만 _snapTotalMs > 0 이고, 전체 길이를 모르는
+    // 쿨(가득 찬 파이)과 준비 상태는 0 으로 둬서 보간하지 않는다. _wipeStep 은 지금 그려 둔 계단.
+    private long _snapRemainingMs;
+    private long _snapTotalMs;
+    private long _snapTicks;
+    private int _wipeStep = -1;
+
+    /// <summary>파이가 흘러가는 중인가. 보간 구독을 켤지 정하는 근거다.</summary>
+    public bool IsAnimating => _snapTotalMs > 0 && _snapRemainingMs > 0;
+
     public void Update(SkillCooldownView row)
     {
         Name = row.Name;
+        _snapTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+        _snapRemainingMs = row.RemainingMs;
+        _snapTotalMs = 0;
 
         bool charge = row.Charges >= 0;
         ChargeText = charge ? row.Charges.ToString(Inv) : string.Empty;
@@ -244,11 +296,12 @@ public sealed class CooldownSlotVM : INotifyPropertyChanged
             if (charge && row.RemainingMs > 0 && row.TotalMs > 0)
             {
                 WipeFill = RechargeFill;
-                Wipe = BuildWipe(Math.Clamp((double)row.RemainingMs / row.TotalMs, 0, 1));
+                _snapTotalMs = row.TotalMs;
+                ApplyWipeStep(TimerRingMath.Step(TimerRingMath.Progress(row.RemainingMs, row.TotalMs, 0)));
             }
             else
             {
-                Wipe = null;
+                ClearWipe();
             }
 
             return;
@@ -262,8 +315,45 @@ public sealed class CooldownSlotVM : INotifyPropertyChanged
 
         // The denominator can be unknown (a correction arrived before any cast of this skill was seen). Draw a
         // full wipe then — "on cooldown, share unknown" — rather than guessing a total and animating a lie.
-        double progress = row.TotalMs > 0 ? Math.Clamp((double)row.RemainingMs / row.TotalMs, 0, 1) : 1;
-        Wipe = BuildWipe(progress);
+        if (row.TotalMs > 0)
+        {
+            _snapTotalMs = row.TotalMs;
+            ApplyWipeStep(TimerRingMath.Step(TimerRingMath.Progress(row.RemainingMs, row.TotalMs, 0)));
+        }
+        else
+        {
+            ApplyWipeStep(TimerRingMath.StepsPerTurn);
+        }
+    }
+
+    /// <summary>프레임 보간: 마지막 스냅샷에서 흐른 시간만큼 파이를 걷는다. 계단이 안 바뀌면 아무것도 안 한다.
+    /// 잔여/준비/충전 수 같은 상태는 건드리지 않는다 — 그건 데이터 틱(250ms)의 몫이다.</summary>
+    public void Animate(long nowTicks)
+    {
+        if (_snapTotalMs <= 0)
+        {
+            return;
+        }
+
+        double elapsedMs = (nowTicks - _snapTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        ApplyWipeStep(TimerRingMath.Step(TimerRingMath.Progress(_snapRemainingMs, _snapTotalMs, elapsedMs)));
+    }
+
+    private void ApplyWipeStep(int step)
+    {
+        if (step == _wipeStep)
+        {
+            return;
+        }
+
+        _wipeStep = step;
+        Wipe = BuildWipe(TimerRingMath.FromStep(step));
+    }
+
+    private void ClearWipe()
+    {
+        _wipeStep = -1;
+        Wipe = null;
     }
 
     // A clockwise pie wedge from 12 o'clock spanning 360°·progress. Progress 1 = the whole icon covered,

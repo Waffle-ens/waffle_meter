@@ -9,7 +9,11 @@
     <Window.Resources>
         <local:RatioToStarConverter x:Key="RatioToStar"/>
     </Window.Resources>
-    <Border CornerRadius="8" BorderThickness="1" Background="{DynamicResource Skin.PanelBg}" BorderBrush="{DynamicResource Skin.Border}">
+    <!-- x:Name/RenderTransform: 등장·퇴장 모션(ToastMotion)이 창이 아니라 이 카드를 움직인다. -->
+    <Border x:Name="Card" CornerRadius="8" BorderThickness="1" Background="{DynamicResource Skin.PanelBg}" BorderBrush="{DynamicResource Skin.Border}">
+        <Border.RenderTransform>
+            <TranslateTransform x:Name="CardShift"/>
+        </Border.RenderTransform>
         <Border.Effect>
             <DropShadowEffect BlurRadius="22" ShadowDepth="8" Opacity="0.4" Color="#000000"/>
         </Border.Effect>

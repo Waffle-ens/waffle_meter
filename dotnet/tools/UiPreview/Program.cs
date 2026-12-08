@@ -53,6 +53,13 @@ internal static class Program
             s => s,
             s => new ResourceDictionary { Source = new Uri($"pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.{s}.xaml") });
 
+        // 모션 캡처는 프레임을 여러 장 찍어야 해서 따로 돌릴 수 있게 한다(전체 하네스는 수 분).
+        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "uipolish")
+        {
+            UiPolishPreview.Run(skins["Dark"], outDir, settings, theme);
+            return;
+        }
+
         // ⚠️ `now` 보다 앞에 둔다. 파티 신청 샘플은 `now` 기준 20초 뒤 만료라, 그 사이에 캡처를 끼우면 Light 차례의
         // join_tier 캡처가 죽는다(이 캡처들이 없어도 3번 중 2번 재현되는 기존 결함이다).
         CaptureRecognitionWait(skins, settings, theme, outDir);

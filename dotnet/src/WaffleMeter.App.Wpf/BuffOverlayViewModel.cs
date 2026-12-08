@@ -189,6 +189,45 @@ public sealed class BuffOverlayViewModel : INotifyPropertyChanged
         }
 
         BuffExpiryFlash.SetDemand(flashing);
+        RecomputeActiveTimers();
+    }
+
+    private bool _hasActiveTimers;
+    /// <summary>링이 흘러가는 슬롯이 하나라도 있는가. 패널이 이걸 보고 프레임 보간 구독을 켜고 끈다
+    /// (<see cref="OverlayRingAnimator"/>) — 없으면 구독 자체가 없어 유휴 비용은 0 이다.</summary>
+    public bool HasActiveTimers => _hasActiveTimers;
+
+    /// <summary><see cref="HasActiveTimers"/> 가 바뀌었다.</summary>
+    public event Action? ActiveTimersChanged;
+
+    /// <summary>프레임 보간 한 번: 모든 슬롯의 링을 지금 시각으로 민다. 계단이 바뀐 슬롯만 다시 그려진다.</summary>
+    public void AnimateFrame(long nowTicks)
+    {
+        foreach (BuffSlotVM slot in Slots)
+        {
+            slot.Animate(nowTicks);
+        }
+    }
+
+    private void RecomputeActiveTimers()
+    {
+        bool any = false;
+        foreach (BuffSlotVM slot in Slots)
+        {
+            if (slot.IsAnimating)
+            {
+                any = true;
+                break;
+            }
+        }
+
+        if (any == _hasActiveTimers)
+        {
+            return;
+        }
+
+        _hasActiveTimers = any;
+        ActiveTimersChanged?.Invoke();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -320,20 +359,58 @@ public sealed class BuffSlotVM : INotifyPropertyChanged
     /// visually "disappears" toward expiry. Null (no ring) when the duration is unknown.</summary>
     public Geometry? Ring { get => _ring; private set => Set(ref _ring, value); }
 
+    // 프레임 보간용 스냅샷: 데이터 틱이 준 잔여/전체와 그 시각. 링은 틱 사이에 이걸로 흘러가고(Animate), 텍스트는
+    // 지금처럼 틱에서만 바뀐다. _ringStep 은 지금 그려 둔 계단(TimerRingMath) — 같은 계단이면 기하를 다시 안 만든다.
+    private long _snapRemainingMs;
+    private long _snapDurationMs;
+    private long _snapTicks;
+    private int _ringStep = -1;
+
+    /// <summary>링이 흘러가는 중인가(전체 길이를 알고 아직 남았다). 보간 구독을 켤지 정하는 근거다.</summary>
+    public bool IsAnimating => _snapDurationMs > 0 && _snapRemainingMs > 0;
+
     public void SetRemaining(long remainingMs, long durationMs)
     {
+        _snapRemainingMs = remainingMs;
+        _snapDurationMs = durationMs;
+        _snapTicks = System.Diagnostics.Stopwatch.GetTimestamp();
         if (durationMs <= 0)
         {
             // Unknown / indefinite duration (a maintained stance like 폭주): show the icon only — no countdown
             // text, no ring — so it doesn't look like it is about to expire.
             RemainingText = string.Empty;
+            _ringStep = -1;
             Ring = null;
             return;
         }
 
         long s = Math.Max(0, remainingMs) / 1000;
         RemainingText = s >= 60 ? $"{s / 60}:{s % 60:D2}" : s.ToString(Inv) + "s";
-        Ring = BuildRing(Math.Clamp((double)remainingMs / durationMs, 0, 1));
+        ApplyRingStep(TimerRingMath.Step(TimerRingMath.Progress(remainingMs, durationMs, 0)));
+    }
+
+    /// <summary>프레임 보간: 마지막 스냅샷에서 흐른 시간만큼 링을 줄인다. 계단이 안 바뀌었으면 아무것도 안 한다
+    /// (무효화도 없음 → 그리지 않음).</summary>
+    public void Animate(long nowTicks)
+    {
+        if (_snapDurationMs <= 0)
+        {
+            return;
+        }
+
+        double elapsedMs = (nowTicks - _snapTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        ApplyRingStep(TimerRingMath.Step(TimerRingMath.Progress(_snapRemainingMs, _snapDurationMs, elapsedMs)));
+    }
+
+    private void ApplyRingStep(int step)
+    {
+        if (step == _ringStep)
+        {
+            return;
+        }
+
+        _ringStep = step;
+        Ring = BuildRing(TimerRingMath.FromStep(step));
     }
 
     // A clockwise arc from 12 o'clock spanning 360°·progress, centered on the fixed canvas (so it frames the
