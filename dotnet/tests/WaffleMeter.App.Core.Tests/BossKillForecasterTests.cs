@@ -188,16 +188,26 @@ public sealed class BossKillForecasterTests
     }
 
     [Fact]
+    public void An_enrage_time_received_long_before_the_first_hit_still_counts()
+    {
+        // 교전은 걸렸는데 보스에 첫 타격이 들어가기까지 오래 걸리는 전투(쫄부터 치는 도입부, 앞 보스에 타깃이 잠겨
+        // 있던 두 번째 보스): 토글은 전투 시작 스탬프(첫 피해)보다 한참 앞선다. 3.5.0 은 60초가 넘으면 그 전투
+        // 내내 타이머를 숨겼다.
+        var early = new BossEnrageTimer(Start + 300_000, Start - 180_000);
+        (long? RemainMs, long? TotalMs) expected = (299_000L, 480_000L);
+        Assert.Equal(expected, BossKillForecaster.ResolveEnrage(early, Start, Start + 1_000));
+    }
+
+    [Fact]
     public void An_enrage_time_from_an_earlier_pull_is_ignored()
     {
-        // 지난 교전에서 받은 값 — 전투 시작보다 60초 넘게 먼저 받았다.
         (long? RemainMs, long? TotalMs) none = (null, null);
-        var stale = new BossEnrageTimer(Start + 300_000, Start - 61_000);
-        Assert.Equal(none, BossKillForecaster.ResolveEnrage(stale, Start, Start + 1_000));
 
-        // 전투 시작 전에 이미 지난 광폭화.
+        // 전투 시작 전에 이미 지난 광폭화 = 종료 토글을 놓친 지난 교전의 값.
         var before = new BossEnrageTimer(Start - 1, Start - 50_000);
         Assert.Equal(none, BossKillForecaster.ResolveEnrage(before, Start, Start + 1_000));
+        var exactly = new BossEnrageTimer(Start, Start - 300_000);
+        Assert.Equal(none, BossKillForecaster.ResolveEnrage(exactly, Start, Start + 1_000));
 
         // 시작 토글과 거의 같은 순간에 받은 값은 받아 준다.
         var fresh = new BossEnrageTimer(Start + 300_000, Start - 200);

@@ -79,8 +79,8 @@ public readonly record struct BossForecast(
 /// <para><b>첫 표본</b>은 전투 시작 시각을 닻(누적 0)으로 삼는다. 그래서 전투 중간에 미터를 켜도 첫 숫자가 전투
 /// 평균과 같고, 창이 차면서 최근 속도로 옮겨 간다. 간격이 0 이라 속도를 못 구하는 첫 틱만 리포트의 전투 평균
 /// DPS(종전 공식)를 빌린다.</para>
-/// <para><b>광폭화</b>는 서버가 준 시각만 쓴다(<see cref="BossEnrageTimer"/>). 지금 전투보다
-/// <see cref="EnrageStaleSlackMs"/> 넘게 먼저 받은 값은 지난 교전 것이라 버린다.</para>
+/// <para><b>광폭화</b>는 서버가 준 시각만 쓴다(<see cref="BossEnrageTimer"/>). 그 시각이 지금 전투가 시작하기도
+/// 전에 지나 있으면 지난 교전 것이라 버린다(<see cref="ResolveEnrage"/>).</para>
 /// <para>UI 스레드 전용, 상태 있음. 순수 시계 주입 — 테스트가 시간을 몬다.</para>
 /// </summary>
 public sealed class BossKillForecaster
@@ -99,10 +99,6 @@ public sealed class BossKillForecaster
 
     /// <summary>이보다 긴 처치 시간은 숫자로서 의미가 없다(딜이 거의 안 들어가는 중).</summary>
     public const long MaxKillMs = 3_600_000;
-
-    /// <summary>광폭화 시각을 지금 전투의 것으로 받아 주는 여유. 시작 토글과 전투 시작 스탬프는 보통 같은 순간이지만,
-    /// 시체 가드가 미뤄 둔 시작이 HP 복귀로 재생되면 스탬프가 토글보다 늦을 수 있다.</summary>
-    public const long EnrageStaleSlackMs = 60_000;
 
     private readonly List<(long T, double Damage, long Active)> _samples = new();
     private (int Id, int Code, long Start) _key;
@@ -187,7 +183,17 @@ public sealed class BossKillForecaster
         return new BossForecast(state, killMs, enrageMs, enrageTotal, dps is > 0 ? dps : null, required);
     }
 
-    /// <summary>광폭화까지 남은 시간과 전체 길이. 지금 전투의 값이 아니면 둘 다 null.</summary>
+    /// <summary>
+    /// 광폭화까지 남은 시간과 전체 길이. 지금 전투의 값이 아니면 둘 다 null.
+    /// <para>"지금 전투의 값"의 기준은 하나다 — <b>광폭화 시각이 이 전투의 시작보다 뒤인가</b>. 저장된 시각은 서버가
+    /// 교전 시작 토글에 실어 준 것이고 종료 토글에서 지워지므로(<c>DataManager.ClearBossEnrage</c>), 남아 있다는 것
+    /// 자체가 "끝났다는 말을 못 들은 교전"이라는 뜻이다. 그래서 남은 위험은 종료 토글을 놓친 지난 교전의 값뿐이고,
+    /// 그건 시각이 이미 지나 있는 것으로 걸러진다.</para>
+    /// <para>⚠️ "받은 시각이 전투 시작보다 N초 넘게 이르면 버린다"는 조건을 다시 넣지 마라(3.5.0 에 60초로 있었다).
+    /// 전투 시작 스탬프는 첫 피해 기준이라, 교전이 걸린 뒤 보스에 첫 타격이 들어가기까지 오래 걸리는 전투(쫄부터
+    /// 치는 도입부, 앞 보스에 타깃이 잠겨 있던 두 번째 보스)에서는 토글이 한참 앞선다 — 그 조건이 그 전투 내내
+    /// 타이머를 숨겼다. 틀린 값을 보여 준 것은 아니지만, 있어야 할 타이머가 없었다.</para>
+    /// </summary>
     public static (long? RemainMs, long? TotalMs) ResolveEnrage(BossEnrageTimer? enrage, long battleStartMs, long nowMs)
     {
         if (enrage is not { } t || t.TotalMs <= 0)
@@ -195,9 +201,9 @@ public sealed class BossKillForecaster
             return (null, null);
         }
 
-        if (battleStartMs > 0 && (t.ObservedAtMs < battleStartMs - EnrageStaleSlackMs || t.EnrageAtMs <= battleStartMs))
+        if (battleStartMs > 0 && t.EnrageAtMs <= battleStartMs)
         {
-            return (null, null); // 지난 교전에서 받은 시각
+            return (null, null); // 이 전투가 시작하기 전에 이미 지난 시각 = 지난 교전의 값
         }
 
         return (Math.Max(0, t.EnrageAtMs - nowMs), t.TotalMs);
