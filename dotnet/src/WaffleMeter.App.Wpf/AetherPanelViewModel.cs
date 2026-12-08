@@ -297,6 +297,63 @@ public sealed class WeeklyContentCellViewModel
     public string ToolTip { get; }
 }
 
+/// <summary>One entry/clear chip on a character row (악몽 · 각성전 · 에라쿠스 유적): the ticket icon and the count the
+/// game shows, "기본(+추가)". Read-only — the value is the server's, carried forward over the recharges the client
+/// table schedules since it was read.</summary>
+public sealed class EntryTicketCellViewModel
+{
+    public EntryTicketCellViewModel(EntryTicketCell cell)
+    {
+        EntryTicketInfo t = cell.Ticket;
+        IconSource = "pack://application:,,,/WaffleMeter.App.Wpf;component/Icons/" + t.IconFile;
+        string count = cell.Bonus > 0
+            ? string.Concat(cell.Base.ToString(CultureInfo.InvariantCulture), "(+", cell.Bonus.ToString(CultureInfo.InvariantCulture), ")")
+            : cell.Base.ToString(CultureInfo.InvariantCulture);
+
+        // "—" for never seen: a guess of "full" would be wrong for a character that spent them with the meter off.
+        // "~" for a projected number, the same mark the corridor chips use for a value the server did not state.
+        CountText = !cell.Known ? "—" : (cell.Projected ? "~" : string.Empty) + count;
+        Empty = cell.Known && cell.Base + cell.Bonus <= 0;
+        IconOpacity = !cell.Known || Empty ? 0.5 : 1.0;
+
+        string rule = t.Weekly
+            ? $"매주 수요일 05:00 기본 {t.BaseCap}회로 충전"
+            : $"매일 05:00 기본 +{t.RechargeAmount} (최대 {t.BaseCap})";
+        var tip = new System.Text.StringBuilder();
+        tip.Append(t.Name);
+        if (!cell.Known)
+        {
+            tip.Append(" · 기록 없음\n(이 캐릭터로 접속하면 실제 값으로 채워집니다)");
+        }
+        else
+        {
+            tip.Append("\n기본 ").Append(cell.Base.ToString(CultureInfo.InvariantCulture))
+               .Append(" · 추가 ").Append(cell.Bonus.ToString(CultureInfo.InvariantCulture));
+            tip.Append("\n마지막 확인").Append(CurrencyChipViewModel.Observed(cell.ObservedAtMs));
+            if (cell.Projected)
+            {
+                tip.Append("\n그 뒤 자동 충전을 더한 추정치입니다 — 접속하면 실제 값으로 바뀝니다.");
+            }
+        }
+
+        tip.Append('\n').Append(rule).Append(" · 추가 수량은 충전되지 않음");
+        if (t.SharedPerAccount)
+        {
+            tip.Append(cell.FromSibling
+                ? "\n같은 계정·서버의 캐릭터가 함께 씁니다 (같은 계정의 다른 캐릭터에서 확인한 값)"
+                : "\n같은 계정·서버의 캐릭터가 함께 씁니다");
+        }
+
+        ToolTip = tip.ToString();
+    }
+
+    public string IconSource { get; }
+    public string CountText { get; }
+    public bool Empty { get; }
+    public double IconOpacity { get; }
+    public string ToolTip { get; }
+}
+
 /// <summary>One 어비스 회랑 chip on a character row: the corridor's name and its remaining 이용 시간 as "m:ss".
 /// <para>Read-only, unlike the weekly chips. There is no hand-toggle because there is nothing sensible to toggle
 /// to — the value is a clock the server stocks at 점령전, not a yes/no the user can restate.</para></summary>
@@ -677,6 +734,8 @@ public sealed class AetherRowViewModel
             .Select(c => new WeeklyContentCellViewModel(row.IdentityHash, c))
             .ToList();
         Corridors = row.CorridorCells.Select(c => new AbyssCorridorCellViewModel(c)).ToList();
+        Tickets = row.TicketCells.Select(c => new EntryTicketCellViewModel(c)).ToList();
+        TicketsVisibility = Tickets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         // Three states, and the empty two are NOT the same. With the 점령 현황 broadcast on file the emptiness
         // is a fact about the abyss and may be stated as one; with only this character's login snapshot it is a
@@ -704,6 +763,8 @@ public sealed class AetherRowViewModel
     public string IdentityHash { get; }
     public IReadOnlyList<WeeklyContentCellViewModel> Weekly { get; }
     public IReadOnlyList<AbyssCorridorCellViewModel> Corridors { get; }
+    public IReadOnlyList<EntryTicketCellViewModel> Tickets { get; }
+    public Visibility TicketsVisibility { get; }
     public Visibility CorridorsVisibility { get; }
     public Visibility CorridorsEmptyVisibility { get; }
     public string CorridorsEmptyText { get; }

@@ -415,6 +415,13 @@ public sealed class MeterServices
                 props.SetProperty("content.abyssCorridors", corridors.Serialize());
             }
 
+            // 악몽·각성전·에라쿠스 입장 횟수 기록도 같은 해시다.
+            EntryTicketStore tickets = EntryTicketStore.Parse(props.GetProperty("content.entryTickets"));
+            if (tickets.RemoveAll(purgedCharacters))
+            {
+                props.SetProperty("content.entryTickets", tickets.Serialize());
+            }
+
             // 아티팩트 점령 개수('c' 행)도 캐릭터 해시로 남고, 브로드캐스트의 두 슬롯 중 어느 쪽이 우리 편인지를
             // 그 행이 정한다 — 남겨 두면 존재할 수 없는 캐릭터가 계속 편을 고른다. 패널 ✕와 같은 처리다.
             // 서버 점령 현황('o' 행)은 캐릭터가 아니라 서버 것이라 그대로 둔다.

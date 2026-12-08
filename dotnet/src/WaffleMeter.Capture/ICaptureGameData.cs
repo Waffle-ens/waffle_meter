@@ -230,6 +230,13 @@ public interface ICaptureGameData
     /// Default no-op (capture-only mode).</summary>
     void SaveAbyssCorridor(int ticketId, long remainingMs, bool fromSnapshot) { }
 
+    /// <summary>One entry/clear counter (악몽 · 각성전 · 에라쿠스 유적) for the ACTIVE character, from the same 0x610x
+    /// family (<see cref="EntryTicketParser"/>). BOTH pools are authoritative every time; a spent counter arrives as
+    /// 0/0. <paramref name="fromSnapshot"/> means the same as on <see cref="SaveWeeklyContent"/>: the 0x610B dump
+    /// lands before the packet that names its character, so whoever files it must wait for that identity.
+    /// Default no-op (capture-only mode).</summary>
+    void SaveEntryTicket(EntryTicketKind kind, int baseVal, int bonus, bool fromSnapshot) { }
+
     /// <summary>The 0x5611 world-entry item snapshot, narrowed to the tracked currency stacks
     /// (<see cref="CurrencyItemParser"/>). It describes the character entering the world — and lands ~7 s
     /// BEFORE the own-load packet that names it, the same trap as the 0x610B dump — so whoever files it under a

@@ -35,6 +35,21 @@ public readonly record struct AbyssCorridorCell(
     public bool Spent => RemainingMs <= 0;
 }
 
+/// <summary>One entry/clear counter (악몽 · 각성전 · 에라쿠스 유적) as it stands for one character.</summary>
+/// <param name="Known">False when nothing has been recorded — the cell then shows a dash, not a guess.</param>
+/// <param name="Projected">True when <paramref name="Base"/> includes recharges since the reading
+/// (<see cref="EntryTicketRecharge"/>) — the server never said this number, the client table's schedule did.</param>
+/// <param name="FromSibling">True when the reading was taken on another character of the same account (각성전 is
+/// one balance per account per server).</param>
+public readonly record struct EntryTicketCell(
+    EntryTicketInfo Ticket,
+    int Base,
+    int Bonus,
+    bool Known,
+    bool Projected,
+    long ObservedAtMs,
+    bool FromSibling = false);
+
 /// <summary>One row of the 컨텐츠 관리 목록 — a character, what it holds, and its weekly clears.</summary>
 public readonly record struct AetherRosterRow(
     string IdentityHash,
@@ -49,8 +64,12 @@ public readonly record struct AetherRosterRow(
     IReadOnlyList<AbyssCorridorCell>? Corridors = null,
     bool CorridorsKnown = false,
     bool CorridorsConfirmed = false,
-    IReadOnlyList<CurrencyCell>? Currencies = null)
+    IReadOnlyList<CurrencyCell>? Currencies = null,
+    IReadOnlyList<EntryTicketCell>? Tickets = null)
 {
+    /// <summary>악몽 · 각성전 · 에라쿠스 유적 in catalog order, never null (empty when no store was given).</summary>
+    public IReadOnlyList<EntryTicketCell> TicketCells => Tickets ?? [];
+
     /// <summary>The character's currency balances in catalog order, never null. A cell with no count is one this
     /// character has never had stated.</summary>
     public IReadOnlyList<CurrencyCell> CurrencyCells => Currencies ?? [];
@@ -91,7 +110,9 @@ public static class AetherRoster
         long nowMs = 0,
         AbyssCorridorStore? corridors = null,
         AbyssArtifactStore? artifacts = null,
-        CurrencyStore? currencies = null)
+        CurrencyStore? currencies = null,
+        EntryTicketStore? entryTickets = null,
+        AccountGroupStore? accountGroups = null)
     {
         long at = nowMs > 0 ? nowMs : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
@@ -201,7 +222,8 @@ public static class AetherRoster
                 // "우리 진영이 점령한 회랑이 없다". Unconfirmed = we have only watched this character's snapshot,
                 // which cannot tell 미점령 from 미방문.
                 CorridorsConfirmed: server > 0 && heldByServer.ContainsKey(server),
-                Currencies: CurrencyRoster.CellsFor(currencies, hash)));
+                Currencies: CurrencyRoster.CellsFor(currencies, hash),
+                Tickets: entryTickets is null ? null : TicketsFor(entryTickets, accountGroups, hash, at)));
         }
 
         // Current character first (that's the one the user is looking at), then most-recently-seen. Ordering by
@@ -225,6 +247,47 @@ public static class AetherRoster
                 content,
                 remaining ?? WeeklyContentCatalog.WeeklyGrant,
                 Known: remaining.HasValue));
+        }
+
+        return cells;
+    }
+
+    /// <summary>The three entry/clear counters for one character, carried forward over the recharges since each
+    /// was read. 각성전 is one balance per account per server, so for it the NEWEST reading among the character and
+    /// its account siblings (<see cref="AccountGroupStore"/>: the login character list) answers — never a
+    /// same-server character outside the account, which on a two-account server would be the other account's
+    /// balance. Without a known account the character's own reading is all there is.</summary>
+    private static IReadOnlyList<EntryTicketCell> TicketsFor(
+        EntryTicketStore store, AccountGroupStore? accountGroups, string hash, long nowMs)
+    {
+        var cells = new List<EntryTicketCell>(EntryTicketCatalog.All.Count);
+        foreach (EntryTicketInfo ticket in EntryTicketCatalog.All)
+        {
+            EntryTicketRecord? record = store.Get(hash, ticket.Slug);
+            bool fromSibling = false;
+            if (ticket.SharedPerAccount && accountGroups?.GroupOf(hash) is { } membership)
+            {
+                foreach (string sibling in accountGroups.MembersOf(membership.GroupId))
+                {
+                    if (!string.Equals(sibling, hash, StringComparison.Ordinal)
+                        && store.Get(sibling, ticket.Slug) is { } theirs
+                        && (record is not { } mine || theirs.SavedAtMs > mine.SavedAtMs))
+                    {
+                        record = theirs;
+                        fromSibling = true;
+                    }
+                }
+            }
+
+            if (record is not { } r)
+            {
+                cells.Add(new EntryTicketCell(ticket, 0, 0, Known: false, Projected: false, ObservedAtMs: 0));
+                continue;
+            }
+
+            int projected = EntryTicketRecharge.ProjectBase(ticket, r.Base, r.SavedAtMs, nowMs);
+            cells.Add(new EntryTicketCell(
+                ticket, projected, r.Bonus, Known: true, Projected: projected != r.Base, r.SavedAtMs, fromSibling));
         }
 
         return cells;
