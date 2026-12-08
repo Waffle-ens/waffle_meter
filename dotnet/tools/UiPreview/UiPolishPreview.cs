@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -21,6 +21,183 @@ internal static class UiPolishPreview
         Console.WriteLine("=== ui polish ===");
         CaptureAlarmStack(palette, outDir);
         CaptureRowHoverCard(palette, outDir, settings, theme);
+        CaptureRingStrip(palette, outDir);
+        MeasureRingCpu(palette);
+    }
+
+    /// <summary>
+    /// 버프 링 보간 필름스트립: 데이터 틱(500ms) 하나 사이를 50ms 간격으로 찍는다. 보간 전에는 이 10장이 전부 같은
+    /// 그림이었다(링이 틱에서만 움직였다).
+    /// </summary>
+    private static void CaptureRingStrip(ResourceDictionary palette, string outDir)
+    {
+        var vm = new BuffOverlayViewModel();
+        vm.Update(new List<OwnerBuffView>
+        {
+            new(15210000, "원소 강화", 2_400, 4_000, 0, false, true, false, false),
+            new(15390000, "강화: 잔불", 6_000, 10_000, 0, false, true, false, false),
+        }, grayOnCooldown: false);
+        var panel = new BuffOverlayPanel(vm);
+        panel.Resources.MergedDictionaries.Insert(0, palette);
+        panel.Left = -10000;
+        panel.Top = -10000;
+        panel.Show();
+        panel.Present(true);
+        var frames = new List<BitmapSource>();
+        for (int i = 0; i < 10; i++)
+        {
+            Pump(panel.Dispatcher, 50);
+            frames.Add(Snap(panel));
+        }
+
+        SaveStrip(frames, Path.Combine(outDir, "buff_ring_interp_strip_Dark.png"));
+        panel.Close();
+    }
+
+    /// <summary>
+    /// 링 보간 CPU 실측(합성). 실제 패널을 화면 밖에 띄우고 앱과 같은 데이터 틱(버프 500ms·쿨 250ms)을 돌리며, 보간을
+    /// 끈 상태(패널을 Present 하지 않아 구동기가 안 켜진다 — 데이터 틱만)와 켠 상태의 프로세스 CPU 시간을 비교한다.
+    /// 앱과 같이 SoftwareOnly 렌더. 레이어드 창 업로드 이후 DWM 합성 비용은 이 프로세스에 안 잡히므로 바닥값이다.
+    /// </summary>
+    private static void MeasureRingCpu(ResourceDictionary palette)
+    {
+        Console.WriteLine("=== ring interpolation cpu (synthetic, SoftwareOnly) ===");
+        System.Windows.Interop.RenderMode saved = RenderOptions.ProcessRenderMode;
+        RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        try
+        {
+            const int Seconds = 6;
+            RunBuff(palette, interp: false, 2); // JIT·첫 렌더 워밍업 — 측정에서 뺀다
+            // 끔/켬을 번갈아 3회씩 돌려 중앙값: 한쪽만 먼저 돌면 워밍업·백그라운드 잡음이 한쪽에 몰린다.
+            static double Median(List<double> v) { v.Sort(); return v[v.Count / 2]; }
+            foreach ((string label, Func<bool, (double, double)> run) in new (string, Func<bool, (double, double)>)[]
+            {
+                ("버프 8칸 ", interp => RunBuff(palette, interp, Seconds)),
+                ("쿨 16칸  ", interp => RunCooldown(palette, interp, Seconds)),
+            })
+            {
+                var cpu = new Dictionary<bool, List<double>> { [false] = new(), [true] = new() };
+                var rep = new Dictionary<bool, List<double>> { [false] = new(), [true] = new() };
+                for (int r = 0; r < 3; r++)
+                {
+                    foreach (bool interp in new[] { false, true })
+                    {
+                        (double c, double p) = run(interp);
+                        cpu[interp].Add(c);
+                        rep[interp].Add(p);
+                    }
+                }
+
+                foreach (bool interp in new[] { false, true })
+                {
+                    Console.WriteLine($"  {label} 보간 {(interp ? "켬" : "끔")}: 코어 {Median(cpu[interp]):F2}% (3회 {string.Join("/", cpu[interp].Select(x => x.ToString("F1")))})  기하 갱신 {Median(rep[interp]):F1}/s");
+                }
+            }
+
+            (double idle, _) = RunCooldown(palette, interp: true, Seconds, allReady: true);
+            Console.WriteLine($"  쿨 16칸 전부 준비(구독 없음): 코어 {idle:F2}%  구동기 {OverlayRingAnimatorRunning()}개");
+        }
+        finally
+        {
+            RenderOptions.ProcessRenderMode = saved;
+        }
+    }
+
+    private static int OverlayRingAnimatorRunning() =>
+        (int)(typeof(BuffOverlayPanel).Assembly.GetType("WaffleMeter.App.Wpf.OverlayRingAnimator")!
+            .GetProperty("Running")!.GetValue(null)!);
+
+    private static (double CpuPct, double RepaintsPerSec) RunBuff(ResourceDictionary palette, bool interp, int seconds)
+    {
+        long[] durations = { 10_000, 15_000, 20_000, 30_000, 45_000, 60_000, 90_000, 120_000 };
+        var start = System.Diagnostics.Stopwatch.StartNew();
+        List<OwnerBuffView> Snapshot()
+        {
+            long t = start.ElapsedMilliseconds;
+            return durations.Select((d, i) => new OwnerBuffView(
+                15210000 + i * 10_000, "버프" + i, d - ((t + i * 1_700) % d), d, 0, false, true, false, false)).ToList();
+        }
+
+        var vm = new BuffOverlayViewModel();
+        vm.Update(Snapshot(), grayOnCooldown: false);
+        var panel = new BuffOverlayPanel(vm);
+        return Measure(panel, palette, interp, seconds, 500, () => vm.Update(Snapshot(), grayOnCooldown: false),
+            () => vm.Slots, "Ring");
+    }
+
+    private static (double CpuPct, double RepaintsPerSec) RunCooldown(ResourceDictionary palette, bool interp, int seconds,
+        bool allReady = false)
+    {
+        var start = System.Diagnostics.Stopwatch.StartNew();
+        List<SkillCooldownView> Snapshot()
+        {
+            long t = start.ElapsedMilliseconds;
+            return Enumerable.Range(0, 16).Select(i =>
+            {
+                long total = 5_000 + i * 2_300; // 5s..39.5s
+                long rem = allReady ? 0 : total - ((t + i * 900) % total);
+                return new SkillCooldownView(i + 1, 15210000 + i * 10_000, "스킬" + i, rem, total, allReady, 15, i);
+            }).ToList();
+        }
+
+        var vm = new CooldownOverlayViewModel();
+        vm.Update(Snapshot());
+        var panel = new CooldownOverlayPanel(vm);
+        return Measure(panel, palette, interp, seconds, 250, () => vm.Update(Snapshot()), () => vm.Slots, "Wipe");
+    }
+
+    private static (double CpuPct, double RepaintsPerSec) Measure(
+        Window panel, ResourceDictionary palette, bool interp, int seconds, int tickMs, Action tick,
+        Func<System.Collections.IEnumerable> slots, string geometryProperty)
+    {
+        panel.Resources.MergedDictionaries.Insert(0, palette);
+        panel.Left = -10000;
+        panel.Top = -10000;
+        panel.Show();
+        if (interp)
+        {
+            ((OverlayPanelWindow)panel).Present(true); // OnPresented → 구동기 켜짐(흘러가는 타이머가 있을 때)
+        }
+
+        int repaints = 0;
+        void Hook()
+        {
+            foreach (System.ComponentModel.INotifyPropertyChanged s in slots())
+            {
+                s.PropertyChanged -= OnChanged;
+                s.PropertyChanged += OnChanged;
+            }
+        }
+
+        void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == geometryProperty)
+            {
+                repaints++;
+            }
+        }
+
+        var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(tickMs) };
+        timer.Tick += (_, _) =>
+        {
+            tick();
+            Hook();
+        };
+        Hook();
+        timer.Start();
+        Pump(panel.Dispatcher, 1000); // 워밍업
+        repaints = 0;
+        var proc = System.Diagnostics.Process.GetCurrentProcess();
+        proc.Refresh();
+        TimeSpan cpu0 = proc.TotalProcessorTime;
+        var wall = System.Diagnostics.Stopwatch.StartNew();
+        Pump(panel.Dispatcher, seconds * 1000);
+        proc.Refresh();
+        double cpuMs = (proc.TotalProcessorTime - cpu0).TotalMilliseconds;
+        double wallMs = wall.Elapsed.TotalMilliseconds;
+        timer.Stop();
+        panel.Close();
+        return (cpuMs / wallMs * 100.0, repaints / (wallMs / 1000.0));
     }
 
     /// <summary>
