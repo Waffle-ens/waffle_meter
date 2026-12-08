@@ -4308,6 +4308,16 @@ public sealed class DataManager : ICaptureGameData
         // combat and post-cut damage can't inflate the frozen result. Non-dummy targets take the plain path.
         if (pdp.TargetId > 0 && IsMobDummy(pdp.TargetId) && !AcceptDummyHit(pdp))
         {
+            // 측정 시간이 끝나 집계에서 버리는 타격도 공격 방향 연습에는 그대로 유효하다. 이 줄이 없으면 허수아비를
+            // 계속 치는 동안 측정 시간(기본 60초)이 지나는 순간부터 방향 알림이 멈춘다 — 컷이 타깃을 해제해
+            // IsCurrentBossTarget 도 거짓이 되기 때문이다. 시험 모드가 켜져 있고 방금 끝난 런의 뒤(컷 래치)일 때만
+            // 넘긴다: 시험 모드가 꺼진 평소 필드의 허수아비, 보스 전투 중에 섞여 든 허수아비 프레임은 그대로 빠진다.
+            if (_dummyTestMode && _dummyCutoff && CurrentTarget() <= 0
+                && OwnHitObserved is { } onDummyHit && pdp.ActorId != 0 && pdp.ActorId == ExecutorId())
+            {
+                onDummyHit(new OwnHitObservation(pdp.Position, pdp.Dot, pdp.Damage, OnCurrentBossTarget: true));
+            }
+
             return;
         }
 

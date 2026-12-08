@@ -277,7 +277,19 @@ public partial class App
 
         if (!show)
         {
-            _directionTimer?.Stop();
+            // 신호는 살아 있는데 게임이 앞에 없어서(다른 창을 눌렀다) 숨긴 경우에는 타이머를 계속 돌린다. 틀린 타격이
+            // 이어지는 동안 신호 종류는 '틀림' 그대로라 OnOwnHit 이 UI 를 다시 깨우지 않는다 — 여기서 멈추면 게임으로
+            // 돌아와 계속 틀린 방향으로 쳐도, 1.5초 넘게 쉬어 신호가 한 번 꺼지기 전까지 창이 다시 안 떴다(3.5.0).
+            // 신호가 꺼지면(None) 타이머도 멈춘다 — 유휴 비용 0 은 그대로다.
+            if (preferred != PreferredAttackDirection.Off && cue != DirectionCue.None)
+            {
+                _directionTimer?.Start();
+            }
+            else
+            {
+                _directionTimer?.Stop();
+            }
+
             if (_directionShown)
             {
                 _directionShown = false;

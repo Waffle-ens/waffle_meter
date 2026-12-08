@@ -90,6 +90,45 @@ public sealed class DummyTestModeTests
     }
 
     [Fact]
+    public void Own_hits_keep_reaching_the_direction_alert_after_the_cut()
+    {
+        // 공격 방향 알림은 허수아비에서도 동작해야 한다. 측정 시간이 끝나면 타격은 집계에서 버려지고 타깃도 해제되지만,
+        // 방향 연습은 계속된다 — 3.5.0 에서는 컷 순간부터 알림이 멈췄다.
+        (DataManager dm, DpsCalculator calc, long[] clock) = Setup();
+        dm.DummyTestMode = true;
+        dm.DummyDurationSec = 30;
+        var seen = new List<OwnHitObservation>();
+        dm.OwnHitObserved += seen.Add;
+
+        HitDummy(dm, clock[0], 4000);
+        calc.GetDps(); // 계산기가 진행 중인 런을 한 번 봐 둬야 컷 뒤에도 그 결과를 들고 있다(실사용에서는 매 틱 돈다)
+        Assert.Single(seen);
+        Assert.True(seen[0].OnCurrentBossTarget);
+
+        clock[0] += 31_000;
+        HitDummy(dm, clock[0], 5000);         // 컷을 일으키는 타격
+        HitDummy(dm, clock[0] + 500, 5000);   // 컷 뒤 타격
+        DpsReport report = calc.GetDps();
+
+        Assert.Equal(3, seen.Count);
+        Assert.All(seen, hit => Assert.True(hit.OnCurrentBossTarget));
+        Assert.Equal(4000.0, report.Information[Dealer].Amount, 3); // 집계는 그대로 — 버린 타격은 세지 않는다
+    }
+
+    [Fact]
+    public void Mode_off_dummy_hits_never_reach_the_direction_alert()
+    {
+        (DataManager dm, _, long[] clock) = Setup();
+        dm.DummyTestMode = false;
+        var seen = new List<OwnHitObservation>();
+        dm.OwnHitObserved += seen.Add;
+
+        HitDummy(dm, clock[0] + 100, 5000);
+
+        Assert.Empty(seen);
+    }
+
+    [Fact]
     public void Duration_hard_cut_fires_from_the_periodic_tick_without_a_hit()
     {
         (DataManager dm, DpsCalculator calc, long[] clock) = Setup();
