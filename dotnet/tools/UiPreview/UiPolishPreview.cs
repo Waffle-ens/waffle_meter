@@ -3,7 +3,9 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using WaffleMeter.App.Core;
 using WaffleMeter.App.Wpf;
+using WaffleMeter.Data;
 
 namespace WaffleMeter.Tools.UiPreview;
 
@@ -14,10 +16,118 @@ namespace WaffleMeter.Tools.UiPreview;
 /// </summary>
 internal static class UiPolishPreview
 {
-    public static void Run(ResourceDictionary palette, string outDir)
+    public static void Run(ResourceDictionary palette, string outDir, MeterSettings settings, MeterColorTheme theme)
     {
         Console.WriteLine("=== ui polish ===");
         CaptureAlarmStack(palette, outDir);
+        CaptureRowHoverCard(palette, outDir, settings, theme);
+    }
+
+    /// <summary>
+    /// 미터 행 hover 요약 카드: 실제 미터 창 옆에 실제 카드 템플릿(MeterRowsView 리소스)을 붙여 찍는다. 숫자는 손으로
+    /// 만든 스킬/버프 집계를 <see cref="DetailModel.Compute"/> → <see cref="RowHoverSummary.From"/> 로 흘린 것 — 앱과
+    /// 같은 경로다. 「전투 강화 주문서」는 가동률이 낮아도 맨 위에 고정돼야 한다.
+    /// </summary>
+    private static void CaptureRowHoverCard(ResourceDictionary palette, string outDir, MeterSettings settings, MeterColorTheme theme)
+    {
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var report = new DpsReport
+        {
+            BattleStart = now - 145_300,
+            BattleEnd = now,
+            Contributors = new List<User>
+            {
+                new(1, "콘팡", 1001, JobClass.RANGER, isExecutor: true, power: 656_000),
+                new(2, "쌈", 1001, JobClass.GLADIATOR, power: 663_400),
+                new(3, "노까", 1002, JobClass.CLERIC, power: 591_700),
+            },
+            Information = new Dictionary<int, DpsInformation>
+            {
+                [1] = new DpsInformation(15_000_000, 103_234, 45.1, 45.1),
+                [2] = new DpsInformation(11_200_000, 77_081, 33.7, 33.7),
+                [3] = new DpsInformation(7_050_000, 48_520, 21.2, 21.2),
+            },
+        };
+
+        var meterVm = new OverlayViewModel("preview", settings, theme) { Status = "캡처 중" };
+        meterVm.Update(report);
+        RowViewModel row = meterVm.Rows[0];
+
+        AnalyzedSkill S(int code, string name, int dmg, int hits, int crit, int strong, int perfect, int back, int front) => new()
+        {
+            SkillCode = code, Name = name, RawSkillCode = code, DamageAmount = dmg, Times = hits, CritTimes = crit,
+            DoubleTimes = strong, PerfectTimes = perfect, BackTimes = back, FrontTimes = front, FlaggedTimes = hits,
+        };
+        var skills = new Dictionary<string, AnalyzedSkill>
+        {
+            ["15210000"] = S(15210000, "그리폰 화살", 3_900_000, 26, 22, 14, 19, 13, 11),
+            ["15220000"] = S(15220000, "속사", 3_100_000, 56, 41, 32, 27, 28, 24),
+            ["15230000"] = S(15230000, "송곳 화살", 2_600_000, 11, 8, 9, 9, 6, 4),
+            ["15240000"] = S(15240000, "광풍 화살", 2_000_000, 6, 6, 2, 5, 3, 2),
+            ["15250000"] = S(15250000, "폭발 화살", 1_900_000, 2, 2, 2, 1, 1, 1),
+            ["15260000"] = S(15260000, "지원 사격", 1_500_000, 26, 26, 14, 18, 13, 11),
+        };
+        var buffs = new List<OperatingData>
+        {
+            new(152100461, "원소 강화", null, "공격력 증가", 93.2, 1, 15210000, 15),
+            new(153900471, "강화: 잔불", null, "불 속성 피해 증가", 40.6, 1, 15390000, 15),
+            new(150500301, "냉기의 로브", null, "받는 피해 감소", 20.5, 1, 15050000, 15),
+            new(22101051, "용기의 주문서", null, "공격력 증가", 100.0, 1, 22101051),
+            new(22104021, "가호의 주문서", null, "방어력 증가", 98.0, 1, 22104021),
+            new(RowHoverSummary.PinnedBuffCode, "전투 강화 주문서", null, "피해 증폭", 62.4, 1, RowHoverSummary.PinnedBuffCode),
+            new(181900411, "불패의 진언", null, "PVE 피해 증폭 증가", 100.0, 4, 18190000, 18), // 남이 준 버프 — 카드에선 빠진다
+        };
+        DetailModel model = DetailModel.Compute(skills, buffs, Array.Empty<OperatingData>(), 1, JobClass.RANGER,
+            45.1, report.BattleEnd - report.BattleStart);
+        RowHoverSummary summary = RowHoverSummary.From(model);
+        Console.WriteLine($"  hover buffs: {string.Join(" / ", summary.Buffs.Select(b => (b.Pinned ? "*" : "") + b.Name))}");
+        var card = new RowHoverCardViewModel(row, JobClass.RANGER, summary);
+
+        // 실제 미터 창
+        var meter = new OverlayWindow { DataContext = meterVm };
+        meter.Resources.MergedDictionaries.Insert(0, palette);
+        meter.Left = -10000;
+        meter.Top = -10000;
+        meter.Show();
+        Pump(meter.Dispatcher, 300);
+        BitmapSource meterBmp = Snap(meter);
+
+        // 카드: MeterRowsView 가 들고 있는 바로 그 템플릿
+        var rowsView = new WaffleMeter.App.Wpf.Controls.MeterRowsView();
+        var host = new Window
+        {
+            WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent,
+            SizeToContent = SizeToContent.WidthAndHeight, ShowActivated = false, ShowInTaskbar = false,
+            Left = -10000, Top = -9000,
+            Content = new System.Windows.Controls.ContentControl
+            {
+                Content = card,
+                ContentTemplate = (DataTemplate)rowsView.Resources["RowHoverCardTemplate"],
+            },
+        };
+        host.Resources.MergedDictionaries.Insert(0, palette);
+        host.Show();
+        Pump(host.Dispatcher, 200);
+        BitmapSource cardBmp = Snap(host);
+        Save(cardBmp, Path.Combine(outDir, "row_hover_card_Dark.png"));
+
+        // 미터 + 카드 나란히(앱에서는 행 목록 오른쪽 8px, 그 행 윗변에 맞춘다)
+        const int Gap = 8;
+        int w = meterBmp.PixelWidth + Gap + cardBmp.PixelWidth;
+        int h = Math.Max(meterBmp.PixelHeight, cardBmp.PixelHeight + 60);
+        var dv = new DrawingVisual();
+        using (DrawingContext dc = dv.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x2A, 0x30, 0x38)), null, new Rect(0, 0, w, h));
+            dc.DrawImage(meterBmp, new Rect(0, 0, meterBmp.PixelWidth, meterBmp.PixelHeight));
+            dc.DrawImage(cardBmp, new Rect(meterBmp.PixelWidth + Gap, 60, cardBmp.PixelWidth, cardBmp.PixelHeight));
+        }
+
+        var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(dv);
+        Save(rtb, Path.Combine(outDir, "row_hover_meter_Dark.png"));
+        meter.Close();
+        host.Close();
     }
 
     /// <summary>

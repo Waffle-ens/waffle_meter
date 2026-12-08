@@ -42,4 +42,78 @@ public partial class MeterRowsView : UserControl
             vm.ToggleSelection(row.Id);
         }
     }
+
+    // 지금 열린 요약 카드가 가리키는 uid(0 = 없음). 같은 행 안에서 마우스가 움직일 때 다시 계산하지 않기 위해 둔다.
+    private int _hoverUid;
+
+    /// <summary>
+    /// 행 목록의 요약 카드가 열리려는 순간: 마우스 아래 행을 골라 그때 <b>한 번</b> 계산한다. 행이 아니거나(행 사이
+    /// 여백·빈 상태) 공급자가 null(설정 꺼짐·데이터 없음)이면 열기를 취소한다.
+    /// </summary>
+    private void OnRowsToolTipOpening(object sender, ToolTipEventArgs e)
+    {
+        if (!TryFillCard(RowUnderMouse()))
+        {
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>카드가 열린 채 다른 행으로 옮겨 가면 그 행으로 바꿔 단다. 같은 행 안의 움직임·행 사이 여백은 무시한다
+    /// — 매 마우스 이동마다 집계를 돌리지 않는다.</summary>
+    private void OnRowsMouseMove(object sender, MouseEventArgs e)
+    {
+        if (RowsList.ToolTip is not ToolTip { IsOpen: true } tip)
+        {
+            return;
+        }
+
+        (RowViewModel Row, FrameworkElement Container)? hit = RowUnderMouse();
+        if (hit is not { } h || h.Row.Id == _hoverUid)
+        {
+            return;
+        }
+
+        if (!TryFillCard(hit))
+        {
+            tip.IsOpen = false;
+        }
+    }
+
+    private bool TryFillCard((RowViewModel Row, FrameworkElement Container)? hit)
+    {
+        if (hit is not { } h
+            || DataContext is not OverlayViewModel vm
+            || RowsList.ToolTip is not ToolTip tip
+            || vm.HoverCardResolver?.Invoke(h.Row) is not { } card)
+        {
+            _hoverUid = 0;
+            return false;
+        }
+
+        tip.Content = card;
+        tip.PlacementTarget = RowsList;
+        // 행 목록 오른쪽, 그 행의 윗변에 맞춘다. 화면 오른쪽 끝이면 WPF 가 왼쪽으로 뒤집는다.
+        tip.VerticalOffset = h.Container.TranslatePoint(new Point(0, 0), RowsList).Y;
+        _hoverUid = h.Row.Id;
+        return true;
+    }
+
+    /// <summary>마우스 아래 행의 아이템 컨테이너. 행 비주얼은 틱마다 새로 만들어지므로 저장해 두지 않고 매번 찾는다.</summary>
+    private (RowViewModel Row, FrameworkElement Container)? RowUnderMouse()
+    {
+        DependencyObject? d = RowsList.InputHitTest(Mouse.GetPosition(RowsList)) as DependencyObject;
+        while (d != null && !ReferenceEquals(d, RowsList))
+        {
+            if (d is ContentPresenter { Content: RowViewModel row } cp)
+            {
+                return (row, cp);
+            }
+
+            d = d is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                ? System.Windows.Media.VisualTreeHelper.GetParent(d)
+                : LogicalTreeHelper.GetParent(d);
+        }
+
+        return null;
+    }
 }

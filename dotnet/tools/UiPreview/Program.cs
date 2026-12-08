@@ -56,7 +56,7 @@ internal static class Program
         // 모션 캡처는 프레임을 여러 장 찍어야 해서 따로 돌릴 수 있게 한다(전체 하네스는 수 분).
         if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "uipolish")
         {
-            UiPolishPreview.Run(skins["Dark"], outDir);
+            UiPolishPreview.Run(skins["Dark"], outDir, settings, theme);
             return;
         }
 

@@ -15,6 +15,145 @@
         <local:RatioToStarConverter x:Key="RatioToStar"/>
         <local:RowHeightToFontSizeConverter x:Key="FontSize"/>
         <local:RightGapConverter x:Key="RightGap"/>
+
+        <!--
+            행 hover 요약 카드(RowHoverCardViewModel). 툴팁은 행이 아니라 **행 목록(ItemsControl)** 에 단다 —
+            OverlayViewModel.Update 가 500ms 마다 Rows[i] = row 로 행 비주얼을 통째로 다시 만들기 때문에, 행에 달면
+            전투 중에는 툴팁 주인이 틱마다 사라져 카드가 뜨자마자 닫힌다. 목록은 살아남으므로 카드도 남고,
+            어느 행인지는 열릴 때·마우스가 다른 행으로 옮길 때만 다시 고른다(MeterRowsView.xaml.cs).
+            티어 칩의 자체 툴팁은 더 안쪽 주인이라 그 위에서는 그쪽이 그대로 이긴다.
+            팝업 그림자(HasDropShadow)는 끈다 — 소프트웨어 렌더라 그림자도 비용이다. 카드 테두리로 충분하다.
+        -->
+        <DataTemplate x:Key="RowHoverLineTemplate">
+            <StackPanel Margin="0,0,0,5">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Ellipse Grid.Column="0" Width="5" Height="5" Margin="0,0,5,0" VerticalAlignment="Center"
+                             Fill="{DynamicResource Skin.Accent}" Visibility="{Binding PinVisibility}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource Skin.Fg}" FontSize="11.5"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="2" Text="{Binding DetailText}" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10.5"
+                               Margin="8,0,0,0" VerticalAlignment="Center" Visibility="{Binding DetailVisibility}"/>
+                    <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{DynamicResource Skin.Fg}" FontSize="11.5"
+                               FontWeight="SemiBold" MinWidth="44" TextAlignment="Right" Margin="8,0,0,0"/>
+                </Grid>
+                <Grid Height="3" Margin="0,3,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{Binding BarRatio, Converter={StaticResource RatioToStar}}"/>
+                        <ColumnDefinition Width="{Binding BarRest, Converter={StaticResource RatioToStar}}"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.ColumnSpan="2" CornerRadius="1.5" Background="{DynamicResource Skin.GaugeTrack}"/>
+                    <Border Grid.Column="0" CornerRadius="1.5" Background="{DynamicResource Skin.Accent}"/>
+                </Grid>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="RowHoverCardTemplate" DataType="{x:Type local:RowHoverCardViewModel}">
+            <Border Width="290" CornerRadius="8" BorderThickness="1" Padding="12,10,12,8"
+                    Background="{DynamicResource Skin.PanelBg}" BorderBrush="{DynamicResource Skin.Border}"
+                    TextElement.FontFamily="Segoe UI" Typography.NumeralAlignment="Tabular">
+                <StackPanel>
+                    <!-- 머리: 직업 아이콘 · 이름 / 직업·전투력 · 지분 -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Image Grid.Column="0" Source="{Binding IconSource}" Width="30" Height="30" Margin="0,0,9,0"
+                               VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" FontSize="14" FontWeight="Bold"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding SubtitleText}" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10.5"
+                                       Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0">
+                            <TextBlock Text="지분" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10" HorizontalAlignment="Right"/>
+                            <TextBlock Text="{Binding ShareText}" Foreground="{DynamicResource Skin.Fg}" FontSize="15" FontWeight="Bold"
+                                       HorizontalAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Height="1" Margin="0,9,0,8" Background="{DynamicResource Skin.SoftBorder}"/>
+
+                    <!-- 핵심 수치 3 + 판정률 6 (상세창 상단 타일과 같은 값) -->
+                    <UniformGrid Columns="3">
+                        <StackPanel Margin="0,0,6,6">
+                            <TextBlock Text="DPS" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
+                            <TextBlock Text="{Binding DpsText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,6,6">
+                            <TextBlock Text="총 피해" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
+                            <TextBlock Text="{Binding TotalText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,6">
+                            <TextBlock Text="전투 시간" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
+                            <TextBlock Text="{Binding TimeText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,6,6">
+                            <TextBlock Text="치명" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
+                            <TextBlock Text="{Binding CritText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,6,6">
+                            <TextBlock Text="후방" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
+                            <TextBlock Text="{Binding BackText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,6">
+                            <TextBlock Text="전방" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
+                            <TextBlock Text="{Binding FrontText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,6,6">
+                            <TextBlock Text="강타" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
+                            <TextBlock Text="{Binding StrongText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,6,6">
+                            <TextBlock Text="완벽" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
+                            <TextBlock Text="{Binding PerfectText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,6">
+                            <TextBlock Text="페리" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
+                            <TextBlock Text="{Binding ParryText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <StackPanel Visibility="{Binding SkillsVisibility}">
+                        <TextBlock Text="상위 스킬" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10" FontWeight="SemiBold"
+                                   Margin="0,4,0,5"/>
+                        <ItemsControl ItemsSource="{Binding Skills}" ItemTemplate="{StaticResource RowHoverLineTemplate}"/>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding BuffsVisibility}">
+                        <TextBlock Text="버프 가동률" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10" FontWeight="SemiBold"
+                                   Margin="0,4,0,5"/>
+                        <ItemsControl ItemsSource="{Binding Buffs}" ItemTemplate="{StaticResource RowHoverLineTemplate}"/>
+                    </StackPanel>
+
+                    <TextBlock Text="클릭하면 전체 상세를 엽니다" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"
+                               Opacity="0.8" Margin="0,3,0,0"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <Style x:Key="RowHoverToolTip" TargetType="ToolTip">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="HasDropShadow" Value="False"/>
+            <Setter Property="Placement" Value="Right"/>
+            <Setter Property="HorizontalOffset" Value="8"/>
+            <Setter Property="ContentTemplate" Value="{StaticResource RowHoverCardTemplate}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <ContentPresenter/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
     <!--
         🔑 행·열 정의가 없는 Grid — 자식 둘(행 목록 ScrollViewer, 인식 전 브랜드 블록)에게 같은 칸 전체를 준다.
@@ -93,7 +232,13 @@
                 </ItemsControl>
             </StackPanel>
 
-            <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl x:Name="RowsList" ItemsSource="{Binding Rows}"
+                          ToolTipOpening="OnRowsToolTipOpening" MouseMove="OnRowsMouseMove"
+                          ToolTipService.InitialShowDelay="450" ToolTipService.ShowDuration="600000"
+                          ToolTipService.BetweenShowDelay="0">
+                <ItemsControl.ToolTip>
+                    <ToolTip Style="{StaticResource RowHoverToolTip}"/>
+                </ItemsControl.ToolTip>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <!-- 🔑 레이아웃이 '컨테이너 없음'이어도 이 Border 를 **지우지 않는다**. MinHeight 가

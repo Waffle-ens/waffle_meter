@@ -305,6 +305,10 @@ public partial class App : Application
         // 그대로 돌려주고(버프 저장소가 이미 비워졌으므로 재계산이 불가능하다), 라이브는 지금 값을 다시 센다.
         viewModel.MetricsResolver = report => services.Calculator.GetDpsMetrics(report);
 
+        // 미터 행 hover 요약 카드. 툴팁이 열리는 순간에만 부른다 — 표시 중인 리포트(기록 재생 포함)에서 상세창과
+        // 같은 DetailModel 을 한 번 계산한다.
+        viewModel.HoverCardResolver = row => BuildRowHoverCard(viewModel, row, services);
+
         // 죽어 있는 동안 그 행을 흐리게. 라이브 상태라서 기록 재생에서는 묻지 않는다 — 지난 전투를 보는데
         // "지금 죽어 있는 사람"이 회색으로 뜨면 그 화면이 말하는 시점이 뒤섞인다(바로 위 티어와 같은 이유).
         viewModel.DeadResolver = uid =>
@@ -1530,6 +1534,38 @@ public partial class App : Application
         _controller?.RegisterOverlay(_detailWindow); // poll re-claims its topmost on alt-tab return to the game
         AttachScreenClamp(_detailWindow);
         AttachResize(_detailWindow, services.Props, "detailWidth", "detailHeight");
+    }
+
+    /// <summary>
+    /// 미터 행 hover 요약 카드를 만든다(툴팁 열림 시 1회). 입력 선택은 <see cref="DetailsViewModel.Refresh"/> 와 같다 —
+    /// 표시 중인 리포트, 저장 전투면 얼려 둔 버프 가동률, 라이브면 지금 저장소에서 재계산. 보스 디버프·nDPS 는 카드에
+    /// 안 나오므로 계산하지 않는다. 설정이 꺼졌거나 그 uid 가 리포트에 없으면 null(카드 안 뜸).
+    /// </summary>
+    private RowHoverCardViewModel? BuildRowHoverCard(OverlayViewModel meterVm, RowViewModel row, MeterServices services)
+    {
+        if (_settings is not { ShowRowHoverSummary: true })
+        {
+            return null;
+        }
+
+        DpsReport? report = meterVm.CurrentReport ?? _lastReport;
+        int uid = row.Id;
+        if (report == null || !report.Information.TryGetValue(uid, out DpsInformation? info))
+        {
+            return null;
+        }
+
+        DpsCalculator calc = services.Calculator;
+        Dictionary<string, AnalyzedSkill> skills = calc.BattleDetails(report, uid);
+        List<OperatingData> own = report.BuffRates.Count > 0
+            ? report.BuffRates.GetValueOrDefault(uid) ?? new()
+            : calc.GetBuffOperatingRate(uid, report.BattleStart, report.BattleEnd);
+        User? user = report.Contributors.FirstOrDefault(c => c.Id == uid);
+        long combatMs = Math.Max(report.BattleEnd - report.BattleStart, 0);
+        DetailModel model = DetailModel.Compute(
+            skills, own, Array.Empty<OperatingData>(), uid, user?.Job, info.Contribution, combatMs,
+            resolveActor: calc.ResolveSummonOwner);
+        return new RowHoverCardViewModel(row, user?.Job, RowHoverSummary.From(model));
     }
 
     /// <summary>Place the detail window beside the meter: to its RIGHT by default, flipped to the LEFT

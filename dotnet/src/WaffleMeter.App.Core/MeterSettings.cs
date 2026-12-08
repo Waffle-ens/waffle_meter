@@ -84,6 +84,7 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _showCombatTimerInMinimal = ReadBool("showCombatTimerInMinimal", true);
         _showTargetInfoInMinimal = ReadBool("showTargetInfoInMinimal", true);
         _showServerTag = ReadBool("showServerTag", true);
+        _rowHoverSummary = ReadBool("rowHoverSummary", true);
         _tierShow = ReadBool("tier.show", true);
         _tierEffects = ReadEnum("tier.effects", "static", TierEffectModes);
         _tierShowOthers = ReadBool("tier.showOthers", true);
@@ -255,6 +256,11 @@ public sealed class MeterSettings : INotifyPropertyChanged
     private bool _showServerTag;
     /// <summary>Show the abbreviated server label "[xx]" next to each player nickname in the meter rows.</summary>
     public bool ShowServerTag { get => _showServerTag; set => SetBool(ref _showServerTag, "showServerTag", value); }
+
+    private bool _rowHoverSummary;
+    /// <summary>미터 행에 마우스를 올리면 그 사람의 요약 카드(DPS·판정률·상위 스킬·버프 가동률)를 띄운다. 기본 켜짐.
+    /// 클릭 통과 중에는 마우스 입력 자체가 안 오므로 저절로 안 뜬다.</summary>
+    public bool ShowRowHoverSummary { get => _rowHoverSummary; set => SetBool(ref _rowHoverSummary, "rowHoverSummary", value); }
 
     private bool _tierShow;
     /// <summary>Master switch for the 던전 티어 decoration (badge rings + 상위 X.X% chip).</summary>

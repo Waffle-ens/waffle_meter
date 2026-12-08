@@ -130,6 +130,8 @@ public static class SettingsKeyCatalog
         new("contributionMode", FD, "표시 형식", "기여도 표시 방식", S),
         new("nameDisplay", FD, "표시 형식", "아이디 표기", S),
         new("showServerTag", FD, "표시 형식", "서버 표시", S),
+        // 행 요약 카드는 생김새가 아니라 마우스 동작이라 공유 디자인 코드(D)엔 싣지 않는다.
+        new("rowHoverSummary", F, "표시 형식", "행 요약 카드", S),
         new("targetInfoDisplayMode", FD, "표시 형식", "보스 표시 형식", S),
         new("barStyle", FD, "표시 형식", "게이지 형태", S),
         new("meterLayout", FD, "표시 형식", "레이아웃", S),
