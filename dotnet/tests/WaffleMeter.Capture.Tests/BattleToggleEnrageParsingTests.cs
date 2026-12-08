@@ -75,7 +75,9 @@ public sealed class BattleToggleEnrageParsingTests
     private static byte[] Frame(List<byte> body)
     {
         var frame = new List<byte>();
-        WriteVarInt(frame, body.Count + 3);
+        // 와이어 규칙(StreamAssembler): 실제 길이 = 값 + 길이바이트 수 − 4. 몸통이 짧아 길이바이트가 1이므로 값 = 몸통 + 4.
+        // 실캡처 0x8D21 꼬리 프레임(엔티티 3바이트)이 0x13 으로 오는 것과 같은 규칙이다.
+        WriteVarInt(frame, body.Count + 4);
         frame.AddRange(body);
         return frame.ToArray();
     }
@@ -120,8 +122,8 @@ public sealed class BattleToggleEnrageParsingTests
     [Fact]
     public void Golden_start_frame_without_the_enrage_flag_opens_the_battle_and_stores_nothing()
     {
-        // len=0x0A | 21 8D | entity F1 80 01 (16497) | flags 00 | toggle 01
-        byte[] golden = [0x0A, 0x21, 0x8D, 0xF1, 0x80, 0x01, 0x00, 0x01];
+        // len=0x0B | 21 8D | entity F1 80 01 (16497) | flags 00 | toggle 01
+        byte[] golden = [0x0B, 0x21, 0x8D, 0xF1, 0x80, 0x01, 0x00, 0x01];
         Assert.Equal(golden, Toggle(Boss, 0x00, 0x01)); // 조립 헬퍼가 실측 모양과 같다
 
         RecordingData data = Feed((golden, T));
@@ -133,7 +135,7 @@ public sealed class BattleToggleEnrageParsingTests
     [Fact]
     public void Golden_end_frame_closes_the_battle_and_drops_the_enrage_time()
     {
-        byte[] golden = [0x0A, 0x21, 0x8D, 0xF1, 0x80, 0x01, 0x00, 0x00];
+        byte[] golden = [0x0B, 0x21, 0x8D, 0xF1, 0x80, 0x01, 0x00, 0x00];
 
         RecordingData data = Feed((golden, T));
 
@@ -146,10 +148,10 @@ public sealed class BattleToggleEnrageParsingTests
     [Fact]
     public void Golden_start_frame_with_the_enrage_flag_opens_the_battle_the_same_way_and_stores_the_time()
     {
-        // len=0x12 | 21 8D | F1 80 01 | flags 01 | toggle 01 | I64 LE 1,789,900,300,000 (도착 + 5분)
+        // len=0x13 | 21 8D | F1 80 01 | flags 01 | toggle 01 | I64 LE 1,789,900,300,000 (도착 + 5분)
         byte[] golden =
         [
-            0x12, 0x21, 0x8D, 0xF1, 0x80, 0x01, 0x01, 0x01,
+            0x13, 0x21, 0x8D, 0xF1, 0x80, 0x01, 0x01, 0x01,
             0xE0, 0x1E, 0x5F, 0xBE, 0xA0, 0x01, 0x00, 0x00,
         ];
         Assert.Equal(golden, Toggle(Boss, 0x01, 0x01, T + 300_000));
