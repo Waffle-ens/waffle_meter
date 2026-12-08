@@ -609,6 +609,14 @@
                             </StackPanel>
                             <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding DimDeadRows}"/>
                         </Grid>
+                        <Grid Margin="0,14,0,4">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="광폭화 타이머·처치 예측" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="서버가 광폭화 시각을 알려 주는 보스에서 보스칸에 남은 시간과 여유(+/−)를 보여 줍니다. 광폭화 전에 못 잡을 것 같으면 필요한 초당 피해량도 함께 표시하고, 체력 막대에는 광폭화에 딱 맞춰 잡으려면 지금 체력이 있어야 할 자리를 선으로 그립니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding BossEnrageForecast}"/>
+                        </Grid>
                         <Border Style="{StaticResource SectionDivider}"/>
                         <TextBlock Text="크기와 글꼴" Style="{StaticResource SectionHeader}" Margin="0,0,0,10"/>
                         <TextBlock x:Name="FontSectionHeader" Text="글꼴" Style="{StaticResource SettingTitle}"/>

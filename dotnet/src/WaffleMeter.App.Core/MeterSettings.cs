@@ -128,6 +128,7 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _refreshIntervalMs = ReadInt("refreshIntervalMs", 500);
         _maxVisibleRows = ReadInt("maxVisibleRows", 10);
         _dimDeadRows = ReadBool("dimDeadRows", true);
+        _bossEnrageForecast = ReadBool("bossEnrageForecast", true);
         _lowSpecMode = ReadBool("lowSpecMode", false);
         _showAetherStatus = ReadBool("showAetherStatus", true);
         _showLatencyIndicator = ReadBool("showLatencyIndicator", false);
@@ -503,6 +504,11 @@ public sealed class MeterSettings : INotifyPropertyChanged
     /// 받으면 푼다. 실측 사망 구간 41건 전부 해제됐고 "영영 회색" 후보는 와이어에 0건이다. 그래도 화면
     /// 취향은 사람마다 달라서 끌 수 있게 둔다.</para></summary>
     public bool DimDeadRows { get => _dimDeadRows; set => SetBool(ref _dimDeadRows, "dimDeadRows", value); }
+
+    private bool _bossEnrageForecast;
+    /// <summary>보스칸에 광폭화 카운트다운·여유(±)·필요 DPS·진행 마커를 그린다. 서버가 교전 시작에 광폭화 시각을
+    /// 보내 준 보스에서만 나타난다(몹별 추정 표는 두지 않는다). '처치까지' 숫자는 이 설정과 무관하게 계속 뜬다.</summary>
+    public bool BossEnrageForecast { get => _bossEnrageForecast; set => SetBool(ref _bossEnrageForecast, "bossEnrageForecast", value); }
 
     private bool _lowSpecMode;
     /// <summary>Frame-drop relief: pins the refresh interval to a low-churn value and force-disables any

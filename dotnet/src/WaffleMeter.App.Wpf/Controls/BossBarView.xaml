@@ -33,6 +33,73 @@
         <local:OffsetConverter x:Key="Offset"/>
         <!-- 칸 높이에 맞춰 칸 안 치수를 같이 움직이는 배율. 파라미터가 100% 기준값이다. -->
         <local:BossScaleConverter x:Key="BossScale"/>
+
+        <!-- 광폭화·처치 예측 톤. 평상시 색은 스킨을 따르고(DynamicResource), 경고·위험·여유만 고정색이다 —
+             다크·라이트 양쪽 바탕에서 읽히는 중간 채도로 골랐다. VM 은 색이 아니라 톤 문자열만 내보낸다. -->
+        <SolidColorBrush x:Key="Forecast.Good" Color="#3DBE7E"/>
+        <SolidColorBrush x:Key="Forecast.Warn" Color="#E0A030"/>
+        <SolidColorBrush x:Key="Forecast.Danger" Color="#E5534B"/>
+
+        <!-- 이름 줄 오른쪽 끝의 예측 띠: [광폭 3:12] [+0:42] [필요 1.2M/s]. 세 레이아웃이 같은 띠를 쓴다.
+             광폭화 정보가 없는 보스(서버가 시각을 안 보냄)에서는 셋 다 접혀 이름 줄이 종전과 같다.
+             ⚠️ Foreground 를 TextBlock 속성으로 쓰지 마라 — 로컬 값이라 톤 트리거가 절대 못 이긴다. -->
+        <DataTemplate x:Key="ForecastStrip">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent"
+                        ToolTip="{Binding ForecastToolTip}">
+                <TextBlock Text="{Binding EnrageText}" Visibility="{Binding EnrageVisibility}" FontWeight="SemiBold"
+                           Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"
+                           FontSize="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter=11.5}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding EnrageTone}" Value="warn">
+                                    <Setter Property="Foreground" Value="{StaticResource Forecast.Warn}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding EnrageTone}" Value="danger">
+                                    <Setter Property="Foreground" Value="{StaticResource Forecast.Danger}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{Binding ForecastMarginText}" Visibility="{Binding ForecastMarginVisibility}" FontWeight="SemiBold"
+                           Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" Margin="6,0,0,0"
+                           FontSize="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter=11.5}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{StaticResource Forecast.Good}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ForecastMarginTone}" Value="warn">
+                                    <Setter Property="Foreground" Value="{StaticResource Forecast.Warn}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ForecastMarginTone}" Value="danger">
+                                    <Setter Property="Foreground" Value="{StaticResource Forecast.Danger}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{Binding ForecastRequiredText}" Visibility="{Binding ForecastRequiredVisibility}"
+                           Foreground="{StaticResource Forecast.Danger}" Typography.NumeralAlignment="Tabular"
+                           VerticalAlignment="Center" Margin="6,0,0,0"
+                           FontSize="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter=10.5}"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- 광폭화 진행 마커: HP 막대 위 세로선. 위치 = 광폭화까지 남은 시간 ÷ 전체 길이. "광폭화에 딱 맞춰 잡으려면
+             지금 HP 가 여기 있어야 한다"는 선이라, 채움이 선보다 왼쪽이면 앞서 있다. 어두운 테두리를 둘러 어느 게이지
+             색 위에서도 보인다. 열 비율로 놓으므로(TargetHpRatio 와 같은 방식) 폭 계산이 필요 없다. -->
+        <DataTemplate x:Key="EnragePaceMarker">
+            <Grid IsHitTestVisible="False" Visibility="{Binding EnragePaceVisibility}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{Binding EnragePaceRatio, Converter={StaticResource RatioToStar}}"/>
+                    <ColumnDefinition Width="{Binding EnragePaceRest, Converter={StaticResource RatioToStar}}"/>
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="1" HorizontalAlignment="Left" Width="3" Margin="-1.5,0,0,0"
+                        Background="#F2FFFFFF" BorderBrush="#B3000000" BorderThickness="1,0"/>
+            </Grid>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Border Margin="{Binding Layout.SectionGapBelow}" ClipToBounds="True"
@@ -115,7 +182,10 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
+                        <ContentControl Grid.Column="2" Margin="8,0,0,0" Focusable="False" VerticalAlignment="Center" Visibility="{Binding EnrageVisibility}"
+                                        Content="{Binding}" ContentTemplate="{StaticResource ForecastStrip}"/>
                         <!-- 난이도·단계 칩. 예전엔 이름 뒤 괄호에 묻혀 있었다 — EncounterCatalog.DisplayParts 가
                              이름과 라벨을 갈라 준다. 미등록 보스는 라벨이 없어 칩이 접힌다. -->
                         <Border Grid.Column="0" CornerRadius="4" Padding="6,1" Margin="0,0,8,0" VerticalAlignment="Center"
@@ -159,6 +229,9 @@
                                 <Border BorderBrush="#2BFFFFFF" BorderThickness="0,0,1,0"/>
                                 <Border/>
                             </UniformGrid>
+                            <ContentControl Grid.ColumnSpan="2" Focusable="False" IsHitTestVisible="False"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                            Content="{Binding}" ContentTemplate="{StaticResource EnragePaceMarker}"/>
                         </Grid>
                     </Border>
 
@@ -174,7 +247,8 @@
                                    FontSize="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter=12.5}"
                                    Foreground="{DynamicResource Skin.MutedFg}" VerticalAlignment="Bottom"
                                    Typography.NumeralAlignment="Tabular"/>
-                        <!-- 처치까지 = 남은 HP ÷ 지금 파티 DPS. 미터만 낼 수 있는 숫자다. -->
+                        <!-- 처치까지 = 남은 HP ÷ 최근 파티 피해 속도. 미터만 낼 수 있는 숫자다. 상태에 따라
+                             "≈1m 2s"(이른 추정) / "멈춤" / "HP 대기" 로 바뀐다 — App.Core BossKillForecaster. -->
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Bottom"
                                     Visibility="{Binding TargetEtaVisibility}">
                             <TextBlock Text="처치까지 " Foreground="{DynamicResource Skin.MutedFg}"
@@ -211,12 +285,24 @@
                         <TextBlock Text="{Binding TargetName}" Foreground="{DynamicResource Skin.Fg}"
                                    FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                    FontSize="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter=15.5}"/>
-                        <!-- "던전 · 난이도". 페이즈는 여기 넣지 않는다 — 카탈로그가 페이즈를 가른 보스(델트라스)는 이름(TargetName) 쪽에 붙는다. -->
-                        <TextBlock Text="{Binding TargetSubtitle}" Foreground="{DynamicResource Skin.MutedFg}"
-                                   FontSize="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter=10.5}"
-                                   Margin="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter='0,2,0,0'}"
-                                   TextTrimming="CharacterEllipsis"
-                                   Visibility="{Binding TargetSubtitleVisibility}"/>
+                        <!-- "던전 · 난이도" [예측 띠]. 띠를 이름 줄이 아니라 이 줄에 둔다 — 이름 줄에 두면 아이콘·큰 HP% 사이
+                             좁은 칸에서 보스 이름이 한 글자로 말줄임됐다. 모자라면 서브라인 쪽이 먼저 줄어든다.
+                             여백은 두 자식이 각자 든다 — 둘 다 접힌 보스에서 이 줄이 2px 도 차지하지 않게(종전과 같게). -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <!-- 페이즈는 여기 넣지 않는다 — 카탈로그가 페이즈를 가른 보스(델트라스)는 이름(TargetName) 쪽에 붙는다. -->
+                            <TextBlock Text="{Binding TargetSubtitle}" Foreground="{DynamicResource Skin.MutedFg}"
+                                       FontSize="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter=10.5}"
+                                       Margin="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter='0,2,0,0'}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                       Visibility="{Binding TargetSubtitleVisibility}"/>
+                            <ContentControl Grid.Column="1" Focusable="False" VerticalAlignment="Center" Margin="8,0,8,0"
+                                            Visibility="{Binding EnrageVisibility}"
+                                            Content="{Binding}" ContentTemplate="{StaticResource ForecastStrip}"/>
+                        </Grid>
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right"
                                 Visibility="{Binding TargetHpVisibility}">
@@ -246,6 +332,13 @@
                         <Border Grid.Column="0" Background="{DynamicResource Skin.BossRail}"/>
                     </Grid>
                 </Grid>
+                <!-- 무대의 광폭화 진행 마커 — 정확한 값을 말하는 레일 쪽에 붙인다. 4px 레일 안이면 점이 되므로 레일
+                     아래 끝에 맞춰 두 배 남짓 높이로 겹친다. 카드 전체 높이로 그었더니 이름·서브라인 글자를 가로질렀다. -->
+                <ContentControl VerticalAlignment="Bottom" Margin="-11,0,-11,0" Focusable="False" IsHitTestVisible="False"
+                                Height="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter=9}"
+                                Visibility="{Binding Layout.BossCanvasVisibility}"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                Content="{Binding}" ContentTemplate="{StaticResource EnragePaceMarker}"/>
 
                 <!-- ── 계기판: HP% 가 주인공 ── -->
                 <Grid Visibility="{Binding Layout.BossReadoutVisibility}">
@@ -267,10 +360,19 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="{Binding TargetName}" Foreground="{DynamicResource Skin.MutedFg}"
-                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                               FontSize="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter=11.5}"
-                               Margin="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter='0,2,0,0'}"/>
+                    <!-- 이름 [예측 띠]. 띠의 글자 크기가 이름과 같은 11.5 라 줄 높이가 늘지 않는다(고정 높이 칸). -->
+                    <Grid Grid.Row="0" Margin="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter='0,2,0,0'}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding TargetName}" Foreground="{DynamicResource Skin.MutedFg}"
+                                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   FontSize="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter=11.5}"/>
+                        <ContentControl Grid.Column="1" Margin="8,0,0,0" Focusable="False" VerticalAlignment="Center"
+                                        Visibility="{Binding EnrageVisibility}"
+                                        Content="{Binding}" ContentTemplate="{StaticResource ForecastStrip}"/>
+                    </Grid>
                     <Grid Grid.Row="1">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -295,6 +397,12 @@
                                 <Border Grid.Column="0" Background="{Binding BossBarBrush}"/>
                             </Grid>
                         </Border>
+                        <!-- 광폭화 진행 마커. 3px 레일 안에 두면 ClipToBounds 에 잘려 점이 되므로, 레일과 같은 칸·같은
+                             가로 여백에 세 배 높이로 겹쳐 그린다. -->
+                        <ContentControl Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Focusable="False" IsHitTestVisible="False"
+                                        Height="{Binding Layout.BossScale, Converter={StaticResource BossScale}, ConverterParameter=10}"
+                                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                        Content="{Binding}" ContentTemplate="{StaticResource EnragePaceMarker}"/>
                         <!-- ⚠️ TargetHpText 를 쓰지 마라 — 그건 '수치 + 퍼센트' 합본이라 바로 왼쪽의 26px
                              퍼센트와 같은 값을 한 줄에 두 번 말하게 된다. TargetHpAmountText 는 퍼센트를 뺀
                              수치만이고, '퍼센트만' 표시 형식에서는 빈 문자열이라 이 칸이 알아서 접힌다. -->
