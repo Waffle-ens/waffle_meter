@@ -453,7 +453,10 @@ public sealed class MeterServices
             }
         }
 
-        UploadQueue = new StatsUploadQueue(consent, StatsBuilder, StatsApi, Data, props);
+        // 보내지 못한 전투는 디스크 스풀(stats-upload\pending)에 남겨 다음 기회(기동 직후·다음 업로드 성공)에 다시
+        // 보낸다. 서버는 battle_hash 로 중복을 걸러 200 duplicate 로 답하므로 재전송이 이중 집계가 되지 않는다.
+        UploadQueue = new StatsUploadQueue(consent, StatsBuilder, StatsApi, Data, props,
+            outbox: new StatsUploadOutbox(Path.Combine(props.AppDirectory(), "stats-upload", "pending")));
         UploadQueue.Configure(Version);
 
         // 던전 티어 기준표. 자체 백그라운드 스레드에서 12시간마다 한 번만 받고, 전투 중에는 어떤 요청도
