@@ -582,6 +582,7 @@ public partial class App : Application
             svm.IsCombatActive = () => _combatActive;
             svm.CheckUpdateRequested = () => _ = _updateService?.CheckAndDownloadAsync(msg => Dispatcher.Invoke(() => viewModel.Status = msg));
             svm.ResetPositionRequested = which => ResetPanelPosition(which, services, window);
+            svm.CombatAssistPreviewRequested = which => PreviewCombatAssist(which, services, window);
             // 메모 탭의 본문 상자가 오버레이와 같은 뷰모델을 본다 — 한쪽에서 고친 글자가 다른 쪽에 바로 뜬다.
             svm.Memo = _memoViewModel;
             svm.PlayReplayRequested = () => PlayReplayFromPicker(services, window);
@@ -653,6 +654,9 @@ public partial class App : Application
 
         // 메모 오버레이: 설정 '메모' 탭의 토글이 켜고 끈다.
         WireMemoPanel(services, window);
+
+        // 전투 보조: 무적 화면 효과 · 공격 방향 오버레이(설정 '전투 보조' 탭, 둘 다 기본 꺼짐).
+        WireCombatAssist(services, window);
 
         // Capture runs in the elevated CaptureHost; the UI connects over the pipe (no admin here).
         // EnsureServing (below) already launches the helper, absorbs any UAC prompt, and WAITS for the
@@ -3921,6 +3925,7 @@ public partial class App : Application
         _alarms?.Stop();
         _buffPresets?.Dispose();
         _memoTimer?.Stop();
+        StopCombatAssist();
         _memoViewModel?.Flush(); // 디바운스 중인 메모 본문(마지막 0.7초)
         _tray?.Dispose();
         _hotkeys?.Dispose();

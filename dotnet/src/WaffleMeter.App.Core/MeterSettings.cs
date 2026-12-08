@@ -66,7 +66,8 @@ public sealed class MeterSettings : INotifyPropertyChanged
         nameof(_meterLayoutId), nameof(_nameFxMode), nameof(_overlayTheme), nameof(_rowDpsMetric), nameof(_targetInfoDisplayMode),
         nameof(_tierEffects),
         nameof(_ttsVoice), nameof(_weeklyContentClears), nameof(_abyssCorridors), nameof(_abyssArtifacts),
-        nameof(_memoTextColor), nameof(_currencies), nameof(_accountGroups), nameof(_accountObservations))]
+        nameof(_memoTextColor), nameof(_currencies), nameof(_accountGroups), nameof(_accountObservations),
+        nameof(_attackDirection))]
     public void Reload()
     {
         _displayMode = ReadEnum("displayMode", "dps_percent", DisplayModes);
@@ -168,6 +169,11 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _memoOpacity = ReadDouble("memo.opacity", MemoOpacityDefault);
         _memoTextColor = _props.GetProperty("memo.textColor") ?? "#FFFFFF";
         _memoLocked = ReadBool("memo.locked", false);
+        _invulnEdge = ReadBool("assist.invulnEdge", false);
+        _invulnEdgeSalvation = ReadBool("assist.invulnEdge.salvation", true);
+        _invulnEdgeBarrier = ReadBool("assist.invulnEdge.barrier", true);
+        _invulnEdgeTenacity = ReadBool("assist.invulnEdge.tenacity", true);
+        _attackDirection = _props.GetProperty("assist.attackDirection") ?? AttackDirectionPolicy.OffKey;
         _aetherLastValue = _props.GetProperty("aether.lastValue") ?? "";
         _aetherPerCharacter = _props.GetProperty("aether.perCharacter") ?? "";
         _aetherCharacterNames = _props.GetProperty("aether.characterNames") ?? "";
@@ -686,6 +692,30 @@ public sealed class MeterSettings : INotifyPropertyChanged
     /// 미터의 클릭 통과(Ctrl+T)와는 <b>독립</b>이다. 푸는 길은 셋: Ctrl+잠금 버튼 클릭, 설정 '메모' 탭의 잠금
     /// 토글, 트레이 '오버레이 입력 복구'.</summary>
     public bool MemoLocked { get => _memoLocked; set => SetBool(ref _memoLocked, "memo.locked", value); }
+
+    // ---- 전투 보조: 무적 화면 효과 · 공격 방향 ----
+    private bool _invulnEdge;
+    /// <summary>무적 화면 효과(마스터). 본인에게 무적 계열 효과가 걸려 있는 동안 게임 모니터 좌우 가장자리를 은은하게
+    /// 빛낸다. 기본 꺼짐. 계열별 토글(<see cref="InvulnEdgeSalvation"/> 등)은 이게 켜져 있을 때만 의미가 있다.</summary>
+    public bool InvulnEdge { get => _invulnEdge; set => SetBool(ref _invulnEdge, "assist.invulnEdge", value); }
+
+    private bool _invulnEdgeSalvation;
+    /// <summary>무적 화면 효과 — 치유성 '구원'(피해·상태 이상 무효화). 기본 켜짐(마스터가 기본 꺼짐이다).</summary>
+    public bool InvulnEdgeSalvation { get => _invulnEdgeSalvation; set => SetBool(ref _invulnEdgeSalvation, "assist.invulnEdge.salvation", value); }
+
+    private bool _invulnEdgeBarrier;
+    /// <summary>무적 화면 효과 — 호법성 '결계의 주문'(생명력 고정). 기본 켜짐.</summary>
+    public bool InvulnEdgeBarrier { get => _invulnEdgeBarrier; set => SetBool(ref _invulnEdgeBarrier, "assist.invulnEdge.barrier", value); }
+
+    private bool _invulnEdgeTenacity;
+    /// <summary>무적 화면 효과 — 검성 '근성'(대미지 피해 무효화). 기본 켜짐.</summary>
+    public bool InvulnEdgeTenacity { get => _invulnEdgeTenacity; set => SetBool(ref _invulnEdgeTenacity, "assist.invulnEdge.tenacity", value); }
+
+    private string _attackDirection;
+    /// <summary>공격 방향 오버레이에서 노리는 방향 — <c>off</c>(기본) / <c>back</c> / <c>front</c>
+    /// (<see cref="AttackDirectionPolicy"/>). 끔이 아니면 본인 직격이 현재 보스에 다른 방향으로 들어갈 때 작은 창에
+    /// 신호를 띄운다. 소리·음성은 없다.</summary>
+    public string AttackDirection { get => _attackDirection; set => SetProp(ref _attackDirection, "assist.attackDirection", value); }
 
     private bool _buffUiShowLevel;
     /// <summary>버프 아이콘 우하단에 그 버프의 <b>스킬 레벨</b>(어노멀 레벨)을 작게 겹쳐 그린다. 레벨을 못 읽은
