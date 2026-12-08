@@ -40,6 +40,15 @@ public sealed class DpsCalculator
     // being re-anchored (StartAnchor caps back-dating) — the dense per-report array is re-based at build time.
     private readonly Dictionary<int, Dictionary<long, long>> _cachedDpsBuckets = new();
 
+    /// <summary>보스 「공격 가동률」의 원료: uid → 그 사람이 <b>직접</b> 넣은 타격의 시각(절대 ms). 직접 = 접히지 않은
+    /// (소환수가 아닌) · 지속 피해가 아닌 · 피해 &gt; 0. 지속 피해는 시전 뒤에 혼자 흐르는 틱이라 "치고 있었다"의
+    /// 증거가 아니고, 소환수 타격은 주인이 손을 놓아도 계속 들어온다. <see cref="_cachedDpsBuckets"/>와 수명·락이 같다.</summary>
+    private readonly Dictionary<int, List<long>> _cachedDirectHits = new();
+
+    /// <summary>이 전투 대상에 피해 &gt; 0 으로 들어간 모든 타격의 시각(누구든, 지속 피해·소환수 포함). 무적 구간
+    /// 해석이 틀렸는지 판정하는 데만 쓴다(<see cref="AttackUptime.ExcludeContradicted"/>).</summary>
+    private readonly List<long> _cachedDamageTimes = [];
+
     /// <summary><see cref="_cachedSkillDetails"/>·<see cref="_cachedDpsBuckets"/> 전용 게이트.
     /// <para><b>왜 필요한가.</b> 이 클래스는 캡처 소비자 스레드 전용이라는 계약(<c>MeterServices</c> 주석
     /// "the meter is not internally synchronized")으로 살아왔고, 리포트 틱은 블로킹
@@ -84,6 +93,8 @@ public sealed class DpsCalculator
         {
             _cachedSkillDetails.Clear();
             _cachedDpsBuckets.Clear();
+            _cachedDirectHits.Clear();
+            _cachedDamageTimes.Clear();
         }
 
         _cachedJudgment.Clear();
@@ -523,6 +534,22 @@ public sealed class DpsCalculator
 
                 long second = ts / 1000L;
                 buckets[second] = buckets.GetValueOrDefault(second) + packet.Damage;
+
+                // 공격 가동률 원료. 피해 0(회피·막힘 등)은 "들어간 타격"이 아니라 뺀다.
+                if (packet.Damage > 0)
+                {
+                    _cachedDamageTimes.Add(ts);
+                    if (!folded && !packet.Dot)
+                    {
+                        if (!_cachedDirectHits.TryGetValue(user.Id, out List<long>? hits))
+                        {
+                            hits = [];
+                            _cachedDirectHits[user.Id] = hits;
+                        }
+
+                        hits.Add(ts);
+                    }
+                }
             }
         }
 
@@ -1390,6 +1417,72 @@ public sealed class DpsCalculator
         return result;
     }
 
+    /// <summary>
+    /// 이 리포트에서 <paramref name="uid"/>의 보스 「공격 가동률」. 계산할 수 없으면 null(상세창은 "—").
+    /// <para>저장된 리포트는 얼려 둔 값(<see cref="DpsReport.AttackUptime"/>)만 읽는다 — null 이 아니면 저장 리포트다.
+    /// 진행 중인 리포트만 라이브 누적기로 계산한다.</para>
+    /// <para>⚠️ UI 스레드(행 클릭 → 상세창)에서도 들어온다. 누적기는 <see cref="_cacheGate"/> 안에서 <b>복사만</b> 한다.</para>
+    /// </summary>
+    public AttackUptime? GetAttackUptime(DpsReport report, int uid)
+    {
+        if (report.AttackUptime is { } frozen)
+        {
+            return frozen.GetValueOrDefault(uid);
+        }
+
+        return BuildAttackUptimeLive(report, [uid]).GetValueOrDefault(uid);
+    }
+
+    /// <summary>
+    /// 라이브 누적기로 공격 가동률을 만든다. 보스가 아닌 전투·허수아비·시간이 이상한 전투는 빈 사전.
+    /// <para>허수아비를 빼는 이유: 무적도 이동도 없는 표적이라 이 지표가 묻는 "보스 패턴 속에서 얼마나 붙어 있었나"가
+    /// 성립하지 않는다.</para>
+    /// </summary>
+    private Dictionary<int, AttackUptime> BuildAttackUptimeLive(DpsReport data, IReadOnlyCollection<int> uids)
+    {
+        var result = new Dictionary<int, AttackUptime>();
+        if (data.Target is not { Mob: { Boss: true, IsDummy: false } } target)
+        {
+            return result;
+        }
+
+        long start = data.BattleStart;
+        long duration = data.BattleEnd - start;
+        if (start <= 0 || duration < 1 || duration > AttackUptime.MaxDurationMs)
+        {
+            return result;
+        }
+
+        var hitsByUid = new Dictionary<int, int[]>();
+        int[] damageOffsets;
+        lock (_cacheGate)
+        {
+            foreach (int uid in uids)
+            {
+                if (_cachedDirectHits.TryGetValue(uid, out List<long>? hits))
+                {
+                    hitsByUid[uid] = hits.Where(t => t >= start && t - start < duration)
+                        .Select(t => (int)(t - start)).ToArray();
+                }
+            }
+
+            damageOffsets = _cachedDamageTimes.Where(t => t >= start && t - start <= duration)
+                .Select(t => (int)(t - start)).ToArray();
+        }
+
+        int[] immune = AttackUptime.ExcludeContradicted(_dm.BossImmunity(target.Id, start, data.BattleEnd), damageOffsets);
+        foreach (int uid in uids)
+        {
+            // 직접 타격이 하나도 없는 사람(소환수만 친 경우 등)은 0%가 아니라 "—" 다 — 0%는 "전투 내내 손을 놓았다"로 읽힌다.
+            if (hitsByUid.TryGetValue(uid, out int[]? offsets) && offsets.Length > 0)
+            {
+                result[uid] = AttackUptime.Build((int)duration, offsets, immune);
+            }
+        }
+
+        return result;
+    }
+
     private Dictionary<int, long[]> BuildDpsSeries(DpsReport data)
     {
         var result = new Dictionary<int, long[]>();
@@ -1652,6 +1745,9 @@ public sealed class DpsCalculator
         Dictionary<int, List<BuffTimeline>> buffIntervals = BuildBuffIntervals(_recentData);
         // 시전 타임라인도 같은 이유로 여기서 — SaveBattleLog 가 시전 저장소도 함께 자른다.
         Dictionary<int, List<SkillCastRow>> skillCasts = BuildSkillCasts(_recentData);
+        // 공격 가동률도 여기서 — 타격 시각 누적기는 다음 전투가 시작되면 비워지고, 저장 리포트는 Packets = null 이다.
+        Dictionary<int, AttackUptime> attackUptime =
+            BuildAttackUptimeLive(_recentData, _recentData.Contributors.Select(u => u.Id).ToList());
 
         _recentSkillDetails = skillDetails;
         _recentBuffRates = buffRates;
@@ -1664,6 +1760,7 @@ public sealed class DpsCalculator
         _recentData.DpsSeries = dpsSeries;
         _recentData.BuffIntervals = buffIntervals;
         _recentData.SkillCasts = skillCasts;
+        _recentData.AttackUptime = attackUptime;
         // 판정 교차표도 같은 이유로 여기서 얼린다 — 저장 리포트는 Packets = null 이고 누적기는 다음 전투가
         // 시작될 때 비워지므로, 여기서 안 얼리면 업로드 시점에 만들 방법이 원리적으로 없다.
         _recentData.SelfJudgment = _cachedJudgment.Build(

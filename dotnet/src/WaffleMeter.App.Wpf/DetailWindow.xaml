@@ -281,7 +281,14 @@
         <DockPanel>
             <Grid DockPanel.Dock="Top" MouseLeftButtonDown="OnDragHandle" Background="Transparent" Margin="0,0,0,10">
                 <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Skin.Fg}" FontWeight="Bold" FontSize="14"/>
-                <Button Content="&#xE8BB;" Click="OnClose" HorizontalAlignment="Right" Style="{StaticResource HeaderCloseButton}"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <!-- 복사 결과 알림. 캡처 순간에는 감춘다(DetailWindow.RenderSnapshot) — 이미지에 "복사됨"이 찍히면 안 된다. -->
+                    <TextBlock x:Name="CopyToast" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,0,8,0"
+                               FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource ValueCyan}"/>
+                    <Button x:Name="CopyButton" Content="&#xE722;" Click="OnCopyImage" Style="{StaticResource HeaderIconButton}"
+                            Margin="0,0,2,0" ToolTip="상세창을 이미지로 클립보드에 복사"/>
+                    <Button x:Name="CloseButton" Content="&#xE8BB;" Click="OnClose" Style="{StaticResource HeaderCloseButton}"/>
+                </StackPanel>
             </Grid>
 
             <!-- Stat tiles: label above value. 7 per row since nDPS/rDPS joined — 13 tiles in 6 columns would
@@ -332,6 +339,28 @@
             <!-- 버프 주고받은 몫 한 줄 요약. rDPS 타일이 "얼마"라면 이 줄은 "어디서 왔나"다. -->
             <TextBlock DockPanel.Dock="Top" Text="{Binding BuffContributionText}" Visibility="{Binding BuffContributionVisibility}"
                        Foreground="{DynamicResource Skin.MutedFg}" FontSize="11.5" Margin="2,0,0,10" TextWrapping="Wrap"/>
+
+            <!-- 공격 가동률: 보스를 치고 있던 시간의 비율. DPS 와 무관한 표시 전용 지표다.
+                 막대는 전투 전체를 시간축으로 펼친 띠 — 청록 = 치는 중, 바탕 = 공백, 보라 = 보스 무적(분모에서 뺌).
+                 띠는 GraphCanvas 와 같은 이유로 코드비하인드가 Canvas 에 그린다(DrawUptime). -->
+            <Border DockPanel.Dock="Top" Style="{StaticResource SumTile}" Margin="3,0,3,10" Padding="11,7"
+                    ToolTip="직접 타격 하나가 그 순간부터 3초를 덮습니다. 덮인 시간 ÷ (전투 시간 − 보스 무적 시간). 지속 피해·소환수 타격은 세지 않습니다. 막대: 청록 = 치는 중 · 바탕 = 공백 · 보라 = 보스 무적.">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="공격 가동률" Style="{StaticResource SumLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding AttackUptimeText}" Style="{StaticResource SumValue}" MinWidth="54"
+                                   Foreground="{Binding AttackUptimeBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding AttackUptimeDetailText}" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Skin.MutedFg}" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                               MaxWidth="420"/>
+                    <Grid Height="10" Margin="14,0" VerticalAlignment="Center">
+                        <Border Background="{DynamicResource Skin.StatBg}" BorderBrush="{DynamicResource Skin.SoftBorder}"
+                                BorderThickness="1" CornerRadius="3"/>
+                        <Canvas x:Name="UptimeCanvas" Margin="1" ClipToBounds="True"/>
+                    </Grid>
+                </DockPanel>
+            </Border>
 
             <Grid>
                 <TextBlock Text="이 전투에는 표시할 데이터가 없어요." Visibility="{Binding NoDataVisibility}"

@@ -217,6 +217,41 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
     private Visibility _buffContributionVisibility = Visibility.Collapsed;
     public Visibility BuffContributionVisibility { get => _buffContributionVisibility; private set => Set(ref _buffContributionVisibility, value); }
 
+    // ---- 공격 가동률 (보스를 치고 있던 시간의 비율) ----
+    private string _attackUptimeText = "—";
+    /// <summary>"87.3%" 또는 "—"(계산 불가).</summary>
+    public string AttackUptimeText { get => _attackUptimeText; private set => Set(ref _attackUptimeText, value); }
+
+    private string _attackUptimeDetailText = AttackUptimeSummary.UnavailableText;
+    /// <summary>"활동 … / 가능 … · 무적 … · 최장 공백 …" 또는 계산 불가 사유.</summary>
+    public string AttackUptimeDetailText { get => _attackUptimeDetailText; private set => Set(ref _attackUptimeDetailText, value); }
+
+    private Brush _attackUptimeBrush = Brushes.Gray;
+    /// <summary>버프 가동률과 같은 80/50 기준의 색. 값이 없으면 흐린 회색.</summary>
+    public Brush AttackUptimeBrush { get => _attackUptimeBrush; private set => Set(ref _attackUptimeBrush, value); }
+
+    private AttackUptime? _attackUptime;
+    /// <summary>구간 띠를 그릴 원본. 창 코드비하인드가 이 프로퍼티 변경을 보고 다시 그린다. 값이 없으면 null.</summary>
+    public AttackUptime? AttackUptime { get => _attackUptime; private set => Set(ref _attackUptime, value); }
+
+    private void ApplyAttackUptime(AttackUptime? uptime)
+    {
+        AttackUptimeSummary summary = AttackUptimeSummary.From(uptime);
+        AttackUptimeText = summary.RateText;
+        AttackUptimeDetailText = summary.DetailText;
+        AttackUptimeBrush = summary.Rate is { } r ? BuffBrush(r) : Brushes.Gray;
+        // 라이브 틱마다 새 객체가 오므로, 내용이 같으면 바꾸지 않는다 — 띠 다시 그리기를 틱마다 돌리지 않으려고.
+        if (!SameUptime(_attackUptime, summary.HasValue ? uptime : null))
+        {
+            AttackUptime = summary.HasValue ? uptime : null;
+        }
+    }
+
+    private static bool SameUptime(AttackUptime? a, AttackUptime? b) =>
+        ReferenceEquals(a, b)
+        || (a != null && b != null && a.DurationMs == b.DurationMs
+            && a.Active.AsSpan().SequenceEqual(b.Active) && a.Immune.AsSpan().SequenceEqual(b.Immune));
+
     // ---- 티어 타일 (요약 격자의 14번째 칸) ----
     private string _tierLabelText = "이번 전투 등급";
     /// <summary>타일 제목. `이번 주 등급`(서버가 준 본인 주간 성적) / `이번 전투 등급`(이 전투에서 계산한 값).</summary>
@@ -345,6 +380,7 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
             MetricsVisibility = Visibility.Collapsed;
             BuffContributionText = string.Empty;
             BuffContributionVisibility = Visibility.Collapsed;
+            ApplyAttackUptime(null);
             // 티어도 같은 이유로 비운다 — 안 그러면 "데이터 없음" 화면에 직전에 열어 둔 사람의 등급이 남는다.
             ApplyTier(TierDetailLine.None);
             _tierReport = null;
@@ -437,6 +473,9 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
             : string.Empty;
         BuffContributionVisibility =
             model.Metrics != null && BuffContributionText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        // 공격 가동률: 저장 전투는 얼려 둔 값, 진행 중 전투는 라이브 누적기(계산기 쪽에서 가른다). DPS 와 무관한 표시 전용.
+        ApplyAttackUptime(_calc.GetAttackUptime(report, _uid));
 
         HitsText = model.HitCount.ToString("N0", Inv);
         ContributionText = model.Contribution.ToString("F1", Inv) + "%";

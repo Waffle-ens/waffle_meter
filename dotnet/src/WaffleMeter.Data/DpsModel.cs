@@ -389,6 +389,15 @@ public sealed class DpsReport
     /// 진행 중 전투에서는 비어 있고, 그때 상세창은 계산기로 라이브 조회한다.</summary>
     public Dictionary<int, List<SkillCastRow>> SkillCasts { get; set; } = new();
 
+    /// <summary>얼려 둔 보스 「공격 가동률」(uid -&gt; <see cref="Data.AttackUptime"/>). 상세창 표시 전용이고 업로드는 읽지 않는다.
+    /// <para>🔑 <b>null 과 빈 사전은 뜻이 다르다.</b> null = 진행 중인 라이브 리포트(상세창이 계산기로 라이브 조회),
+    /// 빈 사전 = 얼렸는데 값이 없다(보스가 아닌 전투, 이 필드가 생기기 전에 저장된 기록) → 상세창은 "—".
+    /// 다른 동결 필드처럼 <c>Count &gt; 0</c> 으로 갈랐다면, 값이 없는 저장 전투를 열 때 라이브 캐시를 조회하게 되고
+    /// 그 캐시는 <b>지금 진행 중인 다른 전투</b>의 타격이라 엉뚱한 숫자가 나온다.</para>
+    /// <para>저장 리포트는 <c>Packets = null</c> 이고 타격 시각 누적기는 다음 전투가 시작되면 비워지므로, 여기 얼리지
+    /// 않으면 전투가 끝나는 순간 값이 사라진다(<see cref="DpsSeries"/> 와 같은 사유).</para></summary>
+    public Dictionary<int, AttackUptime>? AttackUptime { get; set; }
+
     /// <summary>Frozen nDPS/rDPS per contributor, computed at save time from the frozen buff rates + skill
     /// snapshot (see <see cref="DpsCalculator.GetDpsMetrics"/>). Frozen for the same reason
     /// <see cref="BuffRates"/> is: the live buff repository is pruned right after a battle is saved, so a

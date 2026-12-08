@@ -325,6 +325,10 @@ internal static class Program
                         Path.Combine(outDir, $"detail_{tabs[index]}_Dark.png"));
                 }
 
+                // 헤더 카메라 버튼이 클립보드에 넣는 그 비트맵(RenderSnapshot)을 앱 기본값인 SoftwareOnly 렌더 모드에서
+                // 찍어 저장한다. 모서리 픽셀이 불투명인지도 확인한다 — 투명이면 붙여넣기 대상에서 검게 나온다.
+                CaptureDetailSnapshot(details, palette, Path.Combine(outDir, $"detail_snapshot_{skin}.png"));
+
                 var buffVm = new BuffOverlayViewModel();
                 buffVm.SetTextColor("#FFD54A"); // amber text (verifies the color option)
                 buffVm.Update(new List<WaffleMeter.Data.OwnerBuffView>
@@ -3053,6 +3057,54 @@ internal static class Program
             NameFxPalette.IsKnownGauge);
     }
 
+    /// <summary>상세창 이미지 복사의 실제 경로(<see cref="DetailWindow.RenderSnapshot"/>)를 그대로 돌려 PNG 로 남긴다.</summary>
+    private static void CaptureDetailSnapshot(DetailsViewModel details, ResourceDictionary palette, string path)
+    {
+        System.Windows.Interop.RenderMode was = RenderOptions.ProcessRenderMode;
+        RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        DetailWindow? window = null;
+        try
+        {
+            window = new DetailWindow { DataContext = details };
+            window.Resources.MergedDictionaries.Insert(0, palette);
+            window.Left = -10000;
+            window.Top = -10000;
+            window.Show();
+            Drain(window.Dispatcher);
+
+            BitmapSource shot = window.RenderSnapshot();
+            var pixel = new byte[4];
+            shot.CopyPixels(new Int32Rect(0, 0, 1, 1), pixel, 4, 0);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(shot));
+            using FileStream fs = File.Create(path);
+            encoder.Save(fs);
+            Console.WriteLine($"  [ok]   {Path.GetFileName(path)} {shot.PixelWidth}x{shot.PixelHeight} corner alpha={pixel[3]}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"  [fail] {Path.GetFileName(path)}: {ex.Message}");
+        }
+        finally
+        {
+            window?.Close();
+            RenderOptions.ProcessRenderMode = was;
+        }
+    }
+
+    /// <summary>공격 가동률 샘플: 1.5초마다 치되 DPS 시계열의 공백 구간(45~58초, 102~108초)은 비우고, 70~80초는 보스 무적.</summary>
+    private static AttackUptime SampleAttackUptime()
+    {
+        var hits = new List<int>();
+        for (int ms = 0; ms < 145_300; ms += 1_500)
+        {
+            bool idle = ms is >= 45_000 and < 58_000 or >= 102_000 and < 108_000 or >= 70_000 and < 80_000;
+            if (!idle) hits.Add(ms);
+        }
+
+        return AttackUptime.Build(145_300, hits, [70_000, 80_000]);
+    }
+
     private static DpsReport SampleMeterReport(long now)
     {
         var report = new DpsReport
@@ -3087,6 +3139,7 @@ internal static class Program
             // the DPS tile — in a real fight the series and the skill breakdown come from the same packets.
             DpsSeries = new Dictionary<int, long[]> { [1] = SampleDpsSeries(15_400_000, 145) },
             BuffIntervals = new Dictionary<int, List<BuffTimeline>> { [1] = SampleBuffIntervals(now - 145_300) },
+            AttackUptime = new Dictionary<int, AttackUptime> { [1] = SampleAttackUptime() },
         };
         return report;
     }

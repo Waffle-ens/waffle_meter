@@ -128,6 +128,12 @@ public interface ICaptureGameData
     /// 그 지점에서 끊는 데 쓰므로 필수다 — 이게 없으면 "언제 끝났는지"를 모르는 채 "끝났다"만 알게 된다.</summary>
     void RemoveBuffSlots(int entityId, IReadOnlyList<int> slots, long arrivedAt) { }
 
+    /// <summary>보스 무적 어보노멀(<see cref="BossImmunityCatalog"/>) 적용·갱신. 상세창 「공격 가동률」이 분모에서
+    /// 무적 시간을 빼는 데만 쓴다 — 버프 저장소로는 보내지 않는다(대역 밖 코드라 원래도 안 갔다).
+    /// <paramref name="limitAt"/> = 선언된 만료 시각(0 = 모름·무기한). 확정 종료는 같은 slot 을 지목하는
+    /// <see cref="RemoveBuffSlots"/> 로 온다. 기본 no-op.</summary>
+    void SaveBossImmunity(int entityId, int slot, int skillCode, long arrivedAt, long limitAt) { }
+
     /// <summary>캐릭터 스탯 사전 한 프레임(0x364A 변경분 / 0x3649 전체 스냅샷).
     /// <paramref name="entityId"/> 0 = 전체 스냅샷이라 패킷이 대상을 안 실었다는 뜻이고, 그때는 "지금의 본인"이다.
     /// 기본 구현은 아무것도 하지 않는다 — 캡처 전용 호스트는 스탯을 보관할 곳이 없다.</summary>

@@ -3138,6 +3138,43 @@ public sealed class StreamProcessor
                 return;
             }
 
+            // 보스 무적(BossImmunityCatalog). 상세창 「공격 가동률」이 분모에서 이 구간을 뺀다. 다섯 코드 모두 아래
+            // 대역 게이트 밖이라 여기서 가로채고, 버프 저장소로는 보내지 않는다 — 보내 봐야 가동률 표에 「무적」 행만
+            // 생기고, 대역 밖 코드라 원래도 안 갔으니 기존 집계·업로드는 그대로다.
+            // 대상 uid 는 거르지 않는다 — 조회가 전투 대상(보스) 엔티티로만 일어나서 플레이어 무적은 읽히지 않는다.
+            if (BossImmunityCatalog.IsImmunity(skillCode))
+            {
+                long immunityDuration = PacketPrimitives.ReadUInt32LeAsLong(packet, offset);
+                long immunityServerEnd = PacketPrimitives.ReadUInt64Le(packet, offset + 8);
+
+                // 선언 만료 = "확정 종료가 안 오면 여기까지"이자 "이보다 1초 넘게 늦은 종료는 믿지 않는다"의 기준.
+                // 갱신(0x382B)은 duration 이 '나이 + 잔여'라(아래 만료시각 블록 주석) 서버 만료시각을 먼저 쓴다.
+                // 무기한(0xFFFFFFFF)·상한 초과는 0(모름) — 그 구간은 확정 종료가 와야만 센다.
+                long limitAt = 0;
+                if (immunityDuration != 4294967295L)
+                {
+                    if (refresh && TryServerTimeToLocal(immunityServerEnd, out long anchoredEnd)
+                        && anchoredEnd > arrivedAt && anchoredEnd - arrivedAt <= MaxPlausibleBuffRemainingMs)
+                    {
+                        limitAt = anchoredEnd;
+                    }
+                    else if (immunityDuration > 0 && immunityDuration <= MaxPlausibleBuffRemainingMs)
+                    {
+                        limitAt = arrivedAt + immunityDuration;
+                    }
+                }
+
+                _data.SaveBossImmunity(targetInfo.Value, slotInfo.Value, skillCode, arrivedAt, limitAt);
+                _sink.Meta("boss-immunity",
+                    ("target", targetInfo.Value),
+                    ("slot", slotInfo.Value),
+                    ("code", skillCode),
+                    ("duration", immunityDuration),
+                    ("limitAt", limitAt),
+                    ("refresh", refresh));
+                return;
+            }
+
             // Job-buff codes are <2-digit job prefix><...>: 11xxxxxxx(검성)..19xxxxxxx(권성, 2026-07-01 패치).
             // The upper bound was 190_000_000 (8 classes, max 18x); 권성 buffs are 190_000_000..199_999_999,
             // so it must reach 199_999_999 or every 권성 buff/debuff is dropped here.
