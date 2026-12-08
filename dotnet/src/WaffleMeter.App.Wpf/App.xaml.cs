@@ -311,6 +311,9 @@ public partial class App : Application
         viewModel.DeadResolver = uid =>
             _settings is { DimDeadRows: true } && !_viewingHistory && services.Data.IsDead(uid);
 
+        // 보스 광폭화 시각(0x8D21 꼬리). 위와 같은 이유로 라이브 상태라 기록 재생에서는 묻지 않는다.
+        viewModel.EnrageResolver = entityId => _viewingHistory ? null : services.Data.BossEnrage(entityId);
+
         // 후원자·랭커 닉네임 연출 명단. 파일이 없으면 아무도 연출을 갖지 않는다 — 서버 배포 채널이 붙기
         // 전까지가 그 상태다. 공개 repo 에 동봉하지 않는 이유는 부여를 철회해도 git 히스토리에서는 회수할
         // 수 없기 때문이다.

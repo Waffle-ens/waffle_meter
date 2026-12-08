@@ -4286,6 +4286,67 @@ public sealed class DataManager : ICaptureGameData
         _groggyAlerted = false;
     }
 
+    // ---- 보스 광폭화 시각(표시 전용) ----
+
+    /// <summary>엔티티 몇 개까지 기억하나. 토글은 플레이어·잡몹도 쏘지만 광폭화 꼬리는 타이머 있는 보스만 단다 —
+    /// 세션 동안 쌓이는 건 지나간 보스뿐이라 이 정도면 넉넉하고, 넘치면 가장 오래 전에 받은 것부터 버린다.</summary>
+    private const int BossEnrageCap = 32;
+
+    /// <summary>같은 교전의 재방송으로 볼 오차. 서버 시계 오프셋 EMA 가 프레임마다 몇 ms 씩 움직여 환산값이
+    /// 정확히 같지 않다.</summary>
+    private const long BossEnrageSameToleranceMs = 1_000;
+
+    private readonly Dictionary<int, BossEnrageTimer> _bossEnrage = new();
+
+    // 캡처 스레드가 쓰고 UI 스레드가 틱마다 읽는다(IsDead 와 같은 방식).
+    private readonly object _bossEnrageGate = new();
+
+    /// <summary>0x8D21 의 광폭화 시각을 기억한다. 같은 시각의 재방송이면 처음 받은 시각(<see cref="BossEnrageTimer.ObservedAtMs"/>)을
+    /// 지킨다 — 그게 카운트다운 전체 길이의 기준이라, 덮어쓰면 마커가 재방송마다 오른쪽 끝으로 튄다.</summary>
+    public void SaveBossEnrageAt(int entityId, long enrageAtMs, long arrivedAt)
+    {
+        if (entityId <= 0 || enrageAtMs <= arrivedAt)
+        {
+            return;
+        }
+
+        lock (_bossEnrageGate)
+        {
+            if (_bossEnrage.TryGetValue(entityId, out BossEnrageTimer prev)
+                && Math.Abs(prev.EnrageAtMs - enrageAtMs) <= BossEnrageSameToleranceMs)
+            {
+                return;
+            }
+
+            if (_bossEnrage.Count >= BossEnrageCap && !_bossEnrage.ContainsKey(entityId))
+            {
+                int oldest = _bossEnrage.MinBy(kv => kv.Value.ObservedAtMs).Key;
+                _bossEnrage.Remove(oldest);
+            }
+
+            _bossEnrage[entityId] = new BossEnrageTimer(enrageAtMs, arrivedAt);
+        }
+    }
+
+    /// <summary>교전 종료 토글 — 그 엔티티의 광폭화 시각을 버린다.</summary>
+    public void ClearBossEnrage(int entityId)
+    {
+        lock (_bossEnrageGate)
+        {
+            _bossEnrage.Remove(entityId);
+        }
+    }
+
+    /// <summary>그 엔티티의 광폭화 시각, 또는 서버가 말해 준 적이 없으면 null. "지금 전투의 값인가"는 묻는 쪽이
+    /// 전투 시작 시각과 대조해 판정한다(<c>App.Core.BossKillForecaster</c>).</summary>
+    public BossEnrageTimer? BossEnrage(int entityId)
+    {
+        lock (_bossEnrageGate)
+        {
+            return _bossEnrage.TryGetValue(entityId, out BossEnrageTimer t) ? t : null;
+        }
+    }
+
     // ---- battle state machine ----
 
     public int CurrentTarget() => _packetRepository.CurrentTarget();

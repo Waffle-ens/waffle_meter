@@ -334,8 +334,8 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
 
     private string _targetEtaText = string.Empty;
 
-    /// <summary>처치까지 남은 시간("M:SS"). 남은 HP ÷ 현재 파티 DPS — 어비스 필드보스만 보스 HP 기울기
-    /// (<see cref="KillEtaEstimator"/>).</summary>
+    /// <summary>처치까지 남은 시간. 남은 HP ÷ 최근 파티 피해 속도 — 어비스 필드보스만 보스 HP 기울기
+    /// (<see cref="KillEtaEstimator"/>). 예측 상태에 따라 "≈"/"멈춤"/"HP 대기"로 바뀐다(<see cref="ApplyForecast"/>).</summary>
     public string TargetEtaText { get => _targetEtaText; private set => Set(ref _targetEtaText, value); }
 
     // 처치까지 추정기. 어비스 필드보스의 HP 기울기 표본을 틱 사이에 들고 있어야 해서 VM 이 한 인스턴스를 든다.
@@ -351,6 +351,57 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
 
     private Visibility _targetEtaVisibility = Visibility.Collapsed;
     public Visibility TargetEtaVisibility { get => _targetEtaVisibility; private set => Set(ref _targetEtaVisibility, value); }
+
+    /// <summary>그 보스 엔티티의 광폭화 시각. <see cref="DeadResolver"/> 와 같은 방식으로 주입한다 — 이 뷰모델은 데이터
+    /// 계층을 안 들고 있고, 기록 재생에서는 라이브 상태를 묻지 않아야 한다(주입이 없으면 광폭화 정보 없음).</summary>
+    public Func<int, BossEnrageTimer?>? EnrageResolver { get; set; }
+
+    // ---- 광폭화·처치 예측(표시 전용) ----
+    // 색은 문자열 '톤'으로 내보내고 XAML 이 칠한다 — 평상시 색이 스킨 리소스(DynamicResource)라 VM 이 브러시를
+    // 들고 있으면 스킨을 바꿀 때 따라가지 못한다.
+
+    private string _enrageText = string.Empty;
+    /// <summary>"광폭 3:12" / 이미 지났으면 "광폭화".</summary>
+    public string EnrageText { get => _enrageText; private set => Set(ref _enrageText, value); }
+
+    private string _enrageTone = "normal";
+    /// <summary>normal / warn(30초 이하) / danger(광폭화).</summary>
+    public string EnrageTone { get => _enrageTone; private set => Set(ref _enrageTone, value); }
+
+    private Visibility _enrageVisibility = Visibility.Collapsed;
+    public Visibility EnrageVisibility { get => _enrageVisibility; private set => Set(ref _enrageVisibility, value); }
+
+    private string _forecastMarginText = string.Empty;
+    /// <summary>광폭화까지 − 처치까지. "+0:42" / "-0:58".</summary>
+    public string ForecastMarginText { get => _forecastMarginText; private set => Set(ref _forecastMarginText, value); }
+
+    private string _forecastMarginTone = "good";
+    /// <summary>good(15초 이상 여유) / warn(0~15초) / danger(모자람).</summary>
+    public string ForecastMarginTone { get => _forecastMarginTone; private set => Set(ref _forecastMarginTone, value); }
+
+    private Visibility _forecastMarginVisibility = Visibility.Collapsed;
+    public Visibility ForecastMarginVisibility { get => _forecastMarginVisibility; private set => Set(ref _forecastMarginVisibility, value); }
+
+    private string _forecastRequiredText = string.Empty;
+    /// <summary>"필요 1.2M/s" — 광폭화 전에 못 잡을 때만.</summary>
+    public string ForecastRequiredText { get => _forecastRequiredText; private set => Set(ref _forecastRequiredText, value); }
+
+    private Visibility _forecastRequiredVisibility = Visibility.Collapsed;
+    public Visibility ForecastRequiredVisibility { get => _forecastRequiredVisibility; private set => Set(ref _forecastRequiredVisibility, value); }
+
+    private double _enragePaceRatio;
+    /// <summary>광폭화 진행 마커 위치(<see cref="BossForecast.PaceRatio"/>).</summary>
+    public double EnragePaceRatio { get => _enragePaceRatio; private set => Set(ref _enragePaceRatio, value); }
+
+    private double _enragePaceRest = 1.0;
+    public double EnragePaceRest { get => _enragePaceRest; private set => Set(ref _enragePaceRest, value); }
+
+    private Visibility _enragePaceVisibility = Visibility.Collapsed;
+    public Visibility EnragePaceVisibility { get => _enragePaceVisibility; private set => Set(ref _enragePaceVisibility, value); }
+
+    private string? _forecastToolTip;
+    /// <summary>예측 숫자들의 풀이. 칸이 좁아 줄인 것들을 여기서 다 말한다.</summary>
+    public string? ForecastToolTip { get => _forecastToolTip; private set => Set(ref _forecastToolTip, value); }
 
     private string _targetHpPercentText = string.Empty;
 
@@ -807,11 +858,13 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
             TargetHpAmountText = FormatTargetHpAmount(tgt.RemainHp, tgt.MaxHp, _settings.TargetInfoDisplayMode);
             TargetHpVisibility = hasTarget ? Visibility.Visible : Visibility.Collapsed;
 
-            // 처치까지 = 남은 HP ÷ 지금 파티 DPS. 미터만 낼 수 있는 숫자다. 어비스 필드보스만 보스 HP 기울기로
-            // 잰다(군중전은 남의 직접타가 안 와서 파티 DPS 가 실제 속도의 일부다) — 규칙은 App.Core KillEtaEstimator.
-            long? etaMs = _killEta.Estimate(report, _liveFeed, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            TargetEtaText = etaMs is { } etaValue ? FormatDuration(etaValue) : string.Empty;
-            TargetEtaVisibility = etaMs is not null ? Visibility.Visible : Visibility.Collapsed;
+            // 처치까지 = 남은 HP ÷ 최근 파티 피해 속도(BossKillForecaster). 미터만 낼 수 있는 숫자다. 어비스
+            // 필드보스만 보스 HP 기울기로 잰다(군중전은 남의 직접타가 안 와서 파티 DPS 가 실제 속도의 일부다) — 규칙은
+            // App.Core KillEtaEstimator. 광폭화 시각은 라이브에서만, 설정이 켜져 있을 때만 묻는다.
+            BossEnrageTimer? enrage = _liveFeed && _settings.BossEnrageForecast ? EnrageResolver?.Invoke(tgt.Id) : null;
+            BossForecast forecast = _killEta.Forecast(
+                report, _liveFeed, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), enrage);
+            ApplyForecast(forecast);
         }
         else
         {
@@ -820,8 +873,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
             TargetHpText = string.Empty;
             TargetHpPercentText = string.Empty;
             TargetHpAmountText = string.Empty;
-            TargetEtaText = string.Empty;
-            TargetEtaVisibility = Visibility.Collapsed;
+            ApplyForecast(BossForecast.Empty);
             TargetHpVisibility = Visibility.Collapsed;
         }
 
@@ -1140,6 +1192,142 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
 
     /// <summary>Combat-time readout: under a minute keeps "12.3s"; from a minute up it converts to
     /// "6m 32s" (whole seconds, decimals truncated) so long fights read cleanly.</summary>
+    /// <summary>여유가 이만큼 넘으면 초록. 그 아래는 한 번의 무적·이동으로 뒤집히는 폭이다.</summary>
+    private const long ComfortableMarginMs = 15_000;
+
+    /// <summary>광폭화가 이만큼 안으로 들어오면 카운트다운을 경고색으로.</summary>
+    private const long EnrageWarnMs = 30_000;
+
+    /// <summary>
+    /// 처치 예측 한 틱을 보스칸 바인딩으로 옮긴다.
+    /// <para>'처치까지'는 상태에 따라 말을 바꾼다 — 이른 추정은 "≈", 피해가 끊기면 "멈춤", HP 갱신이 끊기면
+    /// "HP 대기". 멈춘 동안 숫자를 그대로 두면 시간이 흐르는데도 같은 값이 떠 있어 거짓말이 된다.</para>
+    /// <para>여유(±)는 처치 숫자를 믿을 수 있을 때만, 필요 DPS 는 모자랄 때만 낸다. 광폭화 정보는 서버가 시각을
+    /// 보내 준 보스에서만 생기고, 설정(<see cref="MeterSettings.BossEnrageForecast"/>)이 꺼져 있으면 호출부가
+    /// 시각을 아예 넘기지 않는다.</para>
+    /// </summary>
+    private void ApplyForecast(BossForecast f)
+    {
+        string? eta = f.KillMs is { } kill
+            ? f.State switch
+            {
+                BossForecastState.Paused => "멈춤",
+                BossForecastState.WaitingForHp => "HP 대기",
+                BossForecastState.InitialEstimate => "≈" + FormatDuration(kill),
+                _ => FormatDuration(kill),
+            }
+            : null;
+        TargetEtaText = eta ?? string.Empty;
+        TargetEtaVisibility = eta is not null ? Visibility.Visible : Visibility.Collapsed;
+
+        if (f.EnrageMs is { } enrageMs)
+        {
+            EnrageText = enrageMs > 0 ? "광폭 " + FormatClock(enrageMs) : "광폭화";
+            EnrageTone = enrageMs <= 0 ? "danger" : enrageMs <= EnrageWarnMs ? "warn" : "normal";
+            EnrageVisibility = Visibility.Visible;
+        }
+        else
+        {
+            EnrageText = string.Empty;
+            EnrageTone = "normal";
+            EnrageVisibility = Visibility.Collapsed;
+        }
+
+        long? margin = f.KillTrusted ? f.MarginMs : null;
+        if (margin is { } m)
+        {
+            ForecastMarginText = (m < 0 ? "-" : "+") + FormatClock(Math.Abs(m));
+            ForecastMarginTone = m < 0 ? "danger" : m < ComfortableMarginMs ? "warn" : "good";
+            ForecastMarginVisibility = Visibility.Visible;
+        }
+        else
+        {
+            ForecastMarginText = string.Empty;
+            ForecastMarginVisibility = Visibility.Collapsed;
+        }
+
+        // 필요 DPS: 처치 예측이 광폭화를 넘길 때(여유 < 0), 또는 처치 예측을 못 믿는 동안(멈춤·HP 대기) 멈추기 전
+        // 속도로도 모자랄 때 — 그때는 "얼마나 넣어야 하나"가 유일하게 확실한 숫자다. 모자라지 않으면 빨간 숫자를
+        // 띄우지 않는다(지금 속도로 충분한데 '필요'가 붉게 뜨면 경고로 읽힌다).
+        bool shortNow = margin is < 0
+            || (f.State is (BossForecastState.Paused or BossForecastState.WaitingForHp)
+                && f.RequiredDps is not null && f.ShortfallDps is not 0);
+        if (shortNow && f.RequiredDps is { } req && !f.Enraged)
+        {
+            ForecastRequiredText = "필요 " + MeterFormat.FormatAmount(req) + "/s";
+            ForecastRequiredVisibility = Visibility.Visible;
+        }
+        else
+        {
+            ForecastRequiredText = string.Empty;
+            ForecastRequiredVisibility = Visibility.Collapsed;
+        }
+
+        if (f.PaceRatio is { } pace && !f.Enraged)
+        {
+            EnragePaceRatio = pace;
+            EnragePaceRest = 1.0 - pace;
+            EnragePaceVisibility = Visibility.Visible;
+        }
+        else
+        {
+            EnragePaceRatio = 0;
+            EnragePaceRest = 1.0;
+            EnragePaceVisibility = Visibility.Collapsed;
+        }
+
+        ForecastToolTip = ForecastTip(f);
+    }
+
+    private static string? ForecastTip(BossForecast f)
+    {
+        if (f.State == BossForecastState.None && !f.HasEnrage)
+        {
+            return null;
+        }
+
+        var lines = new List<string>();
+        string how = f.PartyDps is null
+            ? "처치까지 = 보스 체력이 줄어드는 속도로 계산"
+            : "처치까지 = 남은 체력 ÷ 최근 30초 파티 초당 피해량";
+        lines.Add(f.State switch
+        {
+            BossForecastState.InitialEstimate => "전투 초반이라 아직 부정확합니다.\n" + how,
+            BossForecastState.Paused => "피해가 잠시 들어가지 않아 처치 예측을 멈췄습니다(무적·이동 구간).",
+            BossForecastState.WaitingForHp => "보스 체력 갱신을 기다리는 중입니다.",
+            BossForecastState.Collecting => "피해 속도를 재는 중입니다.",
+            _ => how,
+        });
+
+        if (f.HasEnrage)
+        {
+            lines.Add(f.Enraged ? "광폭화 상태입니다." : "광폭화까지 " + FormatClock(f.EnrageMs!.Value) + " (서버 타이머)");
+        }
+
+        if (f.PartyDps is { } dps)
+        {
+            lines.Add("현재 " + MeterFormat.FormatAmount(dps) + "/s");
+        }
+
+        if (f.RequiredDps is { } req && !f.Enraged)
+        {
+            lines.Add("광폭화 전 처치에 필요 " + MeterFormat.FormatAmount(req) + "/s");
+            if (f.ShortfallDps is { } gap && gap > 0)
+            {
+                lines.Add("부족 " + MeterFormat.FormatAmount(gap) + "/s");
+            }
+        }
+
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>카운트다운 "M:SS". 남은 초는 올림 — 0:00 은 정말 끝났을 때만 보인다.</summary>
+    private static string FormatClock(long ms)
+    {
+        long totalSeconds = (Math.Max(0, ms) + 999) / 1000;
+        return $"{totalSeconds / 60}:{totalSeconds % 60:00}";
+    }
+
     private static string FormatDuration(long ms)
     {
         long totalSeconds = ms / 1000;
