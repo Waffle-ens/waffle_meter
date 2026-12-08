@@ -532,8 +532,14 @@ public sealed class MeterSettings : INotifyPropertyChanged
     private bool _overlayRingInterpolation;
     /// <summary>버프·쿨타임 오버레이의 링·파이를 데이터 틱 사이에 프레임 단위로 부드럽게 줄인다. 기본 켜짐.
     /// <para>끄면 데이터 틱(버프 500ms·쿨 250ms)마다 한 칸씩 움직이던 예전 모습으로 돌아간다. 쿨 16칸이 동시에 돌 때
-    /// 코어 약 +4%p(SoftwareOnly 합성 실측)라 저사양 PC가 덜어 낼 수 있게 둔 손잡이다. 저사양 모드와는 따로 논다.</para></summary>
+    /// 코어 약 +4%p(SoftwareOnly 합성 실측)라 저사양 PC가 덜어 낼 수 있게 둔 손잡이다. 저사양 모드를 켜면 이 값과
+    /// 무관하게 꺼진다(<see cref="EffectiveOverlayRingInterpolation"/>) — 저장된 값은 건드리지 않으므로 저사양 모드를
+    /// 끄면 고른 대로 돌아온다.</para></summary>
     public bool OverlayRingInterpolation { get => _overlayRingInterpolation; set => SetBool(ref _overlayRingInterpolation, "overlayRingInterpolation", value); }
+
+    /// <summary>링 보간을 실제로 돌릴지: 설정이 켜져 있고 저사양 모드가 아닐 때. 저사양 모드는 "게임 프레임을
+    /// 우선한다"는 스위치라 프레임마다 도는 표시용 연출을 함께 내린다(이름·티어 연출과 같은 규칙).</summary>
+    public bool EffectiveOverlayRingInterpolation => _overlayRingInterpolation && !_lowSpecMode;
 
     /// <summary>The refresh interval actually applied: low-spec pins it to 500 ms (ignoring the slider);
     /// otherwise the slider value clamped to [100, 1000].</summary>

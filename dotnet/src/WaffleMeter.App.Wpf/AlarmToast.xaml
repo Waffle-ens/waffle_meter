@@ -8,8 +8,9 @@
         Width="300" Height="376" Left="40" Top="40" FontFamily="Segoe UI">
     <!--
         알림 스택. 창 하나에 카드 여러 장을 쌓는다(AlarmToast.xaml.cs 의 설명 참고).
-        창 크기는 고정이다 — 카드가 들고 날 때 창을 늘이고 줄이면 SetWindowPos 와 레이아웃이 매 프레임 끼어들어
-        카드가 떨린다. 빈 자리는 알파 0 이라 레이어드 창 규칙대로 클릭이 아래(게임)로 통과한다.
+        창 크기는 카드가 들고 나는 동안 고정이다 — 그때 창을 늘이고 줄이면 SetWindowPos 와 레이아웃이 매 프레임
+        끼어들어 카드가 떨린다. 높이는 스택이 비었다 찰 때 미터 옆 공간에 맞춰 한 번만 정한다(아래 Height 는
+        상한 = 예약 높이, ToastStackLayout). 창은 클릭 통과이고 카드의 ✕ 만 눌린다(AlarmToast.xaml.cs).
         카드 모양은 종전 단일 토스트와 한 픽셀도 다르지 않다.
     -->
     <local:OverlayPanelWindow.Resources>

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -14,7 +15,8 @@ namespace WaffleMeter.App.Wpf;
 ///
 /// <para><b>One window, many cards.</b> The old toast was a single reused card, so two alerts in the same minute
 /// overwrote each other. Now every alert is its own card inside ONE fixed-size window: the window moves only when
-/// the stack goes from empty to non-empty, and all motion (enter, exit, reflow) is a transform on the card. A window
+/// the stack goes from empty to non-empty (that is also the only moment its height is fitted to the room next to the
+/// meter), and all motion (enter, exit, reflow) is a transform on the card. A window
 /// per card would turn every reflow into animated <c>SetWindowPos</c> on layered software-rendered windows, which
 /// is exactly the kind of cost/jitter this app has been bitten by before.</para>
 ///
@@ -26,10 +28,29 @@ namespace WaffleMeter.App.Wpf;
 /// <para><b>Motion.</b> Enter = fade + 8px slide from the meter side, 180 ms ease-out. Exit = fade, 160 ms. Reflow =
 /// the remaining cards glide to their new slots, 200 ms ease-out (FLIP: measure, change layout, animate the
 /// difference back to zero). Animations run only while something moves; an idle stack renders nothing.</para>
+///
+/// <para><b>Clicks pass through the cards.</b> An alert is something to read, not something to operate — and a stack
+/// of up to four cards over the game would otherwise eat every click that lands on it for 9 s. So the window is
+/// click-through (WS_EX_TRANSPARENT) and only the ✕ of a card is clickable: while cards are up a 40 ms poll lifts
+/// the click-through for as long as the cursor is over a ✕ (<see cref="OverlayPanelWindow.SetHitTestPeek"/>, the
+/// same device as the locked memo). A click-through window gets no mouse messages at all, hence a poll rather
+/// than an event; one tick is a GetCursorPos plus a rectangle test per card.</para>
 /// </summary>
 public partial class AlarmToast : OverlayPanelWindow
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(9);
+    private static readonly TimeSpan PeekInterval = TimeSpan.FromMilliseconds(40);
+
+    /// <summary>Room for <see cref="ToastStackLayout.MaxVisible"/> cards with wrapped descriptions — the most the
+    /// window is ever tall (the XAML Height). The actual height is fitted per placement and never exceeds it.</summary>
+    private const double ReservedHeight = 376;
+
+    private const int VkLButton = 0x01;
+    private const int VkRButton = 0x02;
+    private const int SmSwapButton = 23;
+
+    private readonly DispatcherTimer _peekTimer;
+    private bool _peeking;
 
     private readonly ToastQueue<AlarmToastViewModel> _queue = new();
     private readonly List<Card> _cards = new();
@@ -42,11 +63,17 @@ public partial class AlarmToast : OverlayPanelWindow
         public required TranslateTransform Shift { get; init; }
         public required DispatcherTimer Timer { get; init; }
         public bool Leaving { get; set; }
+
+        /// <summary>The card's ✕, looked up once its template is applied (null until then).</summary>
+        public Button? Close { get; set; }
     }
 
     public AlarmToast()
     {
         InitializeComponent();
+        _peekTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = PeekInterval };
+        _peekTimer.Tick += OnPeekTick;
+        SetClickThrough(true); // the cards never take a click; only a ✕ does, through the peek below
     }
 
     /// <summary>Visible cards (leaving ones included) + queued ones. For diagnostics/tests.</summary>
@@ -88,7 +115,7 @@ public partial class AlarmToast : OverlayPanelWindow
         ToastStackLayout.Placement p = ToastStackLayout.Place(
             anchor.Left, anchor.Top, anchor.Right, anchor.Bottom,
             wa.Left, wa.Top, wa.Right, wa.Bottom,
-            Width, Height,
+            Width, ReservedHeight,
             keepDirection ? _direction : null);
 
         if (p.Direction != _direction)
@@ -98,6 +125,13 @@ public partial class AlarmToast : OverlayPanelWindow
             Stack.VerticalAlignment = p.Direction == ToastStackLayout.Direction.Down
                 ? VerticalAlignment.Top
                 : VerticalAlignment.Bottom;
+        }
+
+        // Fitted to the room next to the meter (never over it). Changes only when the anchor does — in practice
+        // when the stack goes from empty to non-empty.
+        if (Math.Abs(Height - p.Height) > 0.5)
+        {
+            Height = p.Height;
         }
 
         if (Math.Abs(Left - p.Left) > 0.5)
@@ -166,7 +200,136 @@ public partial class AlarmToast : OverlayPanelWindow
 
         ToastMotion.PlayEnter(element, shift, shift.Y);
         timer.Start();
+        if (!_peekTimer.IsEnabled)
+        {
+            _peekTimer.Start();
+        }
     }
+
+    protected override void OnPresented()
+    {
+        if (_cards.Count > 0 && !_peekTimer.IsEnabled)
+        {
+            _peekTimer.Start();
+        }
+    }
+
+    protected override void OnParked()
+    {
+        _peekTimer.Stop();
+        StopPeek();
+    }
+
+    private void StopPeek()
+    {
+        if (_peeking)
+        {
+            _peeking = false;
+            SetHitTestPeek(false);
+        }
+    }
+
+    /// <summary>Lift the click-through only while the cursor is over a live card's ✕ — and keep it lifted while the
+    /// button that started there is still held, so a press that drifts off the ✕ still ends as a normal WPF
+    /// click/cancel instead of the release landing in the game.</summary>
+    private void OnPeekTick(object? sender, EventArgs e)
+    {
+        if (_cards.Count == 0)
+        {
+            _peekTimer.Stop();
+            StopPeek();
+            return;
+        }
+
+        if (!GetCursorPos(out NativePoint cursor))
+        {
+            return;
+        }
+
+        bool overClose = false;
+        foreach (Card c in _cards)
+        {
+            if (c.Leaving)
+            {
+                continue;
+            }
+
+            c.Close ??= FindClose(c.Element);
+            if (c.Close is { } b && IsOver(b, cursor))
+            {
+                overClose = true;
+                break;
+            }
+        }
+
+        bool peek = overClose || (_peeking && (GetAsyncKeyState(PrimaryButtonVk()) & 0x8000) != 0);
+        if (peek != _peeking)
+        {
+            _peeking = peek;
+            SetHitTestPeek(peek);
+        }
+    }
+
+    private static Button? FindClose(DependencyObject root)
+    {
+        int n = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < n; i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(root, i);
+            if (child is Button b)
+            {
+                return b;
+            }
+
+            if (FindClose(child) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Cursor inside the element's on-screen rectangle (PerMonitorV2: GetCursorPos and PointToScreen are
+    /// both physical pixels).</summary>
+    private static bool IsOver(FrameworkElement element, NativePoint p)
+    {
+        try
+        {
+            if (PresentationSource.FromVisual(element) is null || element.ActualWidth <= 0 || element.ActualHeight <= 0)
+            {
+                return false;
+            }
+
+            Point a = element.PointToScreen(new Point(0, 0));
+            Point b = element.PointToScreen(new Point(element.ActualWidth, element.ActualHeight));
+            return p.X >= Math.Min(a.X, b.X) && p.X < Math.Max(a.X, b.X)
+                && p.Y >= Math.Min(a.Y, b.Y) && p.Y < Math.Max(a.Y, b.Y);
+        }
+        catch (InvalidOperationException)
+        {
+            return false; // the window is going down (presentation source detached)
+        }
+    }
+
+    /// <summary>GetAsyncKeyState reads the PHYSICAL button; with swapped buttons the "left click" is the right one.</summary>
+    private static int PrimaryButtonVk() => GetSystemMetrics(SmSwapButton) != 0 ? VkRButton : VkLButton;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out NativePoint point);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
 
     /// <summary>Fade a card out, then drop it and let the rest glide into place.</summary>
     private void Dismiss(Card card)

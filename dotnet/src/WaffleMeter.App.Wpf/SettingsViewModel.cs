@@ -1665,7 +1665,78 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     /// <summary>Wired by App: trigger an update check (results surface in the toast).</summary>
     public Action? CheckUpdateRequested { get; set; }
-    public void CheckForUpdate() => CheckUpdateRequested?.Invoke();
+
+    public void CheckForUpdate()
+    {
+        _updateCheckPressed = true;
+        CheckUpdateRequested?.Invoke();
+    }
+
+    /// <summary>Wired by App: open the 업데이트 내역 window (every version's patch notes).</summary>
+    public Action? PatchHistoryRequested { get; set; }
+    public void ShowPatchHistory() => PatchHistoryRequested?.Invoke();
+
+    // ── 업데이트 확인 결과 한 줄 (설정 › 업데이트) ──
+    // 종전에는 '업데이트 확인'을 눌러도 이 화면에는 아무 일도 일어나지 않았다 — 최신이면 조용히 끝났고, 실패하면
+    // 미터 상태줄에 예외 원문 한 줄이 떴다. 누른 자리에서 결과와, 실패했다면 원인·조치를 보여 준다.
+    private bool _updateCheckPressed;
+    private string _updateStatusText = string.Empty;
+    private string _updateStatusDetail = string.Empty;
+    private bool _updateStatusIsError;
+    private bool _updateManualDownload;
+
+    public string UpdateStatusText
+    {
+        get => _updateStatusText;
+        private set
+        {
+            Set(ref _updateStatusText, value);
+            OnPropertyChanged(nameof(UpdateStatusVisibility));
+        }
+    }
+
+    /// <summary>제보용 원문 요약(예외 종류·메시지). 실패했을 때만.</summary>
+    public string UpdateStatusDetail
+    {
+        get => _updateStatusDetail;
+        private set
+        {
+            Set(ref _updateStatusDetail, value);
+            OnPropertyChanged(nameof(UpdateStatusDetailVisibility));
+        }
+    }
+
+    public bool UpdateStatusIsError { get => _updateStatusIsError; private set => Set(ref _updateStatusIsError, value); }
+
+    public Visibility UpdateStatusVisibility => _updateStatusText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility UpdateStatusDetailVisibility => _updateStatusDetail.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>'설치 파일 직접 받기' 링크 — 앱 안에서 업데이트할 수 없을 때(실패·설치본 아님)만.</summary>
+    public Visibility UpdateManualDownloadVisibility => _updateManualDownload ? Visibility.Visible : Visibility.Collapsed;
+
+    public string UpdateManualDownloadUrl => UpdateService.ManualDownloadUrl;
+
+    /// <summary>App 이 업데이트 서비스의 상태를 밀어 넣는다(창을 열 때 한 번 + 바뀔 때마다, UI 스레드).
+    /// <para>진행 중·실패·준비됨은 누가 시작했든 보여 준다 — 시작 시 자동 확인이 실패했다면 사용자는 설정을 열었을 때
+    /// 그 이유를 볼 수 있어야 한다. '최신 버전입니다'와 '설치본이 아님'은 이 창에서 버튼을 누른 뒤에만 보인다:
+    /// 묻지 않았는데 떠 있으면 소음이다.</para></summary>
+    public void ApplyUpdateStatus(UpdateService.CheckStatus? status)
+    {
+        UpdateService.CheckState state = status?.State ?? UpdateService.CheckState.Idle;
+        bool passive = state is UpdateService.CheckState.Idle or UpdateService.CheckState.UpToDate or UpdateService.CheckState.NotInstalled;
+        bool show = status != null && state != UpdateService.CheckState.Idle && (!passive || _updateCheckPressed);
+
+        UpdateStatusIsError = show && state == UpdateService.CheckState.Failed;
+        UpdateStatusDetail = show ? status!.Failure?.Detail ?? string.Empty : string.Empty;
+        UpdateStatusText = show ? status!.Text : string.Empty;
+
+        bool manual = show && state is UpdateService.CheckState.Failed or UpdateService.CheckState.NotInstalled;
+        if (manual != _updateManualDownload)
+        {
+            _updateManualDownload = manual;
+            OnPropertyChanged(nameof(UpdateManualDownloadVisibility));
+        }
+    }
 
     /// <summary>Wired by App: reset a panel position ("meter" / "join" / "history").</summary>
     public Action<string>? ResetPositionRequested { get; set; }

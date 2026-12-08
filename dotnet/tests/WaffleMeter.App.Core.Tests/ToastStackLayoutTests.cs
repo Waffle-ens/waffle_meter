@@ -31,6 +31,52 @@ public sealed class ToastStackLayoutTests
     }
 
     [Fact]
+    public void MeterMidScreen_ShrinksInsteadOfCoveringTheMeter()
+    {
+        // 미터가 화면 세로 중앙(300~700): 아래 332, 위 292 — 예약 높이(376)는 어느 쪽에도 안 들어간다.
+        // 종전에는 창을 작업 영역 안으로 끌어와 미터 맨 아래 행을 덮었다(3.5.0 회귀). 이제 창을 줄여 미터에 붙인다.
+        ToastStackLayout.Placement p = Place(100, 300, 590, 700);
+        Assert.Equal(ToastStackLayout.Direction.Down, p.Direction);
+        Assert.Equal(700 + ToastStackLayout.Gap, p.Top);
+        Assert.Equal(WaB - (700 + ToastStackLayout.Gap), p.Height);
+        Assert.True(p.Top >= 700, "스택 창이 미터와 겹친다");
+        Assert.True(p.Top + p.Height <= WaB);
+    }
+
+    [Fact]
+    public void MeterMidScreen_MoreRoomAbove_ShrinksUpward()
+    {
+        // 미터 350~760: 아래 272, 위 342 → 위로, 창 아랫변이 미터 위 8px 에 붙는다.
+        ToastStackLayout.Placement p = Place(100, 350, 590, 760);
+        Assert.Equal(ToastStackLayout.Direction.Up, p.Direction);
+        Assert.Equal(350 - ToastStackLayout.Gap, p.Top + p.Height);
+        Assert.Equal(WaT, p.Top);
+    }
+
+    [Fact]
+    public void FullRoom_KeepsReservedHeight()
+    {
+        Assert.Equal(H, Place(100, 100, 590, 400).Height);
+        Assert.Equal(H, Place(100, 600, 590, 900).Height);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 490, 300)]
+    [InlineData(100, 300, 590, 700)]
+    [InlineData(100, 350, 590, 760)]
+    [InlineData(100, 600, 590, 1040)]
+    [InlineData(100, 0, 590, 900)]
+    [InlineData(100, 120, 590, 1040)]
+    public void WheneverACardFits_TheStackNeverOverlapsTheMeter(double l, double t, double r, double b)
+    {
+        ToastStackLayout.Placement p = Place(l, t, r, b);
+        bool overlaps = p.Top < b && p.Top + p.Height > t;
+        Assert.False(overlaps, $"top={p.Top} height={p.Height} 가 미터 {t}~{b} 와 겹친다");
+        Assert.InRange(p.Top, WaT, WaB - p.Height);
+        Assert.InRange(p.Height, ToastStackLayout.MinRoom, H);
+    }
+
+    [Fact]
     public void NoRoomEitherSide_PicksLargerSideAndStaysOnScreen()
     {
         // 미터가 화면 거의 전체를 덮는다 — 위 100, 아래 60 남는다.

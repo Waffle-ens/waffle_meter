@@ -826,7 +826,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,16,0">
                                 <TextBlock Text="저사양 모드" Style="{StaticResource SettingTitle}"/>
-                                <TextBlock Text="켜면 갱신 주기를 500ms로 고정해 게임 프레임을 우선합니다. 딜 집계 방식은 그대로 유지됩니다." Style="{StaticResource SettingDesc}"/>
+                                <TextBlock Text="켜면 갱신 주기를 500ms로 고정하고 링 부드럽게 같은 화면 연출을 꺼서 게임 프레임을 우선합니다. 딜 집계 방식은 그대로 유지됩니다." Style="{StaticResource SettingDesc}"/>
                             </StackPanel>
                             <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding LowSpecMode}"/>
                         </Grid>
@@ -836,7 +836,8 @@
                                 <TextBlock Text="버프·쿨 링 부드럽게" Style="{StaticResource SettingTitle}"/>
                                 <TextBlock Text="버프·쿨타임 오버레이의 남은 시간 링을 끊김 없이 줄입니다. 끄면 CPU를 조금 덜 쓰는 대신 링이 한 칸씩 움직입니다." Style="{StaticResource SettingDesc}"/>
                             </StackPanel>
-                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding OverlayRingInterpolation}"/>
+                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding OverlayRingInterpolation}"
+                                      IsEnabled="{Binding RefreshSliderEnabled}"/>
                         </Grid>
                         <Border Style="{StaticResource SectionDivider}"/>
                         <TextBlock Text="업데이트" Style="{StaticResource SectionHeader}" Margin="0,0,0,10"/>
@@ -846,8 +847,36 @@
                                 <TextBlock Text="{Binding Version, StringFormat='현재 버전 — v{0}'}" Style="{StaticResource SettingTitle}"/>
                                 <TextBlock Text="최신 버전을 확인하고 백그라운드에서 내려받습니다." Style="{StaticResource SettingDesc}"/>
                             </StackPanel>
-                            <Button Grid.Column="1" Content="업데이트 확인" Click="OnCheckUpdate" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="업데이트 내역" Click="OnShowPatchHistory" Margin="0,0,8,0"
+                                        ToolTip="버전별로 달라진 점을 봅니다."/>
+                                <Button Content="업데이트 확인" Click="OnCheckUpdate"/>
+                            </StackPanel>
                         </Grid>
+                        <!-- 확인 결과. 실패하면 원인·조치와, 앱 안에서 안 될 때의 탈출구(설치 파일 직접 받기)를 함께 보여 준다. -->
+                        <Border Visibility="{Binding UpdateStatusVisibility}" CornerRadius="6" Padding="10,8" Margin="0,6,0,4"
+                                BorderThickness="1" Background="{DynamicResource Skin.StatBg}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Skin.SoftBorder}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding UpdateStatusIsError}" Value="True">
+                                            <Setter Property="BorderBrush" Value="#80F43F5E"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <TextBlock Text="{Binding UpdateStatusText}" TextWrapping="Wrap" FontSize="12"
+                                           Foreground="{DynamicResource Skin.Fg}"/>
+                                <TextBlock Text="{Binding UpdateStatusDetail}" Visibility="{Binding UpdateStatusDetailVisibility}"
+                                           TextWrapping="Wrap" FontSize="10.5" Margin="0,4,0,0"
+                                           Foreground="{DynamicResource Skin.MutedFg}"/>
+                                <TextBlock Visibility="{Binding UpdateManualDownloadVisibility}" FontSize="12" Margin="0,6,0,0">
+                                    <Hyperlink Click="OnOpenManualDownload" Foreground="{DynamicResource Skin.Accent}">설치 파일 직접 받기</Hyperlink>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <!-- ===== 색상 · 스킨 ===== -->

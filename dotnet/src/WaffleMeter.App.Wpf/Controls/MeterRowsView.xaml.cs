@@ -1,6 +1,9 @@
-﻿using System.Windows;
+﻿using System.ComponentModel;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace WaffleMeter.App.Wpf.Controls;
 
@@ -11,7 +14,14 @@ namespace WaffleMeter.App.Wpf.Controls;
 /// </summary>
 public partial class MeterRowsView : UserControl
 {
-    public MeterRowsView() => InitializeComponent();
+    public MeterRowsView()
+    {
+        InitializeComponent();
+        _hoverTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = HoverDelay };
+        _hoverTimer.Tick += OnHoverTick;
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
 
     /// <summary>
     /// 이 창의 대기 카드(본인 캐릭터 카드)가 <b>다른 창에</b> 있는가. UI 분리모드의 행 창만 true 다.
@@ -43,40 +53,161 @@ public partial class MeterRowsView : UserControl
         }
     }
 
+    // ---- 행 요약 카드 ----
+    //
+    // 🔑 ToolTipService 에 맡기지 않고 직접 열고 닫는다. 행 비주얼은 틱마다 새로 만들어지므로 툴팁 주인은 행이 아니라
+    //    목록(RowsList) 하나여야 하는데, 서비스는 "주인 위에서 마우스를 누르면 닫고, 주인을 나갔다 들어올 때까지
+    //    다시 열지 않는다". 주인이 목록 전체라 행을 한 번 클릭하면 — 다른 행으로 옮겨 가도 — 목록 밖으로 나갔다
+    //    오기 전까지 카드가 다시 안 떴다(3.5.0). 그래서 지연 타이머·닫기를 여기서 직접 다룬다:
+    //      · 행에 들어온 뒤 HoverDelay 가 지나면 연다. 열린 채 다른 행으로 가면 바로 그 행으로 바꿔 단다.
+    //      · 누르면 닫고, 누른 그 행에서는 다른 행에 다녀오거나 목록을 나갔다 올 때까지 다시 열지 않는다
+    //        (클릭은 상세를 여는 동작이라 같은 자리에 카드가 다시 뜨면 방해다).
+    //      · 목록을 나가면 닫는다. 창이 숨으면(Fade/Park = Opacity 0) 닫는다 — 숨는 창은 클릭 통과가 되어
+    //        마우스가 가만히 있으면 MouseLeave 가 오지 않으므로, 그대로 두면 카드만 화면에 남는다.
+
+    /// <summary>행에 들어온 뒤 카드가 뜨기까지. 종전 ToolTipService.InitialShowDelay 와 같은 값.</summary>
+    private static readonly TimeSpan HoverDelay = TimeSpan.FromMilliseconds(450);
+
+    private readonly DispatcherTimer _hoverTimer;
+    private Window? _hostWindow;
+
     // 지금 열린 요약 카드가 가리키는 uid(0 = 없음). 같은 행 안에서 마우스가 움직일 때 다시 계산하지 않기 위해 둔다.
     private int _hoverUid;
 
-    /// <summary>
-    /// 행 목록의 요약 카드가 열리려는 순간: 마우스 아래 행을 골라 그때 <b>한 번</b> 계산한다. 행이 아니거나(행 사이
-    /// 여백·빈 상태) 공급자가 null(설정 꺼짐·데이터 없음)이면 열기를 취소한다.
-    /// </summary>
-    private void OnRowsToolTipOpening(object sender, ToolTipEventArgs e)
+    // 지연 타이머가 기다리는 행(0 = 없음).
+    private int _pendingUid;
+
+    // 방금 누른 행(0 = 없음) — 다른 행에 다녀오거나 목록을 나갔다 올 때까지 카드를 띄우지 않는다.
+    private int _mutedUid;
+
+    private ToolTip? HoverTip => RowsList.ToolTip as ToolTip;
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (!TryFillCard(RowUnderMouse()))
+        Window? host = Window.GetWindow(this);
+        if (ReferenceEquals(host, _hostWindow))
         {
-            e.Handled = true;
+            return;
+        }
+
+        UnhookHost();
+        _hostWindow = host;
+        if (host is not null)
+        {
+            DependencyPropertyDescriptor.FromProperty(UIElement.OpacityProperty, typeof(Window))
+                .AddValueChanged(host, OnHostOpacityChanged);
         }
     }
 
-    /// <summary>카드가 열린 채 다른 행으로 옮겨 가면 그 행으로 바꿔 단다. 같은 행 안의 움직임·행 사이 여백은 무시한다
-    /// — 매 마우스 이동마다 집계를 돌리지 않는다.</summary>
-    private void OnRowsMouseMove(object sender, MouseEventArgs e)
+    private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        if (RowsList.ToolTip is not ToolTip { IsOpen: true } tip)
-        {
-            return;
-        }
+        CloseCard();
+        UnhookHost();
+    }
 
-        (RowViewModel Row, FrameworkElement Container)? hit = RowUnderMouse();
-        if (hit is not { } h || h.Row.Id == _hoverUid)
+    private void UnhookHost()
+    {
+        if (_hostWindow is { } host)
         {
-            return;
+            DependencyPropertyDescriptor.FromProperty(UIElement.OpacityProperty, typeof(Window))
+                .RemoveValueChanged(host, OnHostOpacityChanged);
+            _hostWindow = null;
         }
+    }
 
-        if (!TryFillCard(hit))
+    private void OnHostOpacityChanged(object? sender, EventArgs e)
+    {
+        if (_hostWindow is { Opacity: <= 0.0 })
+        {
+            CloseCard();
+        }
+    }
+
+    /// <summary>카드를 닫고 대기도 푼다. 방금 누른 행 기억(<see cref="_mutedUid"/>)은 건드리지 않는다.</summary>
+    private void CloseCard()
+    {
+        _hoverTimer.Stop();
+        _pendingUid = 0;
+        _hoverUid = 0;
+        if (HoverTip is { IsOpen: true } tip)
         {
             tip.IsOpen = false;
         }
+    }
+
+    /// <summary>열린 카드는 다른 행으로 옮겨 가면 그 행으로 바꿔 달고, 닫혀 있으면 새로 들어온 행에 대해 지연을 건다.
+    /// 같은 행 안의 움직임·행 사이 여백은 무시한다 — 매 마우스 이동마다 집계를 돌리지 않는다.</summary>
+    private void OnRowsMouseMove(object sender, MouseEventArgs e)
+    {
+        (RowViewModel Row, FrameworkElement Container)? hit = RowUnderMouse();
+        int uid = hit?.Row.Id ?? 0;
+        if (uid == 0)
+        {
+            return;
+        }
+
+        if (uid != _mutedUid)
+        {
+            _mutedUid = 0; // 다른 행에 왔다 — 누른 행 기억은 여기까지
+        }
+
+        if (HoverTip is { IsOpen: true })
+        {
+            if (uid != _hoverUid && !TryFillCard(hit))
+            {
+                CloseCard();
+            }
+
+            return;
+        }
+
+        if (uid == _mutedUid || uid == _pendingUid)
+        {
+            return;
+        }
+
+        _pendingUid = uid;
+        _hoverTimer.Stop();
+        _hoverTimer.Start();
+    }
+
+    private void OnHoverTick(object? sender, EventArgs e)
+    {
+        _hoverTimer.Stop();
+        int waited = _pendingUid;
+        _pendingUid = 0;
+
+        if (HoverTip is not { } tip
+            || _hostWindow is { Opacity: <= 0.0 }
+            || Mouse.LeftButton == MouseButtonState.Pressed)
+        {
+            return;
+        }
+
+        // 기다리는 사이 마우스가 다른 행으로 갔으면 MouseMove 가 이미 새 지연을 걸었다(여기 오지 않는다). 행이
+        // 마우스 아래에서 사라졌으면(정렬·전투 종료) 열지 않는다.
+        (RowViewModel Row, FrameworkElement Container)? hit = RowUnderMouse();
+        if (hit is not { } h || h.Row.Id != waited || h.Row.Id == _mutedUid)
+        {
+            return;
+        }
+
+        if (TryFillCard(hit))
+        {
+            tip.IsOpen = true;
+        }
+    }
+
+    private void OnRowsMouseLeave(object sender, MouseEventArgs e)
+    {
+        CloseCard();
+        _mutedUid = 0;
+    }
+
+    private void OnRowsPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        CloseCard();
+        _mutedUid = RowUnderMouse()?.Row.Id ?? 0;
     }
 
     private bool TryFillCard((RowViewModel Row, FrameworkElement Container)? hit)
@@ -92,11 +223,18 @@ public partial class MeterRowsView : UserControl
 
         tip.Content = card;
         tip.PlacementTarget = RowsList;
-        // 행 목록 오른쪽, 그 행의 윗변에 맞춘다. 화면 오른쪽 끝이면 WPF 가 왼쪽으로 뒤집는다.
+        // 행 목록 오른쪽, 그 행의 윗변에 맞춘다. 화면 끝이면 WPF 가 반대쪽으로 뒤집는다. 상세창이 오른쪽에 열려
+        // 있으면 왼쪽에 띄운다 — 같은 자리(미터 오른쪽 8px)에 겹쳐 뜨면 상세창을 가린다.
+        bool left = vm.HoverCardOnLeft?.Invoke() == true;
+        tip.Placement = left ? PlacementMode.Left : PlacementMode.Right;
+        tip.HorizontalOffset = left ? -HoverCardGap : HoverCardGap;
         tip.VerticalOffset = h.Container.TranslatePoint(new Point(0, 0), RowsList).Y;
         _hoverUid = h.Row.Id;
         return true;
     }
+
+    /// <summary>카드와 행 목록 사이 간격(상세창이 미터 옆에 뜰 때의 간격과 같다).</summary>
+    private const double HoverCardGap = 8;
 
     /// <summary>마우스 아래 행의 아이템 컨테이너. 행 비주얼은 틱마다 새로 만들어지므로 저장해 두지 않고 매번 찾는다.</summary>
     private (RowViewModel Row, FrameworkElement Container)? RowUnderMouse()

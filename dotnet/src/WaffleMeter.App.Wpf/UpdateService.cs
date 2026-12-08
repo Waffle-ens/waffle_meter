@@ -1,5 +1,6 @@
 using Velopack;
 using Velopack.Sources;
+using WaffleMeter.App.Core;
 
 namespace WaffleMeter.App.Wpf;
 
@@ -12,13 +13,45 @@ public sealed class UpdateService
 {
     private const string RepoUrl = "https://github.com/Waffle-ens/waffle_meter";
 
+    /// <summary>Where the newest installer can be downloaded by hand — the way out when the in-app update cannot
+    /// work on this PC (blocked folder, request limit, not an installed copy).</summary>
+    public const string ManualDownloadUrl = RepoUrl + "/releases/latest";
+
     private readonly UpdateManager? _manager;
 
     public enum UpdateStage { Downloading, Ready, Failed }
 
+    /// <summary>Where the last check stands, for a screen that wants to show it (설정 › 업데이트).</summary>
+    public enum CheckState
+    {
+        /// <summary>No check has run in this session.</summary>
+        Idle,
+        Checking,
+        UpToDate,
+        Downloading,
+        Ready,
+        Failed,
+
+        /// <summary>Not a Velopack install (a dev run): there is nothing to update in place.</summary>
+        NotInstalled,
+    }
+
+    /// <param name="Text">One user-facing line describing the state.</param>
+    /// <param name="Failure">Set only for <see cref="CheckState.Failed"/>: the cause and what to do about it.</param>
+    public sealed record CheckStatus(CheckState State, string Text, UpdateFailure? Failure = null);
+
     /// <summary>Raised on update progress: (stage, version-or-error, percent). Fires off the UI thread —
     /// the App marshals it to the toast.</summary>
     public event Action<UpdateStage, string, int>? StageChanged;
+
+    /// <summary>The outcome of the most recent check (or its progress while one runs). Kept so a screen opened
+    /// later — the settings window, minutes after the startup check failed — can still say what happened.</summary>
+    public CheckStatus LastStatus { get; private set; } = new(CheckState.Idle, string.Empty);
+
+    /// <summary>Raised whenever <see cref="LastStatus"/> changes. Fires off the UI thread.</summary>
+    public event Action<CheckStatus>? StatusChanged;
+
+    private int _checking;
 
     public UpdateService(bool prerelease)
     {
@@ -32,34 +65,68 @@ public sealed class UpdateService
         }
     }
 
-    /// <summary>Check + download the latest update; reports status. Applied on next launch.</summary>
+    private void Publish(CheckStatus status)
+    {
+        LastStatus = status;
+        StatusChanged?.Invoke(status);
+    }
+
+    /// <summary>Check + download the latest update; reports status. Applied on next launch.
+    /// <para><paramref name="status"/> is the meter's own status line: it hears about a download and about a
+    /// failure, never "you are up to date" (that would be noise on every start). The full outcome, that included,
+    /// goes to <see cref="StatusChanged"/> for the settings screen, where the user asked.</para></summary>
     public async Task CheckAndDownloadAsync(Action<string>? status = null)
     {
         if (_manager is not { IsInstalled: true })
+        {
+            Publish(new CheckStatus(CheckState.NotInstalled,
+                "설치해서 쓰는 실행본이 아니라 자동 업데이트를 쓸 수 없습니다. 최신 설치 파일을 직접 받아 주세요."));
+            return;
+        }
+
+        // One check at a time: a second press of 업데이트 확인 while a download runs would start a second download
+        // of the same package into the same folder.
+        if (Interlocked.Exchange(ref _checking, 1) == 1)
         {
             return;
         }
 
         try
         {
+            Publish(new CheckStatus(CheckState.Checking, "최신 버전을 확인하는 중…"));
             UpdateInfo? update = await _manager.CheckForUpdatesAsync().ConfigureAwait(false);
             if (update == null)
             {
+                Publish(new CheckStatus(CheckState.UpToDate, "최신 버전을 쓰고 있습니다."));
                 return;
             }
 
             string version = update.TargetFullRelease.Version.ToString();
             status?.Invoke($"업데이트 다운로드 중… {version}");
+            Publish(new CheckStatus(CheckState.Downloading, $"v{version} 내려받는 중… 0%"));
             StageChanged?.Invoke(UpdateStage.Downloading, version, 0);
-            await _manager.DownloadUpdatesAsync(update, p => StageChanged?.Invoke(UpdateStage.Downloading, version, p)).ConfigureAwait(false);
+            await _manager.DownloadUpdatesAsync(update, p =>
+            {
+                Publish(new CheckStatus(CheckState.Downloading, $"v{version} 내려받는 중… {p}%"));
+                StageChanged?.Invoke(UpdateStage.Downloading, version, p);
+            }).ConfigureAwait(false);
             status?.Invoke($"업데이트 준비됨 — 재시작 시 적용 ({version})");
             _pending = update;
+            Publish(new CheckStatus(CheckState.Ready, $"v{version} 준비됨 — 미터 머리줄의 업데이트 버튼을 누르거나 다시 실행하면 적용됩니다."));
             StageChanged?.Invoke(UpdateStage.Ready, version, 100);
         }
         catch (Exception ex)
         {
-            status?.Invoke($"업데이트 확인 실패: {ex.Message}");
-            StageChanged?.Invoke(UpdateStage.Failed, ex.Message, 0);
+            // The raw exception text (usually English, often a bare status code) used to be all the user saw.
+            // Say what happened and what to do instead; the raw line rides along as the detail for bug reports.
+            UpdateFailure failure = UpdateFailureAdvice.Describe(ex);
+            status?.Invoke($"업데이트 실패 — {failure.Cause}");
+            Publish(new CheckStatus(CheckState.Failed, failure.Summary, failure));
+            StageChanged?.Invoke(UpdateStage.Failed, failure.Summary, 0);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _checking, 0);
         }
     }
 

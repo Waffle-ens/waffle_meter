@@ -141,6 +141,26 @@ public sealed class MeterSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Low_spec_mode_turns_ring_interpolation_off_without_touching_the_saved_choice()
+    {
+        var props = new PropertyHandler(_temp);
+        var s = new MeterSettings(props);
+        Assert.True(s.OverlayRingInterpolation);          // 기본 켜짐
+        Assert.True(s.EffectiveOverlayRingInterpolation);
+
+        s.LowSpecMode = true;
+        Assert.False(s.EffectiveOverlayRingInterpolation); // 저사양 모드가 함께 내린다
+        Assert.True(s.OverlayRingInterpolation);           // 고른 값은 그대로
+        Assert.NotEqual("false", props.GetProperty("overlayRingInterpolation"));
+
+        s.LowSpecMode = false;
+        Assert.True(s.EffectiveOverlayRingInterpolation);  // 끄면 고른 대로 돌아온다
+
+        s.OverlayRingInterpolation = false;
+        Assert.False(s.EffectiveOverlayRingInterpolation);
+    }
+
+    [Fact]
     public void Effective_values_clamp_out_of_range_persisted_input()
     {
         var props = new PropertyHandler(_temp);
