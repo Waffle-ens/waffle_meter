@@ -5,27 +5,38 @@
         Title="알림"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ResizeMode="NoResize"
-        SizeToContent="Height" Width="300" Left="40" Top="40" FontFamily="Segoe UI">
-    <Border CornerRadius="8" BorderThickness="1" Background="{DynamicResource Skin.PanelBg}" BorderBrush="{DynamicResource Skin.Border}">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="22" ShadowDepth="8" Opacity="0.4" Color="#000000"/>
-        </Border.Effect>
-        <Grid Margin="14,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" Width="32" Height="32" CornerRadius="6" VerticalAlignment="Top" Margin="0,0,10,0"
-                    Background="{DynamicResource Skin.ControlBg}" BorderBrush="{DynamicResource Skin.ControlBorder}" BorderThickness="1">
-                <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{Binding IconBrush}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        Width="300" Height="376" Left="40" Top="40" FontFamily="Segoe UI">
+    <!--
+        알림 스택. 창 하나에 카드 여러 장을 쌓는다(AlarmToast.xaml.cs 의 설명 참고).
+        창 크기는 고정이다 — 카드가 들고 날 때 창을 늘이고 줄이면 SetWindowPos 와 레이아웃이 매 프레임 끼어들어
+        카드가 떨린다. 빈 자리는 알파 0 이라 레이어드 창 규칙대로 클릭이 아래(게임)로 통과한다.
+        카드 모양은 종전 단일 토스트와 한 픽셀도 다르지 않다.
+    -->
+    <local:OverlayPanelWindow.Resources>
+        <DataTemplate x:Key="AlarmCardTemplate">
+            <Border CornerRadius="8" BorderThickness="1" Background="{DynamicResource Skin.PanelBg}" BorderBrush="{DynamicResource Skin.Border}">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="22" ShadowDepth="8" Opacity="0.4" Color="#000000"/>
+                </Border.Effect>
+                <Grid Margin="14,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="6" VerticalAlignment="Top" Margin="0,0,10,0"
+                            Background="{DynamicResource Skin.ControlBg}" BorderBrush="{DynamicResource Skin.ControlBorder}" BorderThickness="1">
+                        <TextBlock Text="{Binding IconGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{Binding IconBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Skin.Fg}" FontSize="13" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Description}" Foreground="{DynamicResource Skin.MutedFg}" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="&#xE8BB;" Click="OnCardClose" Style="{StaticResource HeaderCloseButton}" VerticalAlignment="Top"/>
+                </Grid>
             </Border>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Skin.Fg}" FontSize="13" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Text="{Binding Description}" Foreground="{DynamicResource Skin.MutedFg}" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap"/>
-            </StackPanel>
-            <Button Grid.Column="2" Content="&#xE8BB;" Click="OnCloseButton" Style="{StaticResource HeaderCloseButton}" VerticalAlignment="Top"/>
-        </Grid>
-    </Border>
+        </DataTemplate>
+    </local:OverlayPanelWindow.Resources>
+    <StackPanel x:Name="Stack" VerticalAlignment="Top"/>
 </local:OverlayPanelWindow>
