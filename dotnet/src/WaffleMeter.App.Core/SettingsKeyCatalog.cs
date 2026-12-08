@@ -319,6 +319,7 @@ public static class SettingsKeyCatalog
         ["aether.characterNames"] = "캐릭터 이름 캐시",
         ["content.weeklyClears"] = "주간 클리어 기록",
         ["content.abyssCorridors"] = "어비스 회랑 기록",
+        ["content.entryTickets"] = "입장 횟수 기록",
         ["content.abyssArtifacts"] = "어비스 아티팩트 점령 현황",
         ["content.currencies"] = "캐릭터 재화 기록",
         ["content.accountGroups"] = "캐릭터 계정 묶음",

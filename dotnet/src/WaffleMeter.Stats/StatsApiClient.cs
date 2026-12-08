@@ -217,15 +217,23 @@ public sealed class StatsApiClient : ITierApi, INameFxApi
         return parsed;
     }
 
-    public ReportUploadResponse PostReport(StatsUploadPayload payload, string clientVersion, string? installId = null)
+    public ReportUploadResponse PostReport(StatsUploadPayload payload, string clientVersion, string? installId = null) =>
+        PostReportBody(StatsJson.Serialize(payload), clientVersion, payload.ConsentVersion, installId);
+
+    /// <summary>Post an already-serialized report body as-is — the spool's resend path
+    /// (<see cref="StatsUploadOutbox"/>). <paramref name="clientVersion"/> and <paramref name="consentVersion"/> must
+    /// be the values INSIDE the body: the server rejects a mismatch with a permanent 400. Signed fresh on every call,
+    /// since the signature's timestamp must be within ±5 min of the server's clock.</summary>
+    public ReportUploadResponse PostReportBody(
+        string body, string clientVersion, string consentVersion, string? installId = null)
     {
         StatsHttpResponse response = Request(
             "POST",
             ReportEndpointUrl,
-            StatsJson.Serialize(payload),
+            body,
             clientVersion,
             installId ?? _installIdProvider(),
-            payload.ConsentVersion,
+            consentVersion,
             signed: true);
         ReportUploadResponse parsed = StatsJson.Deserialize<ReportUploadResponse>(response.Body);
         if (!parsed.Ok)

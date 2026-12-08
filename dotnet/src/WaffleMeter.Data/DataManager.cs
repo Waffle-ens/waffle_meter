@@ -1444,6 +1444,14 @@ public sealed class DataManager : ICaptureGameData
     public void SaveAbyssCorridor(int ticketId, long remainingMs, bool fromSnapshot) =>
         AbyssCorridorChanged?.Invoke(ticketId, Math.Max(0, remainingMs), Clock(), fromSnapshot);
 
+    /// <summary>Raised (packet-consumer thread) when an entry/clear counter (악몽 · 각성전 · 에라쿠스 유적) arrives:
+    /// <c>(kind, base, bonus, arrivedAtMs, fromSnapshot)</c>. Stateless and unconditional for the same reason as
+    /// <see cref="SaveWeeklyContent"/>.</summary>
+    public event Action<EntryTicketKind, int, int, long, bool>? EntryTicketChanged;
+
+    public void SaveEntryTicket(EntryTicketKind kind, int baseVal, int bonus, bool fromSnapshot) =>
+        EntryTicketChanged?.Invoke(kind, Math.Max(0, baseVal), Math.Max(0, bonus), Clock(), fromSnapshot);
+
     // ---- 재화 아이템 (컨텐츠 관리 패널) ----
     // Stateless for the same reason as the weekly counters above: the durable answer is the app's persisted
     // per-character record plus its session ledger, and a mirror here would only be a second copy that can drift

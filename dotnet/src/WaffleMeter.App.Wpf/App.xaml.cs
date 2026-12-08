@@ -102,6 +102,9 @@ public partial class App : Application
     /// See <see cref="OnWeeklyContentBroadcast"/> for why filing them on arrival is wrong.</summary>
     private readonly Dictionary<WeeklyContentKind, (int Remaining, long AtMs)> _weeklyContentPending = new();
 
+    /// <summary>악몽·각성전·에라쿠스 counters from a 0x610B dump, held under the same rule as the weekly counters.</summary>
+    private readonly Dictionary<EntryTicketKind, (int Base, int Bonus, long AtMs)> _entryTicketPending = new();
+
     /// <summary>어비스 회랑 이용 시간 from a 0x610B dump, held under the same rule as the weekly counters — the
     /// dump names no character, and filing it early writes one character's corridors onto another's row.</summary>
     private readonly Dictionary<int, (long RemainingMs, long AtMs)> _abyssCorridorPending = new();
@@ -736,6 +739,7 @@ public partial class App : Application
             // them with the next character's dump or filed them under the next character, whose identity also
             // postdates the dump. All three read only the data layer and the stores, never the battle on screen.
             FlushPendingWeeklyContent(services);
+            FlushPendingEntryTickets(services);
             FlushPendingAbyssCorridors(services);
             FlushPendingAbyssArtifacts(services);
 
@@ -994,6 +998,10 @@ public partial class App : Application
         // at. PersistWeeklyContent refreshes the panel itself when the value actually changed.
         services.Data.WeeklyContentChanged += (kind, remaining, atMs, fromSnapshot) =>
             Dispatcher.BeginInvoke(() => OnWeeklyContentBroadcast(services, kind, remaining, atMs, fromSnapshot));
+
+        // 악몽·각성전·에라쿠스 입장 횟수 ride the same packets too, and are filed under the same ownership rule.
+        services.Data.EntryTicketChanged += (kind, baseVal, bonus, atMs, fromSnapshot) =>
+            Dispatcher.BeginInvoke(() => OnEntryTicketBroadcast(services, kind, baseVal, bonus, atMs, fromSnapshot));
 
         // 어비스 회랑 이용 시간 rides the very same packets, one currency id per corridor. Unlike the counters
         // beside it this is a CLOCK: the server states it on entry and again at zero, and nothing between, so
@@ -1862,6 +1870,12 @@ public partial class App : Application
                 _settings.WeeklyContentClears = weekly.Serialize();
             }
 
+            EntryTicketStore tickets = EntryTicketStore.Parse(_settings.EntryTickets);
+            if (tickets.RemoveAll([hash]))
+            {
+                _settings.EntryTickets = tickets.Serialize();
+            }
+
             // Same reasoning for the corridor clocks — a forgotten character must leave nothing behind in any
             // store, or a re-detected one inherits records it never earned.
             AbyssCorridorStore corridors = AbyssCorridorStore.Parse(_settings.AbyssCorridors);
@@ -2148,7 +2162,9 @@ public partial class App : Application
             nowMs: 0,
             corridors: AbyssCorridorStore.Parse(_settings.AbyssCorridors),
             artifacts: AbyssArtifactStore.Parse(_settings.AbyssArtifacts),
-            currencies: CurrencyStore.Parse(_settings.Currencies));
+            currencies: CurrencyStore.Parse(_settings.Currencies),
+            entryTickets: EntryTicketStore.Parse(_settings.EntryTickets),
+            accountGroups: AccountGroupStore.Parse(_settings.AccountGroups));
     }
 
     /// <summary>
@@ -2409,6 +2425,63 @@ public partial class App : Application
 
             _weeklyContentPending.Remove(kind);
             PersistWeeklyContent(services, kind, remaining);
+        }
+    }
+
+    /// <summary>An entry/clear counter (악몽 · 각성전 · 에라쿠스 유적) arrived. Ownership exactly as
+    /// <see cref="OnWeeklyContentBroadcast"/>: a 0x610B dump waits for the identity established after it, a 0x610C
+    /// delta (an entry or clear just happened) files at once.</summary>
+    private void OnEntryTicketBroadcast(
+        MeterServices services, EntryTicketKind kind, int baseVal, int bonus, long atMs, bool fromSnapshot)
+    {
+        if (fromSnapshot)
+        {
+            _entryTicketPending[kind] = (baseVal, bonus, atMs);
+            FlushPendingEntryTickets(services);
+            return;
+        }
+
+        PersistEntryTicket(services, kind, baseVal, bonus);
+    }
+
+    private void PersistEntryTicket(MeterServices services, EntryTicketKind kind, int baseVal, int bonus)
+    {
+        string? hash = services.Consent.CurrentCharacterHash();
+        if (_settings is null || string.IsNullOrEmpty(hash))
+        {
+            return;
+        }
+
+        EntryTicketStore store = EntryTicketStore.Parse(_settings.EntryTickets);
+        if (store.Upsert(hash, EntryTicketCatalog.ByKind(kind).Slug, baseVal, bonus,
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
+        {
+            _settings.EntryTickets = store.Serialize();
+            RefreshAetherRoster(services);
+        }
+    }
+
+    /// <summary>File held dump counters whose owning identity has since been established
+    /// (<see cref="FlushPendingWeeklyContent"/> for the rule).</summary>
+    private void FlushPendingEntryTickets(MeterServices services)
+    {
+        if (_entryTicketPending.Count == 0 || string.IsNullOrEmpty(services.Consent.CurrentCharacterHash()))
+        {
+            return;
+        }
+
+        long identityAtMs = services.Data.ExecutorIdentityAtMs;
+        long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        foreach (EntryTicketKind kind in _entryTicketPending.Keys.ToList())
+        {
+            (int baseVal, int bonus, long atMs) = _entryTicketPending[kind];
+            if (!WeeklyContentOwnership.CanFile(atMs, identityAtMs, nowMs))
+            {
+                continue;
+            }
+
+            _entryTicketPending.Remove(kind);
+            PersistEntryTicket(services, kind, baseVal, bonus);
         }
     }
 

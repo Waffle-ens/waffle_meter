@@ -57,6 +57,11 @@ public sealed class StatsUploadQueue : IDisposable
     private readonly Action<int> _retryDelay;
     private long _retryPausedUntilMs;
 
+    /// <summary>The disk spool (<see cref="StatsUploadOutbox"/>), or null to keep battles in memory only (tests
+    /// that pin the in-memory retry behaviour). Worker thread, except the consent purge.</summary>
+    private readonly StatsUploadOutbox? _outbox;
+    private bool _draining;
+
     public StatsUploadQueue(
         StatsConsentManager consent,
         StatsPayloadBuilder builder,
@@ -66,8 +71,10 @@ public sealed class StatsUploadQueue : IDisposable
         Action<Action>? dispatch = null,
         Action? killRecheckDelay = null,
         Func<long>? clock = null,
-        Action<int>? retryDelay = null)
+        Action<int>? retryDelay = null,
+        StatsUploadOutbox? outbox = null)
     {
+        _outbox = outbox;
         _retryDelay = retryDelay ?? Thread.Sleep;
         _consent = consent;
         _builder = builder;
@@ -97,6 +104,12 @@ public sealed class StatsUploadQueue : IDisposable
                 }
             };
         }
+
+        if (_outbox != null)
+        {
+            // A withdrawal purges what that character still had waiting — right away, not at the next send.
+            _consent.UploadConsentWithdrawn += PurgeWithdrawn;
+        }
     }
 
     private void WorkerLoop()
@@ -114,7 +127,19 @@ public sealed class StatsUploadQueue : IDisposable
         }
     }
 
-    public void Configure(string version) => _clientVersion = version;
+    /// <summary>Set the running version, then resume the spool: battles left over from the last session (the app
+    /// closed, or the network was down) go out first. Resuming waits for this call rather than the constructor so
+    /// a resend never runs while the version is still "dev" (it is passed on to the grant/auto-public path).</summary>
+    public void Configure(string version)
+    {
+        _clientVersion = version;
+        if (_outbox != null && Interlocked.Exchange(ref _resumed, 1) == 0)
+        {
+            _dispatch(DrainOutbox);
+        }
+    }
+
+    private int _resumed;
 
     /// <summary>Raised on the upload worker thread when the server returned the uploader character's career
     /// tier alongside the receipt: <c>(identityHash, tier)</c>. Handlers must be thread-safe.</summary>
@@ -271,49 +296,169 @@ public sealed class StatsUploadQueue : IDisposable
                     }
                 }
 
-                try
+                var entry = new PendingUpload(
+                    payload.BattleHash,
+                    payload.Character.IdentityHash,
+                    payload.ClientVersion,
+                    payload.ConsentVersion,
+                    _clock(),
+                    StatsJson.Serialize(payload));
+
+                // Spooled BEFORE the first attempt, so a crash or a close while it is in flight still leaves it on
+                // disk; Send deletes it once the server has it (or has refused it for good).
+                _outbox?.Save(entry);
+                if (Send(entry) == SendOutcome.Sent)
                 {
-                    ReportUploadResponse response = PostWithRetry(payload);
-                    lock (_hashLock)
-                    {
-                        _uploadedHashes.Add(payload.BattleHash);
-                    }
-
-                    // The signed upload earned/confirmed this install's grant for the uploader character —
-                    // cache it so the "공개" toggle unlocks without waiting for a consent round-trip (§2.2).
-                    if (response.Granted)
-                    {
-                        _consent.MarkGranted(payload.Character.IdentityHash, _clientVersion);
-                    }
-                    else
-                    {
-                        // The battle landed but earned no ownership. The only way that happens is the server
-                        // treating the write as unsigned (warn mode accepts it and skips grantCharacter), and
-                        // nothing used to record it — so an install whose signing had quietly broken kept
-                        // uploading forever while 공개 전환 and 스킨 선택 stayed locked, with no counter anywhere
-                        // that would have shown it.
-                        _skipCounts.AddOrUpdate("unsigned_upload", 1, (_, n) => n + 1);
-                        SaveCounts();
-                    }
-
-                    // 던전 티어는 업로드 응답에 얹혀 온다 — 본인 등급을 얻는 데 요청이 0회 더 든다는 뜻이다.
-                    // 서버가 줄 게 없으면 키 자체가 빠지므로 구버전 서버에서도 그냥 null이다.
-                    if (response.Tier is { } tier && payload.Character.IdentityHash is { Length: > 0 } hash)
-                    {
-                        TierReceived?.Invoke(hash, tier);
-                    }
-
-                    Interlocked.Increment(ref _uploaded);
-                    string reason = response.Duplicate ? "uploaded_duplicate" : "uploaded";
-                    UpdateLast(_api.ReportEndpoint(), $"{reason}:{response.ReportId ?? "no_report_id"}");
-                }
-                catch (Exception e)
-                {
-                    Interlocked.Increment(ref _failed);
-                    UpdateLast(_api.ReportEndpoint(), $"upload_failed:{Summarize(e)}");
+                    DrainOutbox(); // the server is answering — the moment to send what an outage left behind
                 }
 
                 break;
+        }
+    }
+
+    private enum SendOutcome
+    {
+        Sent,
+
+        /// <summary>A verdict on the request (4xx other than 408/429, or ok=false): sending it again gets the same
+        /// answer, so it leaves the spool.</summary>
+        Rejected,
+
+        /// <summary>Transient (transport, 5xx, 408, 429): stays spooled for a later try.</summary>
+        Failed,
+    }
+
+    /// <summary>Send one battle (live or spooled) and record the outcome exactly as the in-memory queue always
+    /// has: counters, last reason, grant cache, tier.</summary>
+    private SendOutcome Send(PendingUpload entry)
+    {
+        try
+        {
+            ReportUploadResponse response = PostWithRetry(entry);
+            lock (_hashLock)
+            {
+                _uploadedHashes.Add(entry.BattleHash);
+            }
+
+            _outbox?.Delete(entry.BattleHash);
+
+            // The signed upload earned/confirmed this install's grant for the uploader character —
+            // cache it so the "공개" toggle unlocks without waiting for a consent round-trip (§2.2).
+            if (response.Granted)
+            {
+                if (entry.IdentityHash is { Length: > 0 } grantedHash)
+                {
+                    _consent.MarkGranted(grantedHash, _clientVersion);
+                }
+            }
+            else
+            {
+                // The battle landed but earned no ownership. The only way that happens is the server
+                // treating the write as unsigned (warn mode accepts it and skips grantCharacter), and
+                // nothing used to record it — so an install whose signing had quietly broken kept
+                // uploading forever while 공개 전환 and 스킨 선택 stayed locked, with no counter anywhere
+                // that would have shown it.
+                _skipCounts.AddOrUpdate("unsigned_upload", 1, (_, n) => n + 1);
+                SaveCounts();
+            }
+
+            // 던전 티어는 업로드 응답에 얹혀 온다 — 본인 등급을 얻는 데 요청이 0회 더 든다는 뜻이다.
+            // 서버가 줄 게 없으면 키 자체가 빠지므로 구버전 서버에서도 그냥 null이다.
+            if (response.Tier is { } tier && entry.IdentityHash is { Length: > 0 } hash)
+            {
+                TierReceived?.Invoke(hash, tier);
+            }
+
+            Interlocked.Increment(ref _uploaded);
+            string reason = response.Duplicate ? "uploaded_duplicate" : "uploaded";
+            UpdateLast(_api.ReportEndpoint(), $"{reason}:{response.ReportId ?? "no_report_id"}");
+            return SendOutcome.Sent;
+        }
+        catch (Exception e)
+        {
+            Interlocked.Increment(ref _failed);
+            UpdateLast(_api.ReportEndpoint(), $"upload_failed:{Summarize(e)}");
+            if (IsRetryable(e))
+            {
+                return SendOutcome.Failed;
+            }
+
+            _outbox?.Delete(entry.BattleHash);
+            return SendOutcome.Rejected;
+        }
+    }
+
+    /// <summary>
+    /// Send what the spool holds, oldest first — at startup, and after any successful upload. Stops at the first
+    /// transient failure (the server is not answering; the retry pause takes over) and does nothing while the pause
+    /// is running. Before each send it re-checks that the battle's character may still upload, and drops the entry
+    /// otherwise: consent can be withdrawn on the server, or on another screen, after the battle was spooled.
+    /// Runs on the upload worker like every other send, so it never races the live path.
+    /// </summary>
+    public void DrainOutbox()
+    {
+        if (_outbox == null || _draining)
+        {
+            return;
+        }
+
+        _draining = true;
+        try
+        {
+            foreach (PendingUpload entry in _outbox.Load())
+            {
+                if (_clock() < Interlocked.Read(ref _retryPausedUntilMs))
+                {
+                    return;
+                }
+
+                bool already;
+                lock (_hashLock)
+                {
+                    already = _uploadedHashes.Contains(entry.BattleHash);
+                }
+
+                if (already || !_consent.IsUploadAllowedFor(entry.IdentityHash))
+                {
+                    _outbox.Delete(entry.BattleHash);
+                    continue;
+                }
+
+                Interlocked.Increment(ref _pending);
+                try
+                {
+                    if (Send(entry) == SendOutcome.Failed)
+                    {
+                        return;
+                    }
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref _pending);
+                }
+            }
+        }
+        catch
+        {
+            // the spool must never take the worker down
+        }
+        finally
+        {
+            _draining = false;
+        }
+    }
+
+    /// <summary>Consent was withdrawn somewhere: drop every spooled battle whose character may no longer upload.
+    /// Quarantined (unreadable) files go too — they cannot be attributed to a character.</summary>
+    private void PurgeWithdrawn()
+    {
+        try
+        {
+            _outbox?.RemoveWhere(e => !_consent.IsUploadAllowedFor(e.IdentityHash), includeQuarantine: true);
+        }
+        catch
+        {
+            // best effort; the drain re-checks before every send
         }
     }
 
@@ -329,7 +474,7 @@ public sealed class StatsUploadQueue : IDisposable
     /// <see cref="_retryPausedUntilMs"/>: during a real outage the first battle pays for the retries and the
     /// rest fail fast instead of the queue growing a minute per battle.</para>
     /// </summary>
-    private ReportUploadResponse PostWithRetry(StatsUploadPayload payload)
+    private ReportUploadResponse PostWithRetry(PendingUpload entry)
     {
         bool paused = _clock() < Interlocked.Read(ref _retryPausedUntilMs);
         int attempts = paused ? 1 : MaxUploadAttempts;
@@ -338,7 +483,7 @@ public sealed class StatsUploadQueue : IDisposable
         {
             try
             {
-                ReportUploadResponse response = _api.PostReport(payload, _clientVersion);
+                ReportUploadResponse response = _api.PostReportBody(entry.Body, entry.ClientVersion, entry.ConsentVersion);
                 Interlocked.Exchange(ref _retryPausedUntilMs, 0); // the server is answering again
                 return response;
             }
@@ -527,6 +672,11 @@ public sealed class StatsUploadQueue : IDisposable
 
     public void Dispose()
     {
+        if (_outbox != null)
+        {
+            _consent.UploadConsentWithdrawn -= PurgeWithdrawn;
+        }
+
         _queue?.CompleteAdding();
         _worker?.Join(2000);
         _queue?.Dispose();

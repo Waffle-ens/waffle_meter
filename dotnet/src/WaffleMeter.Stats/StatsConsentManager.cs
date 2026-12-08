@@ -88,6 +88,31 @@ public sealed class StatsConsentManager
     public Info Set(string state, bool uploadEnabled, bool publicCharacter, string clientVersion = "dev",
         bool explicitChoice = true)
     {
+        Info result = SetCore(state, uploadEnabled, publicCharacter, clientVersion, explicitChoice);
+        if (!(result.State == State.accepted.ToString() && result.UploadEnabled))
+        {
+            UploadConsentWithdrawn?.Invoke();
+        }
+
+        return result;
+    }
+
+    /// <summary>Raised (on the caller's thread) after a local decision leaves a character NOT allowed to upload —
+    /// a revoke, a decline, or upload switched off. The upload spool purges what that character still had
+    /// waiting (<see cref="StatsUploadQueue"/>); it must not be left to send after the user said no.</summary>
+    public event Action? UploadConsentWithdrawn;
+
+    /// <summary>Whether a SPECIFIC remembered character may upload (accepted with upload on). Used before
+    /// re-sending a spooled battle, which may belong to a character other than the current one.</summary>
+    public bool IsUploadAllowedFor(string? identityHash) =>
+        !string.IsNullOrEmpty(identityHash)
+        && LoadCharacters().TryGetValue(identityHash!, out CharConsent? entry)
+        && TryState(entry.State) == State.accepted
+        && entry.UploadEnabled;
+
+    private Info SetCore(string state, bool uploadEnabled, bool publicCharacter, string clientVersion,
+        bool explicitChoice)
+    {
         State next = TryState(state) ?? State.unknown;
         switch (next)
         {
@@ -658,6 +683,7 @@ public sealed class StatsConsentManager
         if (identityHash == CurrentIdentityHash())
         {
             Revoke(clientVersion);
+            UploadConsentWithdrawn?.Invoke();
             return;
         }
 
@@ -677,6 +703,8 @@ public sealed class StatsConsentManager
             UpsertCharacter(identityHash, State.revoked, false, false, ConsentVersion, _clock(),
                 entry?.Nickname, entry?.Server ?? 0, entry?.Job, explicitChoice: true);
         }
+
+        UploadConsentWithdrawn?.Invoke();
     }
 
     private Info LocalInfo()

@@ -224,6 +224,41 @@
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
 
+                                            <!-- 악몽 · 각성전 · 에라쿠스 유적 입장/처치 횟수, "기본(+추가)" as the game
+                                                 shows it. Read off the same 0x610x packet; "~" = carried forward
+                                                 over the client table's recharges since the reading. -->
+                                            <ItemsControl ItemsSource="{Binding Tickets}" Margin="0,2,0,0"
+                                                          Visibility="{Binding TicketsVisibility}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal"/>
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border CornerRadius="4" Padding="4,2" Margin="0,0,4,0"
+                                                                Background="Transparent" ToolTip="{Binding ToolTip}">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <Image Source="{Binding IconSource}" Width="14" Height="14"
+                                                                       VerticalAlignment="Center" Margin="0,0,3,0"
+                                                                       Opacity="{Binding IconOpacity}"
+                                                                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                                <TextBlock x:Name="ticketCount" Text="{Binding CountText}" FontSize="10"
+                                                                           FontWeight="SemiBold" VerticalAlignment="Center"
+                                                                           Foreground="{DynamicResource Skin.Fg}"/>
+                                                            </StackPanel>
+                                                        </Border>
+                                                        <DataTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding Empty}" Value="True">
+                                                                <Setter TargetName="ticketCount" Property="Foreground"
+                                                                        Value="{DynamicResource Skin.MutedFg}"/>
+                                                                <Setter TargetName="ticketCount" Property="FontWeight" Value="Normal"/>
+                                                            </DataTrigger>
+                                                        </DataTemplate.Triggers>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
                                             <!-- 어비스 회랑. A chip appears for a corridor this character's
                                                  진영 holds, as the server's own 점령 현황 broadcast
                                                  (0xE305/0xE307) states it — the same answer the game shows on

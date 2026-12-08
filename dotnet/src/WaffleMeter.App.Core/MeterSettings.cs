@@ -67,7 +67,7 @@ public sealed class MeterSettings : INotifyPropertyChanged
         nameof(_tierEffects),
         nameof(_ttsVoice), nameof(_weeklyContentClears), nameof(_abyssCorridors), nameof(_abyssArtifacts),
         nameof(_memoTextColor), nameof(_currencies), nameof(_accountGroups), nameof(_accountObservations),
-        nameof(_attackDirection))]
+        nameof(_attackDirection), nameof(_entryTickets))]
     public void Reload()
     {
         _displayMode = ReadEnum("displayMode", "dps_percent", DisplayModes);
@@ -179,6 +179,7 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _aetherCharacterNames = _props.GetProperty("aether.characterNames") ?? "";
         _weeklyContentClears = _props.GetProperty("content.weeklyClears") ?? "";
         _abyssCorridors = _props.GetProperty("content.abyssCorridors") ?? "";
+        _entryTickets = _props.GetProperty("content.entryTickets") ?? "";
         _abyssArtifacts = _props.GetProperty("content.abyssArtifacts") ?? "";
         _currencies = _props.GetProperty("content.currencies") ?? "";
         _accountGroups = _props.GetProperty("content.accountGroups") ?? "";
@@ -845,6 +846,15 @@ public sealed class MeterSettings : INotifyPropertyChanged
     {
         get => _abyssCorridors;
         set => SetProp(ref _abyssCorridors, "content.abyssCorridors", value);
+    }
+
+    private string _entryTickets;
+    /// <summary>Each character's 악몽 / 각성전 / 에라쿠스 유적 counters as <c>hash,slug,base,bonus,savedAtMs</c> records
+    /// (see <see cref="EntryTicketStore"/>). Its OWN key for the reason given on <see cref="WeeklyContentClears"/>.</summary>
+    public string EntryTickets
+    {
+        get => _entryTickets;
+        set => SetProp(ref _entryTickets, "content.entryTickets", value);
     }
 
     private string _abyssArtifacts;

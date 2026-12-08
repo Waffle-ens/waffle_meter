@@ -687,6 +687,7 @@ public sealed class StreamProcessor
                     ParseShugoKey(packet, opcodeOffset + 2, fromSnapshot: opcodeKey == AetherKeyA);
                     ParseWeeklyContent(packet, opcodeOffset + 2, fromSnapshot: opcodeKey == AetherKeyA);
                     ParseAbyssCorridor(packet, opcodeOffset + 2, fromSnapshot: opcodeKey == AetherKeyA);
+                    ParseEntryTickets(packet, opcodeOffset + 2, fromSnapshot: opcodeKey == AetherKeyA);
                     break;
                 case FieldBossTimerKey:
                     ParseFieldBossTimers(packet, opcodeOffset + 2, arrivedAt);
@@ -3994,6 +3995,30 @@ public sealed class StreamProcessor
             ("first", tickets[0].TicketId),
             ("firstMs", tickets[0].RemainingMs),
             ("snapshot", fromSnapshot ? 1 : 0));
+    }
+
+    /// <summary>악몽 도전 · 각성전 입장 · 에라쿠스 유적(초월) 최종 보스 처치 횟수 — 같은 0x610B/0x610C 에 통화 id
+    /// 4 / 80000001 / 60000012 로 실려 온다. 프레임 전체를 정확히 걸어야만 읽는다(<see cref="EntryTicketParser"/>):
+    /// 악몽 id 가 <c>04 00 00 00</c> 이라 바이트 스캔은 아무 데서나 걸린다. 오드 파싱과 상태를 공유하지 않으므로
+    /// 여기서 거부된 프레임이 오드 값을 건드릴 수 없다.</summary>
+    private void ParseEntryTickets(byte[] packet, int bodyStart, bool fromSnapshot)
+    {
+        Span<EntryTicketReading> readings = stackalloc EntryTicketReading[EntryTicketParser.MaxReadings];
+        int count = EntryTicketParser.TryParse(packet, bodyStart, fromSnapshot, readings);
+        if (count <= 0)
+        {
+            // -1 (did not walk) is already logged by the corridor parser, which applies the same gate to the
+            // same frame; 0 is a neighbouring currency's broadcast.
+            return;
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            EntryTicketReading r = readings[i];
+            _data.SaveEntryTicket(r.Kind, r.Base, r.Bonus, fromSnapshot);
+            _sink.Meta("entryticket",
+                ("kind", (int)r.Kind), ("base", r.Base), ("bonus", r.Bonus), ("snapshot", fromSnapshot ? 1 : 0));
+        }
     }
 
     /// <summary>어비스 아티팩트 점령 현황(0xE305 존 단위 / 0xE307 전체). 어느 슬롯이 어떤 아티팩트를 들고
