@@ -6,7 +6,11 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using System.Windows.Threading;
+using WaffleMeter.App.Core;
+using WaffleMeter.Data;
 
 namespace WaffleMeter.App.Wpf;
 
@@ -51,6 +55,7 @@ public partial class DetailWindow : Window, IReassertableOverlay
         GraphCanvas.SizeChanged += (_, _) => DrawGraph();
         GraphCanvas.MouseMove += GraphCanvas_MouseMove;
         GraphCanvas.MouseLeave += (_, _) => ClearHover();
+        UptimeCanvas.SizeChanged += (_, _) => DrawUptime();
         DataContextChanged += OnDataContextChanged;
     }
 
@@ -159,6 +164,7 @@ public partial class DetailWindow : Window, IReassertableOverlay
         }
 
         DrawGraph();
+        DrawUptime();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -168,6 +174,176 @@ public partial class DetailWindow : Window, IReassertableOverlay
         {
             DrawGraph();
         }
+
+        if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(DetailsViewModel.AttackUptime))
+        {
+            DrawUptime();
+        }
+    }
+
+    // ── 공격 가동률 띠 ─────────────────────────────────────────────────────────────────────────────────────
+    private static readonly Brush UptimeActiveBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x2D, 0xD4, 0xBF))); // ValueCyan
+    private static readonly Brush UptimeImmuneBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xC0, 0xA7, 0x8B, 0xFA))); // violet
+
+    /// <summary>전투 전체를 폭에 맞춰 펼친 띠. 공백은 칠하지 않는다 — 바탕 트랙(XAML)이 그대로 공백이다.
+    /// 칸이 1px 보다 좁으면 1px 로 그린다: 한 번 친 3초 창이 긴 전투에서 0.4px 가 되면 안 보여서 "공백"으로 오독된다.</summary>
+    private void DrawUptime()
+    {
+        if (UptimeCanvas is null)
+        {
+            return;
+        }
+
+        UptimeCanvas.Children.Clear();
+        if (DataContext is not DetailsViewModel { AttackUptime: { DurationMs: > 0 } u })
+        {
+            return;
+        }
+
+        double w = UptimeCanvas.ActualWidth;
+        double h = UptimeCanvas.ActualHeight;
+        if (w < 4 || h < 2)
+        {
+            return; // 아직 배치 전 — SizeChanged 가 다시 부른다
+        }
+
+        foreach (UptimeSegment seg in u.Segments())
+        {
+            if (seg.Kind == UptimeSegmentKind.Gap)
+            {
+                continue;
+            }
+
+            double x0 = seg.StartMs / (double)u.DurationMs * w;
+            double x1 = seg.EndMs / (double)u.DurationMs * w;
+            var rect = new Rectangle
+            {
+                Width = Math.Max(1.0, x1 - x0),
+                Height = h,
+                Fill = seg.Kind == UptimeSegmentKind.Active ? UptimeActiveBrush : UptimeImmuneBrush,
+                IsHitTestVisible = false,
+            };
+            Canvas.SetLeft(rect, x0);
+            Canvas.SetTop(rect, 0);
+            UptimeCanvas.Children.Add(rect);
+        }
+    }
+
+    // ── 이미지 복사 ────────────────────────────────────────────────────────────────────────────────────────
+    private DispatcherTimer? _toastTimer;
+    private bool _copying;
+
+    /// <summary>헤더 카메라 버튼: 창을 이미지로 클립보드에 넣는다. 결과는 버튼 옆에 잠깐 띄운다.</summary>
+    private async void OnCopyImage(object sender, RoutedEventArgs e)
+    {
+        if (_copying)
+        {
+            return; // 재시도 대기 중의 연타는 무시 — 같은 이미지를 두 번 넣을 이유가 없다
+        }
+
+        _copying = true;
+        try
+        {
+            BitmapSource image = RenderSnapshot();
+            bool ok = await ClipboardRetry.TryWriteAsync(() => Clipboard.SetImage(image));
+            ShowCopyToast(ok ? "복사됨" : "복사 실패 — 다시 눌러 주세요");
+        }
+        catch (Exception)
+        {
+            // 렌더 실패(메모리 등)로 창이 죽으면 안 된다 — 이 기능은 편의다.
+            ShowCopyToast("복사 실패");
+        }
+        finally
+        {
+            _copying = false;
+        }
+    }
+
+    private void ShowCopyToast(string text)
+    {
+        CopyToast.Text = text;
+        CopyToast.Visibility = Visibility.Visible;
+        _toastTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(1600), DispatcherPriority.Normal, (_, _) =>
+        {
+            _toastTimer!.Stop();
+            CopyToast.Visibility = Visibility.Collapsed;
+        }, Dispatcher);
+        _toastTimer.Stop();
+        _toastTimer.Start();
+    }
+
+    /// <summary>
+    /// 창 내용을 모니터 DPI 그대로 비트맵으로 찍는다.
+    /// <para>🔑 <b>불투명 바탕을 먼저 깐다.</b> 이 창은 <c>AllowsTransparency</c> 라 패널 바탕이 97% 불투명이고 모서리는
+    /// 완전 투명이다. 그대로 클립보드에 넣으면 대부분의 붙여넣기 대상이 알파를 버리고 투명 픽셀을 검정으로 채워, 반투명
+    /// 위의 글자가 검은 판 위에 뜨거나 이미지 전체가 시커멓게 나온다. 패널 바탕색을 알파 255로 먼저 칠하고 그 위에 창을 얹는다.</para>
+    /// <para><b>캡처 순간에만</b> 헤더 버튼·"복사됨" 알림·그래프 호버 십자선을 감춘다. 버튼은 <c>Hidden</c>(자리 유지)이라
+    /// 레이아웃이 흔들리지 않는다.</para>
+    /// <para>소프트웨어 렌더(<c>RenderMode.SoftwareOnly</c>, 이 앱의 기본값)와 무관하다 — <see cref="RenderTargetBitmap"/>
+    /// 은 원래 소프트웨어 래스터라이저로만 그린다. 보이는 화면을 긁는 방식(BitBlt)이 아니므로 다른 창에 가려져 있어도 된다.</para>
+    /// </summary>
+    public BitmapSource RenderSnapshot()
+    {
+        var root = (FrameworkElement)Content;
+        ClearHover();
+        (UIElement El, Visibility Was)[] hidden =
+        [
+            (CopyButton, CopyButton.Visibility),
+            (CloseButton, CloseButton.Visibility),
+            (CopyToast, CopyToast.Visibility),
+        ];
+        foreach ((UIElement el, Visibility was) in hidden)
+        {
+            if (was == Visibility.Visible)
+            {
+                el.Visibility = Visibility.Hidden;
+            }
+        }
+
+        try
+        {
+            root.UpdateLayout();
+            double w = Math.Max(root.ActualWidth, 1);
+            double h = Math.Max(root.ActualHeight, 1);
+            DpiScale dpi = VisualTreeHelper.GetDpi(this);
+
+            var visual = new DrawingVisual();
+            using (DrawingContext dc = visual.RenderOpen())
+            {
+                var bounds = new Rect(0, 0, w, h);
+                dc.DrawRectangle(OpaqueBackground(), null, bounds);
+                // 뷰박스를 레이아웃 사각형으로 못 박는다 — 기본값(내용 경계)은 넘치는 자식이 있으면 전체가 밀리고 줄어든다.
+                dc.DrawRectangle(new VisualBrush(root)
+                {
+                    Stretch = Stretch.Fill,
+                    ViewboxUnits = BrushMappingMode.Absolute,
+                    Viewbox = bounds,
+                    ViewportUnits = BrushMappingMode.Absolute,
+                    Viewport = bounds,
+                }, null, bounds);
+            }
+
+            var bitmap = new RenderTargetBitmap(
+                (int)Math.Ceiling(w * dpi.DpiScaleX), (int)Math.Ceiling(h * dpi.DpiScaleY),
+                96.0 * dpi.DpiScaleX, 96.0 * dpi.DpiScaleY, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            bitmap.Freeze();
+            return bitmap;
+        }
+        finally
+        {
+            foreach ((UIElement el, Visibility was) in hidden)
+            {
+                el.Visibility = was;
+            }
+        }
+    }
+
+    /// <summary>스킨의 패널 바탕색을 알파 255로. 스킨을 못 찾으면 다크 스킨 바탕.</summary>
+    private Brush OpaqueBackground()
+    {
+        Color c = TryFindResource("Skin.PanelBg") is SolidColorBrush b ? b.Color : Color.FromRgb(0x07, 0x0C, 0x14);
+        return Frozen(new SolidColorBrush(Color.FromRgb(c.R, c.G, c.B)));
     }
 
     private void DrawGraph()

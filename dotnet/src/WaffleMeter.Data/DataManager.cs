@@ -72,6 +72,8 @@ public sealed class DataManager : ICaptureGameData
     private readonly MobHpRepository _mobHpRepository = new();
     private readonly SummonRepository _summonRepository = new();
     private readonly UseBuffRepository _useBuffRepository = new();
+    /// <summary>보스 무적 구간 — 상세창 「공격 가동률」 분모 전용. 버프 저장소와 일부러 분리했다(<see cref="BossImmunityLedger"/> 주석).</summary>
+    private readonly BossImmunityLedger _bossImmunity = new();
     private readonly SkillCastRepository _skillCastRepository = new();
     private readonly BattleLogRepository _battleLogRepository = new();
     private readonly SkillRepository _skillRepository = new();
@@ -2750,6 +2752,13 @@ public sealed class DataManager : ICaptureGameData
         // 집계 저장소: 전 엔티티. 여기가 상세창 가동률 · nDPS/rDPS · 업로드 OperatingRate 의 단일 원천이다.
         _useBuffRepository.TruncateOpenSlots(entityId, slots, arrivedAt);
 
+        // 보스 무적의 확정 종료. 무적 slot 이 아니면 장부가 알아서 무시한다. 오버레이 게이트보다 먼저 —
+        // 보스는 executor 가 아니라서 아래 return 에 막히면 무적이 영영 안 닫힌다.
+        foreach (int slot in slots)
+        {
+            _bossImmunity.End(entityId, slot, arrivedAt);
+        }
+
         // 오버레이 사전: 본인 것만. 위 주석의 ⚠️ 참고.
         if (entityId != _userRepository.Executor())
         {
@@ -3997,6 +4006,13 @@ public sealed class DataManager : ICaptureGameData
 
     public List<UseBuff> BattleBuff(int uid, long start, long end) => _useBuffRepository.FindOverlapping(uid, start, end);
 
+    /// <summary><see cref="ICaptureGameData.SaveBossImmunity"/> 구현 — 무적 장부에만 적는다.</summary>
+    public void SaveBossImmunity(int entityId, int slot, int skillCode, long arrivedAt, long limitAt) =>
+        _bossImmunity.Apply(entityId, slot, skillCode, arrivedAt, limitAt);
+
+    /// <summary>이 보스의 [start, end] 전투 무적 구간(전투 시작 기준 ms 평탄 배열). <see cref="BossImmunityLedger.Snapshot"/>.</summary>
+    public int[] BossImmunity(int bossId, long start, long end) => _bossImmunity.Snapshot(bossId, start, end);
+
     /// <summary>[start, end] 창에 든 이 플레이어의 시전들, 시각 오름차순. 이름까지 붙여 돌려준다.
     /// <para><b>소환수 시전을 주인에게 접는다</b> — 피해 경로가 <c>ResolveActor</c>로 하는 것과 같은 규칙이다.
     /// 접지 않으면 정령성 상세에서 소환수 스킬이 통째로 사라진다(그 엔티티 id 는 참가자 목록에 없다).</para></summary>
@@ -4778,6 +4794,9 @@ public sealed class DataManager : ICaptureGameData
             DpsSeries = data.DpsSeries,          // frozen per-second damage series so the replayed DPS graph isn't empty
             BuffIntervals = data.BuffIntervals,  // frozen buff timeline (built pre-prune by the caller) for the graph's icon lane
             SkillCasts = data.SkillCasts,        // frozen cast timeline (built pre-prune by the caller) for the 스킬 타임라인 탭
+            // 얼려 둔 공격 가동률. 호출자가 안 얼렸으면(null) 빈 사전으로 — 저장 리포트에 null 이 남으면 상세창이
+            // 라이브 리포트로 오인해 지금 진행 중인 다른 전투의 타격으로 계산한다(DpsReport.AttackUptime 주석).
+            AttackUptime = data.AttackUptime ?? new(),
             DpsMetrics = data.DpsMetrics,        // frozen nDPS/rDPS — unrecomputable once the buff repo is pruned below
             SelfJudgment = data.SelfJudgment,    // frozen 판정 교차표 — 누적기는 다음 전투 시작 때 비워진다
             // frozen 시련 난이도. ⚠️ data 가 아니라 추적기에서 직접 읽는다 — 이 목록은 손으로 나열돼 있어
@@ -4853,6 +4872,7 @@ public sealed class DataManager : ICaptureGameData
         _userRepository.Flush();
         _summonRepository.Flush();
         _useBuffRepository.Flush();
+        _bossImmunity.Flush();
         _skillCastRepository.Flush();
         _packetRepository.Flush();
         _recentlyEndedBattles.Clear();
