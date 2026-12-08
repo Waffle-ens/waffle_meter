@@ -609,7 +609,7 @@ public sealed class StreamProcessor
                     ParseNpcDisappear(packet, lengthInfo, extraFlag);
                     break;
                 case BattleToggleKey:
-                    ParseBattlePacket(packet, lengthInfo, extraFlag);
+                    ParseBattlePacket(packet, lengthInfo, extraFlag, arrivedAt);
                     break;
                 case RemainHpKey:
                     ParseRemainHp(packet, lengthInfo, extraFlag);
@@ -2996,8 +2996,13 @@ public sealed class StreamProcessor
         _sink.Meta("death", ("entity", entityInfo.Value));
     }
 
-    /// <summary>Battle start/end toggle 0x8D21. Kotlin parseBattlePacket (878-924).</summary>
-    private void ParseBattlePacket(byte[] packet, VarIntOutput lengthInfo, bool extraFlag)
+    /// <summary>Battle start/end toggle 0x8D21. Kotlin parseBattlePacket (878-924).
+    /// <code>
+    /// [entity varint][flags u8][toggle u8][flags&amp;1 → 광폭화 시각 I64 LE, 서버축 epoch ms]
+    /// </code>
+    /// <para>flags 와 toggle 은 종전 그대로 varint 로 읽는다 — 값이 0/1 이라 바이트와 같고, 광폭화 꼬리가 없는
+    /// 프레임은 이 변경 전과 바이트 단위로 같은 경로를 탄다(<see cref="TryReadBattleEnrageAt"/> 는 읽기만 한다).</para></summary>
+    private void ParseBattlePacket(byte[] packet, VarIntOutput lengthInfo, bool extraFlag, long arrivedAt)
     {
         int offset = lengthInfo.Length;
         if (extraFlag)
@@ -3014,8 +3019,22 @@ public sealed class StreamProcessor
         if (battleInfo.Length <= 0) return;
         offset += battleInfo.Length;
 
-        offset += PacketPrimitives.ReadVarInt(packet, offset).Length;
+        VarIntOutput flagsInfo = PacketPrimitives.ReadVarInt(packet, offset);
+        offset += flagsInfo.Length;
         VarIntOutput toggleInfo = PacketPrimitives.ReadVarInt(packet, offset);
+
+        // 광폭화 시각은 mobCode 해석보다 **앞에서** 받는다 — 스폰이 늦게 와서 아래에서 return 하더라도 같은
+        // 엔티티가 소급 승격되면 그 교전의 타이머가 그대로 살아 있어야 한다. 저장은 엔티티 키라 보스 판정이 필요 없다.
+        if (toggleInfo.Value == 0 && toggleInfo.Length == 1)
+        {
+            _data.ClearBossEnrage(battleInfo.Value);
+        }
+        else if (toggleInfo.Value == 1
+            && TryReadBattleEnrageAt(packet, flagsInfo, offset + toggleInfo.Length, arrivedAt, out long enrageAtLocal))
+        {
+            _data.SaveBossEnrageAt(battleInfo.Value, enrageAtLocal, arrivedAt);
+            _sink.Meta("enrage", ("target", battleInfo.Value), ("remainMs", enrageAtLocal - arrivedAt));
+        }
 
         int? mobCode = _data.GetMobId(battleInfo.Value);
         if (mobCode is null)
@@ -3060,6 +3079,46 @@ public sealed class StreamProcessor
                 _sink.Battle(battleInfo.Value, toggleInfo.Value, mobCode, mob.Name, false, "unknown_toggle");
                 break;
         }
+    }
+
+    /// <summary>광폭화까지 남은 시간이 이보다 길면 파싱 사고로 본다. 보스 광폭화 타이머는 분 단위이고, 두 시간을
+    /// 넘는 교전은 없다 — 상한이 느슨해도 아래 꼬리 길이·flags 검사가 먼저 걸러 준다.</summary>
+    private const long MaxPlausibleEnrageRemainingMs = 2 * 3_600_000L;
+
+    /// <summary>0x8D21 꼬리의 광폭화 시각(서버축 epoch ms)을 읽어 로컬 시각축으로 옮긴다.
+    /// <para>fail-closed — 셋 중 하나라도 어긋나면 읽지 않는다: flags 가 정확히 1바이트 값 1(나머지 비트는 0이어야
+    /// 한다), I64 가 프레임의 <b>마지막 8바이트</b>에 딱 맞음, 환산한 시각이 도착 뒤 2시간 안.</para>
+    /// <para>🔑 서버 시계(0x3600) 오프셋으로 환산한다. 소비자가 전부 로컬 시각축이라 빠뜨리면 카운트다운이 오프셋
+    /// (실측 1~4초)만큼 통째로 어긋난다. 아직 0x3600 을 못 봤으면 원값을 그대로 쓴다 — 오차가 그 오프셋뿐이고,
+    /// 안 보여 주는 것보다 낫다(버프 만료와 달리 대체할 값이 따로 없다).</para></summary>
+    private bool TryReadBattleEnrageAt(byte[] packet, VarIntOutput flagsInfo, int tailOffset, long arrivedAt, out long enrageAtLocal)
+    {
+        enrageAtLocal = 0;
+        if (flagsInfo.Length != 1 || flagsInfo.Value != 1)
+        {
+            return false;
+        }
+
+        if (tailOffset <= 0 || tailOffset + 8 != packet.Length)
+        {
+            return false;
+        }
+
+        long serverAt = PacketPrimitives.ReadUInt64Le(packet, tailOffset);
+        if (serverAt < MinPlausibleEpochMs || serverAt > MaxPlausibleEpochMs)
+        {
+            return false;
+        }
+
+        long local = TryServerTimeToLocal(serverAt, out long converted) ? converted : serverAt;
+        long remaining = local - arrivedAt;
+        if (remaining <= 0 || remaining > MaxPlausibleEnrageRemainingMs)
+        {
+            return false;
+        }
+
+        enrageAtLocal = local;
+        return true;
     }
 
     /// <summary>Buff/debuff apply 0x382A/0x382B. Kotlin parseBuffPacket (1075-1130).

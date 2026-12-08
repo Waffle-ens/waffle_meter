@@ -177,6 +177,15 @@ public interface ICaptureGameData
     /// 버리면 그 판은 끝까지 안 열린다. 데이터 계층이 기억해 뒀다가 스폰이 도착하면 되살린다. 기본 no-op.</summary>
     void RememberUnresolvedBattleStart(int mobId) { }
 
+    /// <summary>교전 시작 토글(0x8D21)이 실어 온 광폭화 시각. <paramref name="enrageAtMs"/> 는 서버 시계 오프셋으로
+    /// 이미 <b>로컬 시각축</b>에 옮긴 epoch ms 다. 표시 전용(카운트다운·처치 예측) — 집계·업로드에 쓰지 않는다.
+    /// 보스 판정 전에 오므로 플레이어·잡몹 엔티티일 수도 있다. 기본 no-op.</summary>
+    void SaveBossEnrageAt(int entityId, long enrageAtMs, long arrivedAt) { }
+
+    /// <summary>교전 종료 토글(0x8D21 toggle=0) — 그 엔티티의 광폭화 시각을 버린다(전멸 후 재풀은 새 시각을
+    /// 받는다). 기본 no-op.</summary>
+    void ClearBossEnrage(int entityId) { }
+
     /// <summary>회생의 계약(살성/궁성/마도성/정령성/권성)의 "생명력 10% 이하 즉시 회복" 발동. 이 효과는 버프로
     /// 방송되지 않고, actor == target 인 0x3804 프레임으로만 관측된다(데미지 varint = 회복량). 서버가 1분
     /// 재발동 제한을 알려주는 신호는 없으므로 락아웃은 데이터 계층이 이 발동 시각부터 센다.
