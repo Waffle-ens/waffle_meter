@@ -232,10 +232,12 @@
                 </ItemsControl>
             </StackPanel>
 
+            <!-- 요약 카드는 ToolTipService 에 맡기지 않고 뷰가 직접 열고 닫는다(MeterRowsView.xaml.cs 의 설명 참고).
+                 그래서 서비스는 끄고(IsEnabled=False) ToolTip 은 모양·배치를 담는 그릇으로만 쓴다. -->
             <ItemsControl x:Name="RowsList" ItemsSource="{Binding Rows}"
-                          ToolTipOpening="OnRowsToolTipOpening" MouseMove="OnRowsMouseMove"
-                          ToolTipService.InitialShowDelay="450" ToolTipService.ShowDuration="600000"
-                          ToolTipService.BetweenShowDelay="0">
+                          MouseMove="OnRowsMouseMove" MouseLeave="OnRowsMouseLeave"
+                          PreviewMouseDown="OnRowsPreviewMouseDown"
+                          ToolTipService.IsEnabled="False">
                 <ItemsControl.ToolTip>
                     <ToolTip Style="{StaticResource RowHoverToolTip}"/>
                 </ItemsControl.ToolTip>

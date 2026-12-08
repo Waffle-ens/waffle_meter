@@ -311,6 +311,7 @@ public partial class App : Application
         // 미터 행 hover 요약 카드. 툴팁이 열리는 순간에만 부른다 — 표시 중인 리포트(기록 재생 포함)에서 상세창과
         // 같은 DetailModel 을 한 번 계산한다.
         viewModel.HoverCardResolver = row => BuildRowHoverCard(viewModel, row, services);
+        viewModel.HoverCardOnLeft = HoverCardBelongsOnLeft;
 
         // 죽어 있는 동안 그 행을 흐리게. 라이브 상태라서 기록 재생에서는 묻지 않는다 — 지난 전투를 보는데
         // "지금 죽어 있는 사람"이 회색으로 뜨면 그 화면이 말하는 시점이 뒤섞인다(바로 위 티어와 같은 이유).
@@ -580,7 +581,14 @@ public partial class App : Application
                 // 이 둘의 실체는 App 이 들고 있어서 훅 없이는 못 닿는다 — 없으면 applier 가 조용히 성공하는 게
                 // 아니라 `Unwired` 로 보고하지만, 사용자 눈에는 "가져왔는데 안 먹었다"로 보이는 건 같다.
                 // 버프 픽커 훅은 SettingsViewModel 이 픽커를 소유하므로 그쪽 ApplyImport 에서 건다.
-                svm.BundleApplier.RefreshIntervalChanged = () => _engine!.ReportIntervalMs = settings.EffectiveRefreshIntervalMs;
+                // 성능 묶음(갱신 주기·저사양 모드·링 보간)을 한꺼번에 다시 읽는다. 가져오기는 빈 속성 이름만
+                // 발화해서(MeterSettings.Reload) 아래 이름 비교 핸들러에 안 걸린다 — 링 보간이 여기 빠져 있어
+                // 가져온 값이 재시작 전까지 안 먹었다(3.5.0).
+                svm.BundleApplier.RefreshIntervalChanged = () =>
+                {
+                    _engine!.ReportIntervalMs = settings.EffectiveRefreshIntervalMs;
+                    OverlayRingAnimator.Enabled = settings.EffectiveOverlayRingInterpolation;
+                };
             }
 
             // 전투가 도는 중에 70키를 밀면 전 행 리페인트 + 스킨 사전 교체 + 전역 핫키 재등록이 한꺼번에
@@ -680,16 +688,18 @@ public partial class App : Application
         // header toggle / settings tab / hotkey all write MeterSettings — one source of truth) onto the gate.
         services.Data.DummyTestMode = _settings.DummyTestMode;
         services.Data.DummyDurationSec = _settings.DummyDurationSec;
-        OverlayRingAnimator.Enabled = _settings.OverlayRingInterpolation;
+        OverlayRingAnimator.Enabled = _settings.EffectiveOverlayRingInterpolation;
         _settings.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(MeterSettings.RefreshIntervalMs) or nameof(MeterSettings.LowSpecMode))
             {
                 engine.ReportIntervalMs = _settings.EffectiveRefreshIntervalMs;
+                // 저사양 모드는 링 보간도 함께 내린다(EffectiveOverlayRingInterpolation).
+                OverlayRingAnimator.Enabled = _settings.EffectiveOverlayRingInterpolation;
             }
             else if (e.PropertyName == nameof(MeterSettings.OverlayRingInterpolation))
             {
-                OverlayRingAnimator.Enabled = _settings.OverlayRingInterpolation;
+                OverlayRingAnimator.Enabled = _settings.EffectiveOverlayRingInterpolation;
             }
             else if (e.PropertyName == nameof(MeterSettings.DummyTestMode))
             {
@@ -1148,6 +1158,8 @@ public partial class App : Application
         {
             _memoPanel?.CommitPendingEdit();
             _memoViewModel?.Flush();
+            // 차례를 기다리던 통계 업로드를 디스크에 내려 둔다(다음 실행에서 전송) — 이 경로도 OnExit 를 안 거친다.
+            _engine?.Services.UploadQueue.FlushForExit();
             Program.ReleaseSingleInstance();
         };
         _updateToast.RestartRequested += () => updateService.ApplyAndRestart();
@@ -1587,6 +1599,17 @@ public partial class App : Application
             resolveActor: calc.ResolveSummonOwner);
         return new RowHoverCardViewModel(row, user?.Job, RowHoverSummary.From(model));
     }
+
+    /// <summary>지금 화면에 보이는 "미터 행" 창. UI 분리모드에선 본체가 투명하게 내려가 있고 행은 행 창에 있다.</summary>
+    private Window? VisibleMeterWindow() =>
+        _settings?.SplitUiMode == true && _splitRows is not null ? _splitRows : _overlayWindow;
+
+    /// <summary>행 요약 카드를 왼쪽에 띄울지. 카드의 기본 자리(미터 오른쪽 8px)는 상세창의 기본 자리와 같아서,
+    /// 상세창이 미터 오른쪽에 열려 있으면 카드가 그 위를 덮는다 — 그때만 왼쪽으로 돌린다.</summary>
+    private bool HoverCardBelongsOnLeft() =>
+        _detailWindow is { } detail
+        && VisibleMeterWindow() is { } meter
+        && detail.Left + detail.ActualWidth / 2 > meter.Left + meter.ActualWidth / 2;
 
     /// <summary>Place the detail window beside the meter: to its RIGHT by default, flipped to the LEFT
     /// when the right side would run off the monitor (the reported "opens off-screen" bug when the meter
@@ -3580,9 +3603,10 @@ public partial class App : Application
     }
 
     /// <summary>알림 스택의 기준 사각형 = 미터 창(DIP). 종전 단일 토스트가 "미터 바로 아래"에 붙던 것과 같은 기준이며,
-    /// 스택은 공간이 없으면 미터 위로 뒤집고 작업 영역 밖으로는 절대 나가지 않는다(ToastStackLayout).</summary>
+    /// 스택은 공간이 없으면 미터 위로 뒤집고, 미터를 덮지도 작업 영역 밖으로 나가지도 않는다(ToastStackLayout).
+    /// UI 분리모드에선 눈에 보이는 행 창이 기준이다 — 본체는 투명하게 내려가 있어 사용자가 모르는 자리다.</summary>
     private Rect? AlarmToastAnchor() =>
-        _overlayWindow is { } w ? new Rect(w.Left, w.Top, w.ActualWidth, w.ActualHeight) : null;
+        VisibleMeterWindow() is { } w ? new Rect(w.Left, w.Top, w.ActualWidth, w.ActualHeight) : null;
 
     /// <summary>Show the 감시자 카이라 clock reminder toast + alert sound/voice. Unlike the respawn-timer
     /// alerts this is not gated on being in the abyss — the reminder exists to get you there in time.</summary>
@@ -4028,6 +4052,9 @@ public partial class App : Application
         _tray?.Dispose();
         _hotkeys?.Dispose();
         _engine?.Services.DebugLogger.Stop(); // finalize the gzip trailer if a packet-log session is running
+        // 아직 차례를 기다리던 통계 업로드를 디스크에 내려 둔다 — 전송 중이던 1건만 남고 나머지는 프로세스와 함께
+        // 사라지던 자리. 보내지는 않는다(종료를 네트워크에 묶지 않는다); 다음 실행이 보낸다.
+        _engine?.Services.UploadQueue.FlushForExit();
         _engine?.Dispose();
         TtsSpeech.Shutdown(); // the voice players keep the clip they last played open
         base.OnExit(e);

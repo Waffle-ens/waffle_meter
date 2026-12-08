@@ -132,6 +132,10 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
     /// 다른 resolver 와 같은 이유로 주입한다 — 이 뷰모델은 계산기를 들고 있지 않다.</summary>
     public Func<RowViewModel, RowHoverCardViewModel?>? HoverCardResolver { get; set; }
 
+    /// <summary>요약 카드를 행 목록 <b>왼쪽</b>에 띄워야 하는가(기본은 오른쪽). 상세창이 미터 오른쪽에 열려 있을 때
+    /// 참 — 카드와 상세창의 기본 자리가 같아서 그대로 두면 카드가 상세창을 덮는다. 주입이 없으면 오른쪽.</summary>
+    public Func<bool>? HoverCardOnLeft { get; set; }
+
     private NameFxRoster _nameFx = NameFxRoster.Empty;
     /// <summary>Grant lookups memoised on (server, nickname) — the hot loop must not hash per row per tick.
     /// Keyed on identity only, NOT on skin or mode, so switching either does not have to invalidate it.</summary>
