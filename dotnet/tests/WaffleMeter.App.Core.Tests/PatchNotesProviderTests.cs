@@ -23,6 +23,40 @@ public sealed class PatchNotesProviderTests
         "## [추가] 옛기능\n" +
         "- 옛항목\n";
 
+    [Fact]
+    public void Sections_lists_every_version_newest_first_with_its_date_and_body()
+    {
+        IReadOnlyList<PatchNotesSection> all = PatchNotesProvider.Sections(Notes);
+
+        Assert.Equal(["2.7.6", "2.7.5"], all.Select(s => s.Version));
+        Assert.Equal("2026-07-18", all[0].Date);
+        Assert.StartsWith("## [추가] 기능 A", all[0].Body);
+        Assert.DoesNotContain("옛기능", all[0].Body);
+        Assert.Equal("## [추가] 옛기능\n- 옛항목", all[1].Body);
+
+        // 목록의 본문은 팝업이 쓰는 한 버전 추출과 같은 글이어야 한다.
+        Assert.Equal(PatchNotesProvider.SectionForVersion(Notes, "2.7.6"), all[0].Body);
+    }
+
+    [Fact]
+    public void Sections_tolerates_a_bom_crlf_and_headings_that_are_not_versions()
+    {
+        string notes =
+            "﻿# 패치노트 v3.5.0 (2026-12-08)\r\n\r\n## [추가] 새 기능\r\n- 하나\r\n\r\n" +
+            "# 안내\r\n버전이 아닌 머리글\r\n\r\n" +
+            "# 패치노트 v3.4.10\r\n- 날짜 없는 버전\r\n\r\n" +
+            "# 패치노트 v3.4.9 (2026-12-04)\r\n\r\n" +                     // 본문 없음 → 빠진다
+            "# 패치노트 v3.5.0 (2026-12-08)\r\n- 같은 버전이 두 번 → 첫 번째만\r\n";
+
+        IReadOnlyList<PatchNotesSection> all = PatchNotesProvider.Sections(notes);
+
+        Assert.Equal(["3.5.0", "3.4.10"], all.Select(s => s.Version));
+        Assert.Equal("## [추가] 새 기능\n- 하나", all[0].Body);
+        Assert.Null(all[1].Date);
+        Assert.Empty(PatchNotesProvider.Sections(null));
+        Assert.Empty(PatchNotesProvider.Sections("   "));
+    }
+
     [Theory]
     [InlineData("2.7.6", "2.7.6")]
     [InlineData("2.7.6-dev", "2.7.6")]      // dev build → base matches the release notes

@@ -595,6 +595,14 @@ public partial class App : Application
             // 일어난다. 끝나고 하면 된다.
             svm.IsCombatActive = () => _combatActive;
             svm.CheckUpdateRequested = () => _ = _updateService?.CheckAndDownloadAsync(msg => Dispatcher.Invoke(() => viewModel.Status = msg));
+            // 설정 › 업데이트의 결과 줄: 지금까지의 상태(시작 시 자동 확인이 실패했다면 그 이유)로 채우고, 바뀔 때마다 따라간다.
+            UpdateService? updates = _updateService;
+            Action<UpdateService.CheckStatus> onUpdateStatus = status => Dispatcher.BeginInvoke(() => svm.ApplyUpdateStatus(status));
+            svm.ApplyUpdateStatus(updates?.LastStatus);
+            if (updates != null)
+            {
+                updates.StatusChanged += onUpdateStatus;
+            }
             svm.ResetPositionRequested = which => ResetPanelPosition(which, services, window);
             svm.CombatAssistPreviewRequested = which => PreviewCombatAssist(which, services, window);
             // 메모 탭의 본문 상자가 오버레이와 같은 뷰모델을 본다 — 한쪽에서 고친 글자가 다른 쪽에 바로 뜬다.
@@ -606,6 +614,7 @@ public partial class App : Application
             // 지어내는 대신 지금 사실을 보고한다. 설정창은 미터 창을 모르므로 App 이 꽂아 준다.
             svm.SetMeterWidthProbe(() => _overlayWindow?.ActualWidth ?? 0);
             var settingsWindow = new SettingsWindow(svm) { Owner = window };
+            svm.PatchHistoryRequested = () => ShowPatchHistory(settingsWindow, services.Version);
             LoadWindowSize(services.Props, "settingsWidth", "settingsHeight", settingsWindow);
             settingsWindow.SizeChanged += (_, _) =>
             {
@@ -615,6 +624,10 @@ public partial class App : Application
             settingsWindow.Closed += (_, _) =>
             {
                 svm.Detach(); // 설정·스킨 이벤트에서 떼어낸다 — 창마다 새 VM 이라 안 떼면 세션 내내 쌓인다
+                if (updates != null)
+                {
+                    updates.StatusChanged -= onUpdateStatus;
+                }
                 if (ReferenceEquals(_settingsWindow, settingsWindow))
                 {
                     _settingsWindow = null;
@@ -3565,6 +3578,38 @@ public partial class App : Application
         catch
         {
             // a "what's new" popup must never disturb startup
+        }
+    }
+
+    private PatchHistoryWindow? _patchHistoryWindow;
+
+    /// <summary>설정 › 업데이트의 '업데이트 내역': 동봉된 RELEASE_NOTES 의 모든 버전을 버전별로 접고 펼쳐 본다.
+    /// 이미 열려 있으면 새로 띄우지 않고 앞으로 가져온다. 설정창에 딸린 창이라 설정을 닫으면 함께 닫힌다.</summary>
+    private void ShowPatchHistory(Window owner, string version)
+    {
+        try
+        {
+            if (_patchHistoryWindow != null)
+            {
+                _patchHistoryWindow.Activate();
+                return;
+            }
+
+            IReadOnlyList<PatchNotesSection> sections = PatchNotesProvider.Sections(LoadEmbeddedReleaseNotes());
+            var history = new PatchHistoryWindow(sections, version, _skin?.IsLight == true) { Owner = owner };
+            history.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_patchHistoryWindow, history))
+                {
+                    _patchHistoryWindow = null;
+                }
+            };
+            _patchHistoryWindow = history;
+            history.Show();
+        }
+        catch
+        {
+            _patchHistoryWindow = null; // 읽을거리 창 하나가 설정을 무너뜨리면 안 된다
         }
     }
 

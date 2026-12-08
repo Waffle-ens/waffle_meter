@@ -53,6 +53,13 @@ internal static class Program
             s => s,
             s => new ResourceDictionary { Source = new Uri($"pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.{s}.xaml") });
 
+        // 설정 › 업데이트: 업데이트 내역 창(버전별 접기)과 확인 결과 줄. 전체 하네스를 돌리지 않고 이것만 본다.
+        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "updates")
+        {
+            CaptureUpdateScreens(skins, outDir);
+            return;
+        }
+
         // 모션 캡처는 프레임을 여러 장 찍어야 해서 따로 돌릴 수 있게 한다(전체 하네스는 수 분).
         if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "uipolish")
         {
@@ -2558,6 +2565,66 @@ internal static class Program
         }
 
         return null;
+    }
+
+    /// <summary>업데이트 내역 창(실제 RELEASE_NOTES 전체)과 설정 › 업데이트의 확인 결과 줄(실패·최신) 캡처.</summary>
+    private static void CaptureUpdateScreens(Dictionary<string, ResourceDictionary> skins, string outDir)
+    {
+        string notesPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "..", "RELEASE_NOTES.md");
+        IReadOnlyList<PatchNotesSection> sections = PatchNotesProvider.Sections(File.Exists(notesPath) ? File.ReadAllText(notesPath) : null);
+        Console.WriteLine($"  sections: {sections.Count}");
+        string current = sections.Count > 0 ? sections[0].Version : "0.0.0";
+
+        foreach (string skin in new[] { "Dark", "Light" })
+        {
+            bool light = skin == "Light";
+            Capture(() => new PatchHistoryWindow(sections, current, light), skins[skin], Path.Combine(outDir, $"patchhistory_{skin}.png"));
+            // 실행 중인 버전이 목록 중간에 있을 때(= 그 줄이 펼쳐지고 테두리가 강조된다)와 목록에 없을 때.
+            Capture(() => new PatchHistoryWindow(sections.Take(4).ToList(), sections.Count > 2 ? sections[2].Version : current, light),
+                skins[skin], Path.Combine(outDir, $"patchhistory_mid_{skin}.png"));
+        }
+
+        Capture(() => new PatchHistoryWindow([], "1.2.3"), skins["Dark"], Path.Combine(outDir, "patchhistory_empty_Dark.png"));
+
+        string sdir = Path.Combine(Path.GetTempPath(), "waffle_settings_preview");
+        Directory.CreateDirectory(sdir);
+        var sp = new PropertyHandler(sdir);
+        var ssettings = new MeterSettings(sp);
+        var svm = new SettingsViewModel(new MeterServices(sp), ssettings, new MeterColorTheme(sp), new SkinManager(sp),
+            new OverlayController(new OverlayWindow(), sp), new HotkeyHandler(sp),
+            new BuffPresetManager(ssettings, _ => { }, _ => { }), new GameOptimizerService()) { SelectedNav = "display" };
+
+        void Shot(string name, string skin)
+        {
+            Capture(
+                () =>
+                {
+                    var w = new SettingsWindow(svm);
+                    w.Loaded += (_, _) =>
+                    {
+                        if (w.FindName("ContentScroll") is System.Windows.Controls.ScrollViewer scroll)
+                        {
+                            scroll.UpdateLayout();
+                            scroll.ScrollToBottom();
+                            scroll.UpdateLayout();
+                        }
+                    };
+                    return w;
+                },
+                skins[skin],
+                Path.Combine(outDir, $"settings_update_{name}_{skin}.png"),
+                fixedSize: true);
+        }
+
+        Shot("idle", "Dark");
+        svm.CheckForUpdate(); // 이 창에서 눌렀다 — '최신 버전' 같은 조용한 결과도 보인다
+        svm.ApplyUpdateStatus(new UpdateService.CheckStatus(UpdateService.CheckState.UpToDate, "최신 버전을 쓰고 있습니다."));
+        Shot("uptodate", "Dark");
+        UpdateFailure failure = UpdateFailureAdvice.Describe(
+            new System.Net.Http.HttpRequestException("Response status code does not indicate success: 403 (rate limit exceeded).", null, System.Net.HttpStatusCode.Forbidden));
+        svm.ApplyUpdateStatus(new UpdateService.CheckStatus(UpdateService.CheckState.Failed, failure.Summary, failure));
+        Shot("failed", "Dark");
+        Shot("failed", "Light");
     }
 
     private static void Capture(Func<Window> factory, ResourceDictionary palette, string path, bool fixedSize = false,

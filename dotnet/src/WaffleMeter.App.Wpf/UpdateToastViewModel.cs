@@ -71,10 +71,11 @@ public sealed class UpdateToastViewModel : INotifyPropertyChanged
         RestartVisibility = Visibility.Visible;
     }
 
+    /// <param name="message">원인과 조치(<see cref="WaffleMeter.App.Core.UpdateFailureAdvice"/>). 비어 있으면 일반 문구.</param>
     public void SetFailed(string message)
     {
         Title = "업데이트 실패";
-        Description = "네트워크 또는 권한 문제를 확인해 주세요.";
+        Description = string.IsNullOrWhiteSpace(message) ? "네트워크 또는 권한 문제를 확인해 주세요." : message;
         IconGlyph = GlyphError;
         IconBrush = Rose;
         ProgressVisibility = Visibility.Collapsed;
