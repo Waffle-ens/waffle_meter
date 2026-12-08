@@ -230,6 +230,14 @@ public static class SettingsKeyCatalog
         new("memo.opacity", FD, "메모", "메모 투명도", S),
         new("memo.textColor", FD, "메모", "메모 글씨 색상", S),
 
+        // ── 전투 보조 ──────────────────────────────────────────────────────────────
+        // 화면에 효과·창을 띄우는 기능 토글이라 전체 백업에만 — 남의 디자인 코드를 받았다고 내 화면이 빛나면 안 된다.
+        new("assist.invulnEdge", F, "전투 보조", "무적 화면 효과", S),
+        new("assist.invulnEdge.salvation", F, "전투 보조", "무적 화면 효과 — 구원", S),
+        new("assist.invulnEdge.barrier", F, "전투 보조", "무적 화면 효과 — 결계의 주문", S),
+        new("assist.invulnEdge.tenacity", F, "전투 보조", "무적 화면 효과 — 근성", S),
+        new("assist.attackDirection", F, "전투 보조", "공격 방향 알림", S),
+
         // ── 알림 ───────────────────────────────────────────────────────────────────
         new("alarms.soundEnabled", FA, "알림", "알림 소리", S),
         new("alarms.volume", FA, "알림", "알림 음량", S),
@@ -332,6 +340,7 @@ public static class SettingsKeyCatalog
         ["cooldownOverlayX"] = "창 위치", ["cooldownOverlayY"] = "창 위치",
         ["memoPanelWidth"] = "창 크기", ["memoPanelHeight"] = "창 크기",
         ["memoPanelX"] = "창 위치", ["memoPanelY"] = "창 위치",
+        ["directionPanelX"] = "창 위치", ["directionPanelY"] = "창 위치",
         ["server.ip"] = "캡처 환경", ["server.port"] = "캡처 환경",
         ["server.timeout"] = "캡처 환경", ["server.maxSnapshotSize"] = "캡처 환경",
         ["capture.dedupeGameStreams"] = "캡처 환경", ["capture.selfHealGapMs"] = "캡처 환경",

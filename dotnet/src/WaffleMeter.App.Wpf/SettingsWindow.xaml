@@ -360,6 +360,9 @@
                 <ListBoxItem Tag="memo">
                     <StackPanel><TextBlock Text="메모" Style="{StaticResource NavTitle}"/><TextBlock Text="게임 위 메모 · 잠금" Style="{StaticResource NavSub}"/></StackPanel>
                 </ListBoxItem>
+                <ListBoxItem Tag="assist">
+                    <StackPanel><TextBlock Text="전투 보조" Style="{StaticResource NavTitle}"/><TextBlock Text="무적 화면 효과 · 공격 방향" Style="{StaticResource NavSub}"/></StackPanel>
+                </ListBoxItem>
                 <ListBoxItem Tag="alarms">
                     <StackPanel><TextBlock Text="알림" Style="{StaticResource NavTitle}"/><TextBlock Text="소리 · 슈고 · 필드보스" Style="{StaticResource NavSub}"/></StackPanel>
                 </ListBoxItem>
@@ -1592,6 +1595,77 @@
                         <TextBlock Text="메모 창을 기본 위치(미터 옆)와 기본 크기로 되돌립니다. 화면 밖으로 끌고 나갔거나 너무 작게 줄였을 때 쓰세요." Style="{StaticResource SettingDesc}" Margin="0,0,0,8"/>
                         <StackPanel Orientation="Horizontal">
                             <Button Content="메모 위치 초기화" Click="OnResetMemoPosition"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- ===== 전투 보조 =====
+                         토글은 메모처럼 Settings.* 로 직접 묶는다. 방향 선택만 문자열 저장값을 인덱스로 옮기는 VM 래퍼다. -->
+                    <StackPanel Visibility="{Binding SelectedNav, Converter={StaticResource NavVis}, ConverterParameter=assist}">
+                        <TextBlock Text="무적 화면 효과" Style="{StaticResource SectionHeader}"/>
+                        <TextBlock Text="내 캐릭터에 무적 계열 효과가 걸려 있는 동안 게임 화면 좌우 가장자리가 은은하게 빛납니다. 효과가 끝나면 바로 사라집니다. 화면 가장자리는 클릭이 그대로 게임으로 통과합니다."
+                                   Style="{StaticResource SettingDesc}" Margin="0,0,0,10"/>
+
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="무적 화면 효과 사용" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="아래에서 고른 효과가 내게 걸려 있을 때만 빛납니다. 죽어 있는 동안에는 빛나지 않습니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Settings.InvulnEdge, Mode=TwoWay}"/>
+                        </Grid>
+
+                        <StackPanel IsEnabled="{Binding Settings.InvulnEdge}" Margin="12,0,0,0">
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                    <TextBlock Text="구원 (치유성)" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="피해와 상태 이상을 무효화하는 동안." Style="{StaticResource SettingDesc}"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Settings.InvulnEdgeSalvation, Mode=TwoWay}"/>
+                            </Grid>
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                    <TextBlock Text="결계의 주문 (호법성)" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="생명력이 일정 비율 아래로 내려가지 않는 동안. 피해 자체는 들어옵니다." Style="{StaticResource SettingDesc}"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Settings.InvulnEdgeBarrier, Mode=TwoWay}"/>
+                            </Grid>
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                    <TextBlock Text="근성 (검성)" Style="{StaticResource SettingTitle}"/>
+                                    <TextBlock Text="대미지 피해를 무효화하는 동안. 끝난 뒤 붙는 피해 내성 효과에는 빛나지 않습니다." Style="{StaticResource SettingDesc}"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Settings.InvulnEdgeTenacity, Mode=TwoWay}"/>
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Button Content="미리보기" Click="OnPreviewInvulnEdge"/>
+                        </StackPanel>
+                        <Border Style="{StaticResource SectionDivider}"/>
+
+                        <TextBlock Text="공격 방향 알림" Style="{StaticResource SectionHeader}"/>
+                        <TextBlock Text="보스를 칠 때 내 직접 공격이 노리는 방향이 아닌 쪽으로 들어가면 작은 창에 잠깐 알려 줍니다. 지속 피해와 방향 정보가 없는 공격(측면 등)은 세지 않고, 현재 보스가 아닌 대상은 무시합니다. 소리는 나지 않습니다."
+                                   Style="{StaticResource SettingDesc}" Margin="0,0,0,10"/>
+
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="노리는 방향" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="다른 방향으로 맞으면 창이 뜨고, 그 뒤 1.5초 동안 다시 틀리지 않으면 사라집니다. 알림이 떠 있을 때 맞는 방향으로 치면 확인 표시가 잠깐 나옵니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" Width="140" VerticalAlignment="Center" SelectedIndex="{Binding AttackDirectionIndex, Mode=TwoWay}">
+                                <ComboBoxItem Content="끔"/>
+                                <ComboBoxItem Content="후방"/>
+                                <ComboBoxItem Content="정면"/>
+                            </ComboBox>
+                        </Grid>
+
+                        <TextBlock Text="알림 창은 평소에는 보이지 않습니다. 아래 버튼을 누르면 8초 동안 견본이 떠서 원하는 자리로 끌어 옮길 수 있습니다." Style="{StaticResource SettingDesc}" Margin="0,0,0,8"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="알림 창 위치 옮기기" Click="OnPreviewDirectionPanel"/>
                         </StackPanel>
                     </StackPanel>
 

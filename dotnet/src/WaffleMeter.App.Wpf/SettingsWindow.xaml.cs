@@ -356,6 +356,10 @@ public partial class SettingsWindow : Window
 
     private void OnResetMemoPosition(object sender, RoutedEventArgs e) => _viewModel.ResetMemoPosition();
 
+    private void OnPreviewInvulnEdge(object sender, RoutedEventArgs e) => _viewModel.PreviewInvulnEdge();
+
+    private void OnPreviewDirectionPanel(object sender, RoutedEventArgs e) => _viewModel.PreviewDirectionPanel();
+
     private bool _memoHotkeysSuspended;
 
     // 메모 본문을 입력하는 동안 전역 단축키를 내린다 — RegisterHotKey 로 잡힌 조합(단일 키도 허용된다)은 OS 가

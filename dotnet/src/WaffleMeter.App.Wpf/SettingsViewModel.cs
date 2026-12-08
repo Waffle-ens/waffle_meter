@@ -1474,6 +1474,34 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     public void ResetMemoPosition() => ResetPositionRequested?.Invoke("memo");
 
+    // ---- 전투 보조 ----
+    // 토글은 메모처럼 XAML 이 Settings.* 로 직접 묶는다. 방향 선택만 문자열 저장값을 ComboBox 인덱스로 옮기는 래퍼다.
+
+    /// <summary>미리보기 버튼 — "invuln"(무적 화면 효과를 잠깐 켠다) / "direction"(방향 신호 견본을 띄워 끌어
+    /// 옮기게 한다). 창은 App 이 들고 있어서 훅으로만 닿는다.</summary>
+    public Action<string>? CombatAssistPreviewRequested { get; set; }
+
+    public void PreviewInvulnEdge() => CombatAssistPreviewRequested?.Invoke("invuln");
+
+    public void PreviewDirectionPanel() => CombatAssistPreviewRequested?.Invoke("direction");
+
+    /// <summary>공격 방향을 ComboBox 의 SelectedIndex(0 끔 / 1 후방 / 2 정면)로 노출한다. 저장은 문자열이다
+    /// (<see cref="AttackDirectionPolicy"/>).</summary>
+    public int AttackDirectionIndex
+    {
+        get => (int)AttackDirectionPolicy.Parse(_settings.AttackDirection);
+        set
+        {
+            _settings.AttackDirection = AttackDirectionPolicy.ToKey(value switch
+            {
+                1 => PreferredAttackDirection.Back,
+                2 => PreferredAttackDirection.Front,
+                _ => PreferredAttackDirection.Off,
+            });
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>버프 아이콘 우하단에 스킬 레벨 배지를 그린다(기본 켜짐). 레벨을 못 읽은 버프는 배지 없음.</summary>
     public bool BuffUiShowLevel { get => _settings.BuffUiShowLevel; set { _settings.BuffUiShowLevel = value; OnPropertyChanged(); } }
     public bool ShowOtherPlayerBuffs { get => _settings.ShowOtherPlayerBuffs; set { _settings.ShowOtherPlayerBuffs = value; OnPropertyChanged(); } }
@@ -2375,7 +2403,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     /// </summary>
     public static readonly string[] NavKeys =
     {
-        "display", "theme", "window", "buffs", "cooldown", "memo", "alarms",
+        "display", "theme", "window", "buffs", "cooldown", "memo", "assist", "alarms",
         "battle", "hotkeys", "stats", "mystats", "gameopt", "advanced",
     };
 

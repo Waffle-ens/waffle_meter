@@ -2585,6 +2585,13 @@ public sealed class DataManager : ICaptureGameData
         // (food/drink/scroll/potion, in the lower item-code band) and blacklisted buffs are excluded.
         int owner = _userRepository.Executor();
 
+        // 무적 화면 효과. 버프 오버레이 사전보다 먼저 본다 — 아래 필터(블랙리스트·오버레이 제외·픽커에서 끈 버프)는
+        // "아이콘을 그릴지"의 결정이라, 사용자가 구원 아이콘을 꺼 뒀다고 무적 화면 효과까지 꺼지면 안 된다.
+        if (owner != 0 && uid == owner)
+        {
+            ObserveOwnerProtection(skillCode, buffStart, buffEnd, slot);
+        }
+
         // Buff-tracking diagnostics (crowded-raid overlay failure investigation). Counts, per job-buff seen,
         // whether it was accepted onto the self-overlay (uid==owner), or lost because the executor is unknown
         // (owner==0, e.g. a self-recognition 0x3633 dropped on a flooded instance entry). Single-consumer
@@ -2757,8 +2764,20 @@ public sealed class DataManager : ICaptureGameData
         }
 
         bool changed = false;
+        bool protectionChanged = false;
         lock (_ownerBuffGate)
         {
+            // 무적 화면 효과도 같은 슬롯 지목으로 끝낸다 — 구원·근성은 피격·해제로 예상보다 일찍 풀리는 일이 있고,
+            // 그때 화면이 선언 만료까지 빛나면 "아직 무적"으로 오독된다.
+            foreach (ProtectionFamily family in _ownerProtection
+                         .Where(kv => kv.Value.Slot != 0 && slots.Contains(kv.Value.Slot))
+                         .Select(kv => kv.Key)
+                         .ToList())
+            {
+                _ownerProtection.Remove(family);
+                protectionChanged = true;
+            }
+
             // on/off 오라는 제거로 지우지 않고 유예가 끝낼 때까지 둔다. 서버가 인스턴스를 지웠다가 1초 안에 새
             // 펄스를 보내는 일이 흔해서(실측 세션당 수~수십 회) 여기서 지우면 그게 곧 깜빡임이다.
             changed = RemoveStackSlotsLocked(slots, arrivedAt);
@@ -2777,6 +2796,11 @@ public sealed class DataManager : ICaptureGameData
         if (changed)
         {
             LiveBuffsChanged?.Invoke();
+        }
+
+        if (protectionChanged)
+        {
+            OwnerProtectionChanged?.Invoke();
         }
     }
 
@@ -2951,10 +2975,12 @@ public sealed class DataManager : ICaptureGameData
         {
             _ownerBuffs.Clear();
             _buffStacks.Clear(); // 부활 뒤 첫 적용이 1부터 다시 센다
+            _ownerProtection.Clear(); // 죽었으면 무적 화면 효과도 끝 — 조회 쪽 IsDead 와 이중 안전
             _ownerBuffClearRevision++;
         }
 
         LiveBuffsChanged?.Invoke();
+        OwnerProtectionChanged?.Invoke();
     }
 
     private long _ownerBuffClearRevision;
@@ -3799,6 +3825,91 @@ public sealed class DataManager : ICaptureGameData
         return (_diagJobBuffSeen, _diagSelfBuffAccepted, _diagOwnerZeroJobBuff, _userRepository.Executor(), storeCount, cdStore, cdActive, buffsOnCd);
     }
 
+    // ---- 무적 화면 효과: 본인에게 걸린 보호 효과 ----
+    // 버프 오버레이 사전(_ownerBuffs)과 따로 둔다. 그쪽은 픽커에서 끈 버프·블랙리스트·오버레이 제외를 걸러 낸 뒤의
+    // "그릴 아이콘" 목록이라, 거기서 읽으면 구원 아이콘을 꺼 둔 사용자에게는 무적 화면 효과도 조용히 꺼진다.
+    // 계열당 하나(가장 나중에 시작한 것)만 들고 있다. _ownerBuffGate 로 보호하고 _ownerBuffs 와 같은 지점에서 비운다.
+    private readonly Dictionary<ProtectionFamily, (long Start, long End, int Slot)> _ownerProtection = new();
+
+    /// <summary>본인 보호 효과가 걸리거나 풀렸다(사망·슬롯 제거·근성 종료 신호 포함). 소비자 스레드에서 올라온다.</summary>
+    public event Action? OwnerProtectionChanged;
+
+    /// <summary>본인에게 온 버프 하나를 보호 효과로 반영한다. executor 게이트를 이미 통과한 뒤에만 불린다.</summary>
+    private void ObserveOwnerProtection(int skillCode, long buffStart, long buffEnd, int slot)
+    {
+        bool changed = false;
+        lock (_ownerBuffGate)
+        {
+            if (skillCode == ProtectionBuffs.TenacityAftermathCode)
+            {
+                // 근성의 후속 내성 버프가 걸렸다 = 무적은 이미 끝났다. 무적보다 <b>나중에</b> 시작한 것만 믿는다 —
+                // 앞선 근성의 후속 효과가 새 근성 뒤에 늦게 도착한 것이면 새 무적을 끊으면 안 된다.
+                if (_ownerProtection.TryGetValue(ProtectionFamily.Tenacity, out var t) && buffStart >= t.Start)
+                {
+                    _ownerProtection.Remove(ProtectionFamily.Tenacity);
+                    changed = true;
+                }
+            }
+            else if (ProtectionBuffs.Classify(skillCode) is var family and not ProtectionFamily.None && buffEnd > buffStart)
+            {
+                // 같은 계열은 더 나중에 시작한 쪽이 이긴다(갱신 0x382B 는 시작 시각이 같거나 늦다).
+                if (!_ownerProtection.TryGetValue(family, out var prev) || buffStart >= prev.Start)
+                {
+                    _ownerProtection[family] = (buffStart, buffEnd, slot);
+                    changed = true;
+                }
+            }
+        }
+
+        if (changed)
+        {
+            OwnerProtectionChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// 지금 본인에게 살아 있는 보호 효과 중, 켜 둔 계열의 <b>가장 늦은 만료 시각</b>. 없으면 null.
+    /// <para>본인이 미확정이거나 죽어 있으면 null 이다 — 사망 브로드캐스트가 스토어를 비우지만, 사망 판정은 파티 HP
+    /// 등 다른 신호로도 먼저 서므로 조회에서도 한 번 더 막는다.</para>
+    /// </summary>
+    public long? OwnerProtectionEnd(long nowMs, bool salvation, bool barrier, bool tenacity)
+    {
+        int owner = _userRepository.Executor();
+        if (owner == 0 || IsDead(owner))
+        {
+            return null;
+        }
+
+        long? latest = null;
+        lock (_ownerBuffGate)
+        {
+            foreach (KeyValuePair<ProtectionFamily, (long Start, long End, int Slot)> kv in _ownerProtection)
+            {
+                bool enabled = kv.Key switch
+                {
+                    ProtectionFamily.Salvation => salvation,
+                    ProtectionFamily.Barrier => barrier,
+                    ProtectionFamily.Tenacity => tenacity,
+                    _ => false,
+                };
+                if (!enabled || kv.Value.Start > nowMs || kv.Value.End <= nowMs)
+                {
+                    continue;
+                }
+
+                if (latest is not { } l || kv.Value.End > l)
+                {
+                    latest = kv.Value.End;
+                }
+            }
+        }
+
+        return latest;
+    }
+
+    /// <summary>본인의 직격 한 번(소비자 스레드). 공격 방향 오버레이가 받는다. 구독자가 없으면 판정 비용도 없다.</summary>
+    public event Action<OwnHitObservation>? OwnHitObserved;
+
     /// <summary>Raised when a buff on the local player is applied/refreshed.</summary>
     public event Action? LiveBuffsChanged;
 
@@ -3917,6 +4028,7 @@ public sealed class DataManager : ICaptureGameData
             _ownerBuffs.Clear();
             _buffStacks.Clear();
             _cooldowns.Clear();
+            _ownerProtection.Clear();
         }
     }
 
@@ -4200,7 +4312,21 @@ public sealed class DataManager : ICaptureGameData
         // 전투 경계. 셋 다 "살아 있다"를 직접 말하는 신호다.
 
         MaybeFollowSelfTarget(pdp); // Feature 2 (염화의 수호검): 본인이 때리는 수호검으로 표시 전환
+
+        // 공격 방향 오버레이. 구독자가 있을 때만, 본인 직격만 넘긴다 — 판정(DoT·방향 0·타깃)은 App.Core 정책이 한다.
+        // 타깃 판정을 표시 전환(MaybeFollowSelfTarget) <b>뒤에</b> 하는 이유: 그 전환이 이 타격으로 일어났으면
+        // 이 타격의 대상이 곧 현재 타깃이다.
+        if (OwnHitObserved is { } onOwnHit && pdp.ActorId != 0 && pdp.ActorId == ExecutorId())
+        {
+            onOwnHit(new OwnHitObservation(pdp.Position, pdp.Dot, pdp.Damage, IsCurrentBossTarget(pdp.TargetId)));
+        }
     }
+
+    /// <summary>지금 전투 타깃이고 보스(또는 허수아비 시험 모드의 허수아비)인가. 허수아비는 시험 모드에서만 현재
+    /// 타깃이 되므로(<see cref="AcceptDummyHit"/>) 평소 필드의 허수아비는 여기서 자연히 빠진다.</summary>
+    private bool IsCurrentBossTarget(int targetId) =>
+        targetId > 0 && targetId == CurrentTarget()
+        && GetMobId(targetId) is { } code && Mob(code) is { Boss: true } or { IsDummy: true };
 
     // ---- 그로기(무력화) 게이지 ----
 
