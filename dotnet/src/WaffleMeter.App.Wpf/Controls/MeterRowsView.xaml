@@ -24,41 +24,112 @@
             티어 칩의 자체 툴팁은 더 안쪽 주인이라 그 위에서는 그쪽이 그대로 이긴다.
             팝업 그림자(HasDropShadow)는 끈다 — 소프트웨어 렌더라 그림자도 비용이다. 카드 테두리로 충분하다.
         -->
-        <DataTemplate x:Key="RowHoverLineTemplate">
-            <StackPanel Margin="0,0,0,5">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <Ellipse Grid.Column="0" Width="5" Height="5" Margin="0,0,5,0" VerticalAlignment="Center"
-                             Fill="{DynamicResource Skin.Accent}" Visibility="{Binding PinVisibility}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource Skin.Fg}" FontSize="11.5"
-                               TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Grid.Column="2" Text="{Binding DetailText}" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10.5"
-                               Margin="8,0,0,0" VerticalAlignment="Center" Visibility="{Binding DetailVisibility}"/>
-                    <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{DynamicResource Skin.Fg}" FontSize="11.5"
-                               FontWeight="SemiBold" MinWidth="44" TextAlignment="Right" Margin="8,0,0,0"/>
-                </Grid>
-                <Grid Height="3" Margin="0,3,0,0">
+        <!-- 값 색은 스킨이 정한다(Skin.Rate* · Skin.SkillRank* · Skin.BuffUptime). 여기서는 "어느 값에 어느 색"만 고른다. -->
+        <Style x:Key="RowHoverRateFill" TargetType="Border">
+            <Setter Property="CornerRadius" Value="2"/>
+            <Setter Property="Background" Value="{DynamicResource Skin.RateParry}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Kind}" Value="Crit"><Setter Property="Background" Value="{DynamicResource Skin.RateCrit}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Strong"><Setter Property="Background" Value="{DynamicResource Skin.RateStrong}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Perfect"><Setter Property="Background" Value="{DynamicResource Skin.RatePerfect}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Position"><Setter Property="Background" Value="{DynamicResource Skin.RatePosition}"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="RowHoverRankFill" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Skin.SkillRank5}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Rank}" Value="0"><Setter Property="Background" Value="{DynamicResource Skin.SkillRank1}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Rank}" Value="1"><Setter Property="Background" Value="{DynamicResource Skin.SkillRank2}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Rank}" Value="2"><Setter Property="Background" Value="{DynamicResource Skin.SkillRank3}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Rank}" Value="3"><Setter Property="Background" Value="{DynamicResource Skin.SkillRank4}"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 판정률 한 칸: 이름 · 미니 막대 · 값 -->
+        <DataTemplate x:Key="RowHoverRateTemplate">
+            <Grid Margin="6,0,6,5">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="26"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="40"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10.5" VerticalAlignment="Center"/>
+                <Grid Grid.Column="1" Height="4" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="{Binding BarRatio, Converter={StaticResource RatioToStar}}"/>
                         <ColumnDefinition Width="{Binding BarRest, Converter={StaticResource RatioToStar}}"/>
                     </Grid.ColumnDefinitions>
-                    <Border Grid.ColumnSpan="2" CornerRadius="1.5" Background="{DynamicResource Skin.GaugeTrack}"/>
-                    <Border Grid.Column="0" CornerRadius="1.5" Background="{DynamicResource Skin.Accent}"/>
+                    <Border Grid.ColumnSpan="2" CornerRadius="2" Background="{DynamicResource Skin.GaugeTrack}"/>
+                    <Border Grid.Column="0" Style="{StaticResource RowHoverRateFill}"/>
                 </Grid>
-            </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding ValueText}" Foreground="{DynamicResource Skin.Fg}" FontSize="11" FontWeight="SemiBold"
+                           TextAlignment="Right" Opacity="{Binding ValueOpacity}"/>
+            </Grid>
         </DataTemplate>
 
+        <!-- 상위 스킬 구성 막대의 조각 하나 -->
+        <DataTemplate x:Key="RowHoverSegmentTemplate">
+            <Border Width="{Binding SegmentWidth}" Height="8" Margin="0,0,1,0" Style="{StaticResource RowHoverRankFill}"/>
+        </DataTemplate>
+
+        <!-- 상위 스킬 범례 한 줄: 색 점 · 이름 · 피해량 · 비중 -->
+        <DataTemplate x:Key="RowHoverSkillTemplate">
+            <Grid Margin="0,0,0,3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border Width="8" Height="8" CornerRadius="2" Margin="0,1,6,0" VerticalAlignment="Center"
+                        Style="{StaticResource RowHoverRankFill}"/>
+                <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource Skin.Fg}" FontSize="11.5"
+                           TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="2" Text="{Binding DetailText}" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10.5"
+                           Margin="8,0,0,0" VerticalAlignment="Center" Visibility="{Binding DetailVisibility}"/>
+                <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{DynamicResource Skin.Fg}" FontSize="11.5"
+                           FontWeight="SemiBold" MinWidth="42" TextAlignment="Right" Margin="6,0,0,0"/>
+            </Grid>
+        </DataTemplate>
+
+        <!-- 버프 가동률 한 줄: (고정 표식) 이름 · 막대 · 값 -->
+        <DataTemplate x:Key="RowHoverBuffTemplate">
+            <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="86"/>
+                    <ColumnDefinition Width="38"/>
+                </Grid.ColumnDefinitions>
+                <Ellipse Grid.Column="0" Width="5" Height="5" Margin="0,0,5,0" VerticalAlignment="Center"
+                         Fill="{DynamicResource Skin.BuffUptime}" Visibility="{Binding PinVisibility}"/>
+                <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource Skin.Fg}" FontSize="11.5"
+                           TextTrimming="CharacterEllipsis"/>
+                <Grid Grid.Column="2" Height="5" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{Binding BarRatio, Converter={StaticResource RatioToStar}}"/>
+                        <ColumnDefinition Width="{Binding BarRest, Converter={StaticResource RatioToStar}}"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.ColumnSpan="2" CornerRadius="2.5" Background="{DynamicResource Skin.GaugeTrack}"/>
+                    <Border Grid.Column="0" CornerRadius="2.5" Background="{DynamicResource Skin.BuffUptime}"/>
+                </Grid>
+                <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{DynamicResource Skin.Fg}" FontSize="11.5"
+                           FontWeight="SemiBold" TextAlignment="Right"/>
+            </Grid>
+        </DataTemplate>
+
+        <!--
+            카드 구성(위→아래): 머리(직업 아이콘·이름·지분 고리) → 핵심 수치 타일 3 → 판정률 미니 막대 6 →
+            상위 스킬(구성 막대 하나 + 범례) → 버프 가동률 → 안내.
+            ⚠️ 폭 290 · 좌우 안쪽 여백 12 는 RowHoverCardViewModel.CompositionBarWidth(264) 와 구성 막대 Clip 의 264 에
+               묶여 있다. 하나를 바꾸면 셋을 같이 바꿔야 조각 합이 막대 폭과 맞는다.
+        -->
         <DataTemplate x:Key="RowHoverCardTemplate" DataType="{x:Type local:RowHoverCardViewModel}">
             <Border Width="290" CornerRadius="8" BorderThickness="1" Padding="12,10,12,8"
                     Background="{DynamicResource Skin.PanelBg}" BorderBrush="{DynamicResource Skin.Border}"
                     TextElement.FontFamily="Segoe UI" Typography.NumeralAlignment="Tabular">
                 <StackPanel>
-                    <!-- 머리: 직업 아이콘 · 이름 / 직업·전투력 · 지분 -->
+                    <!-- 머리: 직업 아이콘 · 이름 / 직업·전투력 · 지분 고리(색 = 미터에서 그 행의 게이지 색) -->
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -73,65 +144,75 @@
                             <TextBlock Text="{Binding SubtitleText}" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10.5"
                                        Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0">
-                            <TextBlock Text="지분" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10" HorizontalAlignment="Right"/>
-                            <TextBlock Text="{Binding ShareText}" Foreground="{DynamicResource Skin.Fg}" FontSize="15" FontWeight="Bold"
-                                       HorizontalAlignment="Right"/>
-                        </StackPanel>
+                        <Grid Grid.Column="2" Width="40" Height="40" Margin="8,0,0,0" VerticalAlignment="Center"
+                              ToolTipService.IsEnabled="False">
+                            <Ellipse Margin="2" Stroke="{DynamicResource Skin.GaugeTrack}" StrokeThickness="4"/>
+                            <Path Data="{Binding ShareArc}" Stroke="{Binding ShareBrush}" StrokeThickness="4"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            <TextBlock Text="{Binding ShareRingText}" Foreground="{DynamicResource Skin.Fg}" FontSize="10.5"
+                                       FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
                     </Grid>
 
-                    <Border Height="1" Margin="0,9,0,8" Background="{DynamicResource Skin.SoftBorder}"/>
-
-                    <!-- 핵심 수치 3 + 판정률 6 (상세창 상단 타일과 같은 값) -->
-                    <UniformGrid Columns="3">
-                        <StackPanel Margin="0,0,6,6">
-                            <TextBlock Text="DPS" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
-                            <TextBlock Text="{Binding DpsText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
-                        </StackPanel>
-                        <StackPanel Margin="0,0,6,6">
-                            <TextBlock Text="총 피해" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
-                            <TextBlock Text="{Binding TotalText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
-                        </StackPanel>
-                        <StackPanel Margin="0,0,0,6">
-                            <TextBlock Text="전투 시간" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
-                            <TextBlock Text="{Binding TimeText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
-                        </StackPanel>
-                        <StackPanel Margin="0,0,6,6">
-                            <TextBlock Text="치명" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
-                            <TextBlock Text="{Binding CritText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
-                        </StackPanel>
-                        <StackPanel Margin="0,0,6,6">
-                            <TextBlock Text="후방" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
-                            <TextBlock Text="{Binding BackText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
-                        </StackPanel>
-                        <StackPanel Margin="0,0,0,6">
-                            <TextBlock Text="전방" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
-                            <TextBlock Text="{Binding FrontText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
-                        </StackPanel>
-                        <StackPanel Margin="0,0,6,6">
-                            <TextBlock Text="강타" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
-                            <TextBlock Text="{Binding StrongText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
-                        </StackPanel>
-                        <StackPanel Margin="0,0,6,6">
-                            <TextBlock Text="완벽" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
-                            <TextBlock Text="{Binding PerfectText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
-                        </StackPanel>
-                        <StackPanel Margin="0,0,0,6">
-                            <TextBlock Text="페리" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"/>
-                            <TextBlock Text="{Binding ParryText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="SemiBold"/>
-                        </StackPanel>
+                    <!-- 핵심 수치 3 (상세창 상단 타일과 같은 값). DPS 만 강조색 — 상세창이 출력 수치에 쓰는 색이다. -->
+                    <UniformGrid Columns="3" Margin="-2,8,-2,6">
+                        <Border CornerRadius="6" Padding="8,5,8,6" Margin="2" Background="{DynamicResource Skin.StatBg}">
+                            <StackPanel>
+                                <TextBlock Text="DPS" Foreground="{DynamicResource Skin.MutedFg}" FontSize="9.5"/>
+                                <TextBlock Text="{Binding DpsText}" Foreground="{DynamicResource Skin.Accent}" FontSize="12.5" FontWeight="Bold"/>
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="6" Padding="8,5,8,6" Margin="2" Background="{DynamicResource Skin.StatBg}">
+                            <StackPanel>
+                                <TextBlock Text="총 피해" Foreground="{DynamicResource Skin.MutedFg}" FontSize="9.5"/>
+                                <TextBlock Text="{Binding TotalText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="Bold"/>
+                            </StackPanel>
+                        </Border>
+                        <Border CornerRadius="6" Padding="8,5,8,6" Margin="2" Background="{DynamicResource Skin.StatBg}">
+                            <StackPanel>
+                                <TextBlock Text="전투 시간" Foreground="{DynamicResource Skin.MutedFg}" FontSize="9.5"/>
+                                <TextBlock Text="{Binding TimeText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="Bold"/>
+                            </StackPanel>
+                        </Border>
                     </UniformGrid>
 
+                    <!-- 판정률 6: 미니 막대 2열 -->
+                    <ItemsControl ItemsSource="{Binding Rates}" ItemTemplate="{StaticResource RowHoverRateTemplate}"
+                                  Margin="-6,0,-6,2" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+
+                    <!-- 상위 스킬: 구성 막대 하나(남는 부분 = 그 밖의 스킬) + 범례 -->
                     <StackPanel Visibility="{Binding SkillsVisibility}">
                         <TextBlock Text="상위 스킬" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10" FontWeight="SemiBold"
                                    Margin="0,4,0,5"/>
-                        <ItemsControl ItemsSource="{Binding Skills}" ItemTemplate="{StaticResource RowHoverLineTemplate}"/>
+                        <Grid Height="8" Margin="0,0,0,6">
+                            <Border CornerRadius="4" Background="{DynamicResource Skin.GaugeTrack}"/>
+                            <ItemsControl ItemsSource="{Binding Skills}" ItemTemplate="{StaticResource RowHoverSegmentTemplate}"
+                                          Focusable="False">
+                                <ItemsControl.Clip>
+                                    <RectangleGeometry Rect="0,0,264,8" RadiusX="4" RadiusY="4"/>
+                                </ItemsControl.Clip>
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Skills}" ItemTemplate="{StaticResource RowHoverSkillTemplate}"
+                                      Focusable="False"/>
                     </StackPanel>
 
                     <StackPanel Visibility="{Binding BuffsVisibility}">
                         <TextBlock Text="버프 가동률" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10" FontWeight="SemiBold"
-                                   Margin="0,4,0,5"/>
-                        <ItemsControl ItemsSource="{Binding Buffs}" ItemTemplate="{StaticResource RowHoverLineTemplate}"/>
+                                   Margin="0,5,0,5"/>
+                        <ItemsControl ItemsSource="{Binding Buffs}" ItemTemplate="{StaticResource RowHoverBuffTemplate}"
+                                      Focusable="False"/>
                     </StackPanel>
 
                     <TextBlock Text="클릭하면 전체 상세를 엽니다" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"

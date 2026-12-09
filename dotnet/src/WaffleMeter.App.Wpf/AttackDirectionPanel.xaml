@@ -6,27 +6,40 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ResizeMode="NoResize" ShowActivated="False"
         SizeToContent="WidthAndHeight" Left="60" Top="420" FontFamily="Segoe UI">
-    <!-- 작은 알약 하나: 왼쪽은 보스를 위에서 본 원(위쪽 작은 삼각형 = 보스가 보는 쪽)과 노리는 쪽 호, 오른쪽은 짧은 말.
+    <!-- 다이얼 하나: 보스를 위에서 본 원판(위쪽 작은 삼각형 = 보스가 보는 쪽)에 노리는 쪽 호가 굵게 켜진다.
+         틀리면 "지금 내가 치는 쪽" 흰 점에서 노리는 쪽으로 도는 점선 화살표가, 맞으면 가운데 체크가 뜬다.
+         글자는 그림을 못 읽은 사람을 위한 캡션이다 — 곁눈으로는 호의 위치와 색만으로 읽힌다.
+         원판 좌표는 54 정사각(AttackDirectionViewModel 의 경로들이 이 좌표로 적혀 있다).
          창 전체가 드래그 핸들이다(위치 옮기기 미리보기 동안만 클릭을 받고, 실제 신호는 클릭 통과로 뜬다).
          ResizeMode=NoResize — SizeToContent 창은 크기 조절이 시작되는 순간 자동 크기가 꺼진다. -->
     <Grid MouseLeftButtonDown="OnDragHandle" Background="Transparent">
         <StackPanel Opacity="{Binding CueOpacity}">
-            <Border CornerRadius="15" Padding="9,4,13,4" BorderThickness="1.5"
-                    Background="#E6161B25" BorderBrush="{Binding Accent}" HorizontalAlignment="Center">
-                <StackPanel Orientation="Horizontal">
-                    <Canvas Width="22" Height="22" VerticalAlignment="Center" Margin="0,0,7,0">
-                        <!-- 보스 몸통 -->
-                        <Ellipse Canvas.Left="4" Canvas.Top="4" Width="14" Height="14"
-                                 Stroke="#8CFFFFFF" StrokeThickness="1.2"/>
-                        <!-- 보스가 보는 쪽(위) -->
-                        <Path Data="M 11,1.2 L 13.4,4.6 L 8.6,4.6 Z" Fill="#B3FFFFFF"/>
-                        <!-- 노리는 쪽 호(후방 = 아래, 정면 = 위) -->
-                        <Path Data="{Binding ArcData}" Stroke="{Binding Accent}" StrokeThickness="3"
-                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+            <Grid Width="54" Height="54" HorizontalAlignment="Center">
+                <Ellipse Fill="#E6161B25" Stroke="{Binding Accent}" StrokeThickness="1.5"/>
+                <Canvas Width="54" Height="54">
+                    <!-- 보스 몸통 -->
+                    <Ellipse Canvas.Left="17" Canvas.Top="17" Width="20" Height="20"
+                             Stroke="#99FFFFFF" StrokeThickness="1.4"/>
+                    <!-- 보스가 보는 쪽(위) -->
+                    <Path Data="M 27,11.6 L 30.2,16.6 L 23.8,16.6 Z" Fill="#CCFFFFFF"/>
+                    <!-- 노리는 쪽 호(후방 = 아래, 정면 = 위) -->
+                    <Path Data="{Binding ArcData}" Stroke="{Binding Accent}" StrokeThickness="5"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    <!-- 틀림: 내 위치(노리는 쪽의 반대편) → 노리는 쪽으로 -->
+                    <Canvas Visibility="{Binding GuideVisibility}">
+                        <Ellipse Canvas.Left="33.7" Canvas.Top="{Binding GuideDotTop}" Width="5.6" Height="5.6" Fill="White"/>
+                        <Path Data="{Binding GuideSweep}" Stroke="{Binding Accent}" StrokeThickness="1.8"
+                              StrokeDashArray="2.2 1.6" Opacity="0.95"/>
+                        <Path Data="{Binding GuideHead}" Fill="{Binding Accent}"/>
                     </Canvas>
-                    <TextBlock Text="{Binding Text}" Foreground="{Binding Accent}" FontSize="13.5" FontWeight="SemiBold"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
+                    <!-- 맞음 -->
+                    <Path Data="M 22.6,27.4 L 25.9,30.6 L 31.6,23.9" Stroke="{Binding Accent}" StrokeThickness="2.2"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          Visibility="{Binding CheckVisibility}"/>
+                </Canvas>
+            </Grid>
+            <Border CornerRadius="8" Padding="7,1,7,2" Margin="0,3,0,0" Background="#D9161B25" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding Text}" Foreground="{Binding Accent}" FontSize="12" FontWeight="SemiBold"/>
             </Border>
             <TextBlock Text="드래그해서 옮기기" Foreground="#CCFFFFFF" FontSize="10.5" HorizontalAlignment="Center"
                        Margin="0,3,0,0" Visibility="{Binding HintVisibility}">

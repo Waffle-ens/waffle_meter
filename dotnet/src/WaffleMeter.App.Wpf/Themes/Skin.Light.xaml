@@ -52,4 +52,19 @@
          가장자리는 완전히 투명해져 "창"이 아니라 "게임 위에 얹힌 글자"로 읽힌다. -->
     <Color x:Key="Skin.ScrimCore">#D1FAFCFF</Color>
     <Color x:Key="Skin.ScrimEdge">#52FAFCFF</Color>
+
+    <!-- 행 요약 카드의 값 색. 꾸밈이 아니라 뜻을 싣는다: 치명 = 출력(상세창의 청록), 강타 = 상세창·통계 웹과 같은 자홍,
+         후방·전방은 같은 "위치" 색, 버프 가동률은 호박색 한 가지. 상위 스킬 1~5위는 청록에서 보라로 가는 한 줄기라
+         순위가 색으로도 읽힌다(OKLCH 에서 등간격 보간). 밝은 바탕이라 한 단계 어두운 값 — 막대는 트랙 대비 3:1 이상(가장 낮은 값이 위치색 3.2:1). -->
+    <SolidColorBrush x:Key="Skin.RateCrit" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="Skin.RateStrong" Color="#FFDB2777"/>
+    <SolidColorBrush x:Key="Skin.RatePerfect" Color="#FF7C3AED"/>
+    <SolidColorBrush x:Key="Skin.RatePosition" Color="#FF0284C7"/>
+    <SolidColorBrush x:Key="Skin.RateParry" Color="#FF64748B"/>
+    <SolidColorBrush x:Key="Skin.BuffUptime" Color="#FFB45309"/>
+    <SolidColorBrush x:Key="Skin.SkillRank1" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="Skin.SkillRank2" Color="#FF037687"/>
+    <SolidColorBrush x:Key="Skin.SkillRank3" Color="#FF0572A7"/>
+    <SolidColorBrush x:Key="Skin.SkillRank4" Color="#FF355EE2"/>
+    <SolidColorBrush x:Key="Skin.SkillRank5" Color="#FF7C3AED"/>
 </ResourceDictionary>

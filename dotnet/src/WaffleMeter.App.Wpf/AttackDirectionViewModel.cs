@@ -11,14 +11,23 @@ namespace WaffleMeter.App.Wpf;
 public sealed class AttackDirectionViewModel : INotifyPropertyChanged
 {
     // 틀림 = 호박색(주의), 맞음 = 초록. 빨강을 쓰지 않는 이유: 게임의 위험 장판·체력 경고가 빨강이라 같은 색이면
-    // 화면 구석의 작은 알약이 "위험"으로 먼저 읽힌다. 틀린 방향은 손해이지 위험이 아니다.
+    // 화면 구석의 작은 다이얼이 "위험"으로 먼저 읽힌다. 틀린 방향은 손해이지 위험이 아니다.
     private static readonly Brush MismatchAccent = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xB5, 0x47)));
     private static readonly Brush CorrectAccent = Freeze(new SolidColorBrush(Color.FromRgb(0x5B, 0xD0, 0x8A)));
 
-    // 보스 몸통(중심 11,11 · 반지름 7) 바깥 반지름 9.5 의 90도 호. y 가 아래로 자라는 좌표라 아래쪽 호는 각도가
-    // 줄어드는 방향(sweep 0), 위쪽 호는 늘어나는 방향(sweep 1)이다.
-    private static readonly Geometry BackArc = Freeze(Geometry.Parse("M 4.28,17.72 A 9.5,9.5 0 0 0 17.72,17.72"));
-    private static readonly Geometry FrontArc = Freeze(Geometry.Parse("M 4.28,4.28 A 9.5,9.5 0 0 1 17.72,4.28"));
+    // 원판 좌표 54 정사각, 중심 (27,27). 보스 몸통 반지름 10, 그 바깥 반지름 19 에 노리는 쪽 호(100도)를 얹는다.
+    // y 가 아래로 자라는 좌표라 아래쪽 호는 각도가 줄어드는 방향(sweep 0), 위쪽 호는 늘어나는 방향(sweep 1)이다.
+    private static readonly Geometry BackArc = Freeze(Geometry.Parse("M 12.45,39.21 A 19,19 0 0 0 41.55,39.21"));
+    private static readonly Geometry FrontArc = Freeze(Geometry.Parse("M 12.45,14.79 A 19,19 0 0 1 41.55,14.79"));
+
+    // 틀림 안내: 내 위치 점(노리는 쪽의 반대편 오른쪽 위/아래, 같은 반지름 19)에서 오른쪽으로 돌아 노리는 쪽 호 앞까지
+    // 가는 점선과 그 끝의 화살촉. 후방을 노리면 위에서 아래로, 정면을 노리면 아래에서 위로 돈다(서로 상하 대칭).
+    private const double BackGuideDotTop = 7.75;
+    private const double FrontGuideDotTop = 40.65;
+    private static readonly Geometry BackGuideSweep = Freeze(Geometry.Parse("M 39.6,12.9 A 19,19 0 0 1 45.35,31.92"));
+    private static readonly Geometry FrontGuideSweep = Freeze(Geometry.Parse("M 39.6,41.1 A 19,19 0 0 0 45.35,22.08"));
+    private static readonly Geometry BackGuideHead = Freeze(Geometry.Parse("M 44.52,35.6 L 48.2,32.3 L 42.5,31.0 Z"));
+    private static readonly Geometry FrontGuideHead = Freeze(Geometry.Parse("M 44.52,18.4 L 48.2,21.7 L 42.5,23.0 Z"));
 
     private string _text = "";
     public string Text { get => _text; private set => Set(ref _text, value); }
@@ -29,8 +38,27 @@ public sealed class AttackDirectionViewModel : INotifyPropertyChanged
     private Geometry _arcData = BackArc;
     public Geometry ArcData { get => _arcData; private set => Set(ref _arcData, value); }
 
+    private Geometry _guideSweep = BackGuideSweep;
+    /// <summary>틀림 안내의 점선(내 위치 → 노리는 쪽).</summary>
+    public Geometry GuideSweep { get => _guideSweep; private set => Set(ref _guideSweep, value); }
+
+    private Geometry _guideHead = BackGuideHead;
+    public Geometry GuideHead { get => _guideHead; private set => Set(ref _guideHead, value); }
+
+    private double _guideDotTop = BackGuideDotTop;
+    /// <summary>"지금 내가 치는 쪽" 흰 점의 Canvas.Top.</summary>
+    public double GuideDotTop { get => _guideDotTop; private set => Set(ref _guideDotTop, value); }
+
+    private Visibility _guideVisibility = Visibility.Visible;
+    /// <summary>틀림일 때만: 내 위치 점 + 점선 화살표.</summary>
+    public Visibility GuideVisibility { get => _guideVisibility; private set => Set(ref _guideVisibility, value); }
+
+    private Visibility _checkVisibility = Visibility.Collapsed;
+    /// <summary>맞음일 때만: 원판 가운데 체크.</summary>
+    public Visibility CheckVisibility { get => _checkVisibility; private set => Set(ref _checkVisibility, value); }
+
     private double _cueOpacity;
-    /// <summary>알약 전체의 불투명도 — 신호가 흐려지는 구간에서만 1 아래로 내려간다.</summary>
+    /// <summary>다이얼 전체의 불투명도 — 신호가 흐려지는 구간에서만 1 아래로 내려간다.</summary>
     public double CueOpacity { get => _cueOpacity; private set => Set(ref _cueOpacity, value); }
 
     private Visibility _hintVisibility = Visibility.Collapsed;
@@ -42,6 +70,9 @@ public sealed class AttackDirectionViewModel : INotifyPropertyChanged
     {
         bool front = preferred == PreferredAttackDirection.Front;
         ArcData = front ? FrontArc : BackArc;
+        GuideSweep = front ? FrontGuideSweep : BackGuideSweep;
+        GuideHead = front ? FrontGuideHead : BackGuideHead;
+        GuideDotTop = front ? FrontGuideDotTop : BackGuideDotTop;
         string side = front ? "정면" : "후방";
         if (preview)
         {
@@ -54,10 +85,14 @@ public sealed class AttackDirectionViewModel : INotifyPropertyChanged
             case DirectionCue.Correct:
                 Text = side + " ✓";
                 Accent = CorrectAccent;
+                GuideVisibility = Visibility.Collapsed;
+                CheckVisibility = Visibility.Visible;
                 break;
             default:
-                Text = side + "으로!";
+                Text = side + "으로";
                 Accent = MismatchAccent;
+                GuideVisibility = Visibility.Visible;
+                CheckVisibility = Visibility.Collapsed;
                 break;
         }
 
