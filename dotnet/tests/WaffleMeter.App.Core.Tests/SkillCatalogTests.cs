@@ -8,7 +8,7 @@ public class SkillCatalogTests
     [Fact]
     public void Maps_cover_all_skills_with_unique_codes()
     {
-        Assert.Equal(184, SkillCatalog.Skills.Count); // 148 + 19 권성 (2026-07-01 신직업) + 17 주요 패시브
+        Assert.Equal(188, SkillCatalog.Skills.Count); // 148 + 19 권성 (2026-07-01 신직업) + 21 주요 패시브
         Assert.Equal(SkillCatalog.Skills.Count, SkillCatalog.Skills.Select(s => s.Code).Distinct().Count());
         Assert.Equal(SkillCatalog.Skills.Count, SkillCatalog.DefaultVisibleCodes.Count);
     }

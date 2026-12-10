@@ -217,14 +217,18 @@ public static class SkillCatalog
         new(12770000, "수호성", "모욕의 포효", false, IsPassive: true),
         new(13740000, "살성", "배후 강타", false, IsPassive: true),
         new(13720000, "살성", "빈틈 노리기", false, IsPassive: true),
+        new(13750000, "살성", "강습 자세", false, IsPassive: true),
         new(14740000, "궁성", "집중의 눈", false, IsPassive: true),
         new(14750000, "궁성", "사냥꾼의 결의", false, IsPassive: true),
         new(15740000, "마도성", "불꽃의 로브", false, IsPassive: true),
         new(16710000, "정령성", "정령 타격", false, IsPassive: true),
+        new(16780000, "정령성", "원소 결집", false, IsPassive: true),
+        new(16730000, "정령성", "정령 강림", false, IsPassive: true),
         new(16760000, "정령성", "정신 집중", false, IsPassive: true),
         new(18800000, "호법성", "바람의 약속", false, IsPassive: true),
         new(18760000, "호법성", "충격 적중", false, IsPassive: true),
         new(17780000, "치유성", "대지의 은총", false, IsPassive: true),
+        new(17800000, "치유성", "찬란한 가호", false, IsPassive: true),
         new(17730000, "치유성", "주신의 은총", false, IsPassive: true),
         // 권성의 '폭주 증폭'은 액티브 '폭주'(19130000) 및 스킬별 [폭주] 변형들과 다른 코드다. 2026-08-12
         // 패치에서 클라가 맞바꾼 것은 그 [폭주]/평상시 액티브 쌍(19150000↔19160000 등)이고 09-01에 교정됐다
