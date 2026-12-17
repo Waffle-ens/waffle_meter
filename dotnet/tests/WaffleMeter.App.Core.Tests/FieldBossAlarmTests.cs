@@ -14,11 +14,11 @@ public class FieldBossAlarmTests
     public void Catalog_lists_every_boss_split_by_region()
     {
         var all = FieldBossCatalog.All();
-        // 85 + 감시자 카이라의 둘째 개체 2600099 (클라 125) + 모르헤임 2부 5종 (2026-11-04)
-        Assert.Equal(91, all.Count);
+        // 85 + 감시자 카이라의 둘째 개체 2600099 (클라 125) + 엘테넨·모르헤임 2부 5종씩 (2026-11-04)
+        Assert.Equal(96, all.Count);
         Assert.Equal(24, FieldBossCatalog.InRegion(FieldBossRegion.Verteron).Count);
         Assert.Equal(24, FieldBossCatalog.InRegion(FieldBossRegion.Altgard).Count);
-        Assert.Equal(12, FieldBossCatalog.InRegion(FieldBossRegion.Eltnen).Count);
+        Assert.Equal(17, FieldBossCatalog.InRegion(FieldBossRegion.Eltnen).Count);
         Assert.Equal(17, FieldBossCatalog.InRegion(FieldBossRegion.Morheim).Count);
         Assert.Equal(14, FieldBossCatalog.InRegion(FieldBossRegion.Abyss).Count);
         Assert.All(all, b => Assert.False(string.IsNullOrWhiteSpace(b.Name)));
@@ -56,9 +56,15 @@ public class FieldBossAlarmTests
         Assert.True(FieldBossCatalog.TryResolveWireCode(2002, out int kaira));
         Assert.Equal(2600089, kaira);
 
-        // …엘테넨 carries the mob code itself.
-        Assert.True(FieldBossCatalog.TryResolveWireCode(2101217, out int beremon));
+        // 엘테넨 switched to slot codes with the 2026-11-04 update (2부), and still takes the old mob code.
+        Assert.True(FieldBossCatalog.TryResolveWireCode(101101, 1011, out int beremon));
         Assert.Equal(2101217, beremon);
+        Assert.True(FieldBossCatalog.TryResolveWireCode(2101217, 1011, out int beremonByMobCode));
+        Assert.Equal(2101217, beremonByMobCode);
+        Assert.True(FieldBossCatalog.TryResolveWireCode(101109, 1011, out int nidhoggBySlot));
+        Assert.Equal(2101343, nidhoggBySlot);
+        Assert.True(FieldBossCatalog.TryResolveWireCode(101117, 1011, out int tarna));
+        Assert.Equal(2101602, tarna);
 
         // 모르헤임 switched to slot codes with the 2026-11-04 update (2부), and still takes the old mob code.
         Assert.True(FieldBossCatalog.TryResolveWireCode(111101, 1111, out int pargon));

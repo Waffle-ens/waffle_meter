@@ -33007,6 +33007,26 @@
     "boss": true
   },
   {
+    "code": 2101708,
+    "name": "최초의 라토하 아르히즈",
+    "boss": true
+  },
+  {
+    "code": 2101748,
+    "name": "신전 수호상 가르넥스",
+    "boss": true
+  },
+  {
+    "code": 2101749,
+    "name": "분열된 카푸트",
+    "boss": true
+  },
+  {
+    "code": 2101770,
+    "name": "엘테넨 특임관 파룸",
+    "boss": true
+  },
+  {
     "code": 2110465,
     "name": "강탈자 파이트론",
     "boss": true

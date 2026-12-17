@@ -53,21 +53,25 @@ public class FieldBossTimerParserTests
     /// <summary>2026-07-27 20:05 KST — when the 베르테론 table was captured.</summary>
     private const long VerteronArrivedAt = 1_785_150_000_000L;
 
-    // REAL 어비스 하층 (map 20, 8 entries) and 중층 (map 22, 5 entries) bodies, captured 2026-07-27 20:52.
-    // Two-byte slot codes (2001.., 2201..). Note the 감시자 카이라 record (D2 0F): its timestamp is all
-    // zeroes — the server sends no time for that one boss, which is what the fixed schedule stands in for.
+    // REAL 어비스 하층 body (map 20, 6 entries), captured 2026-11-26 00:58 KST — after the 2026-11-11 renumbering:
+    // 2001 정령왕 아그로, 2002/2003 감시자 카이라 ×2 (timestamps zeroed: the server never times them), 2004~2006
+    // 수호신장 나흐마 ×3 (server time Fri 11-27 23:00). Under the pre-11-11 pairing this very body resolved 2003 to a
+    // 나흐마 with an invented 22:05 and 2006 to the removed 집행자 타마사.
     private const string RealAbyssLowerBody =
-        "00 00 14 00 00 00 08 00 D1 0F 00 9D 55 E4 A3 9F 01 00 00 00 D2 0F 00 00 00 00 00 00 00 00 00 D8 " +
-        "0F A0 EB 15 AE 9F 01 00 00 00 D3 0F 60 2C 47 B8 9F 01 00 00 00 D4 0F 60 2C 47 B8 9F 01 00 00 00 " +
-        "D5 0F 60 2C 47 B8 9F 01 00 00 00 D6 0F A0 EB 15 AE 9F 01 00 00 00 D7 0F A0 EB 15 AE 9F 01 00 00 " +
-        "00 00 00";
+        "00 00 14 00 00 00 06 00 D5 0F 00 00 4B 4E 1D A2 01 00 00 00 D1 0F 00 00 00 00 00 00 00 00 00 D2 " +
+        "0F 00 00 00 00 00 00 00 00 00 D3 0F 00 00 00 00 00 00 00 00 00 D6 0F 00 4B 4E 1D A2 01 00 00 00 " +
+        "D4 0F 00 4B 4E 1D A2 01 00 00 00 00 00";
 
+    /// <summary>2026-11-26 00:58:34 KST — when <see cref="RealAbyssLowerBody"/> was captured.</summary>
+    private const long AbyssLowerArrivedAt = 1_795_622_314_018L;
+
+    // REAL 어비스 중층 body (map 22, 5 entries), captured 2026-07-27 20:52. Two-byte slot codes (2201..).
     private const string RealAbyssMiddleBody =
         "00 00 16 00 00 00 05 00 99 11 00 60 2C 47 B8 9F 01 00 00 00 9D 11 A0 EB 15 AE 9F 01 00 00 00 9A " +
         "11 60 2C 47 B8 9F 01 00 00 00 9B 11 A0 EB 15 AE 9F 01 00 00 00 9C 11 A0 EB 15 AE 9F 01 00 00 00 " +
         "00 00";
 
-    /// <summary>2026-07-27 20:50 KST — when the 어비스 tables were captured.</summary>
+    /// <summary>2026-07-27 20:50 KST — when the 어비스 중층 table was captured.</summary>
     private const long AbyssArrivedAt = 1_785_153_000_000L;
 
     private static byte[] Hex(string s)
@@ -155,10 +159,16 @@ public class FieldBossTimerParserTests
     public void Parses_both_real_abyss_tables_whole()
     {
         FieldBossTimerParser.Result low =
-            FieldBossTimerParser.ParseTable(Hex(RealAbyssLowerBody), 0, AbyssArrivedAt);
+            FieldBossTimerParser.ParseTable(Hex(RealAbyssLowerBody), 0, AbyssLowerArrivedAt);
         Assert.Equal(FieldBossCatalog.AbyssLowerMapId, low.MapId);
-        Assert.Equal(7, low.Timers.Count);   // 8 declared; 감시자 카이라's record carries no time
+        // 6 declared; both 감시자 카이라 records carry no time and have no fixed schedule to fall back on.
+        Assert.Equal(4, low.Timers.Count);
         Assert.All(low.Timers, t => Assert.Equal(FieldBossRegion.Abyss, FieldBossCatalog.Region(t.Code)));
+        long fridayEleven = new DateTimeOffset(2026, 11, 27, 23, 0, 0, TimeSpan.FromHours(9)).ToUnixTimeMilliseconds();
+        Assert.Contains(low.Timers, t => t.Code == 2600084 && t.TargetMs == fridayEleven);   // 2004
+        Assert.Contains(low.Timers, t => t.Code == 2600093 && t.TargetMs == fridayEleven);   // 2005
+        Assert.Contains(low.Timers, t => t.Code == 2600094 && t.TargetMs == fridayEleven);   // 2006
+        Assert.Contains(low.Timers, t => t.Code == 2600068);                                // 2001, daily fallback
 
         FieldBossTimerParser.Result mid =
             FieldBossTimerParser.ParseTable(Hex(RealAbyssMiddleBody), 0, AbyssArrivedAt);
@@ -195,7 +205,23 @@ public class FieldBossTimerParserTests
         Assert.Equal(expected, code);
     }
 
-    /// <summary>Every 어비스 record in the real 07-27 capture lands on the weekday its schedule group says — the
+    /// <summary>The 하층 slot → NPC pairing after the 2026-11-11 renumbering (client 125+ WorldMapFieldNamed →
+    /// NpcData). Pinned literally for the same reason as the 중층 one: until 2026-12-17 the table still used the old
+    /// numbering, so 2003 (the second 카이라) spoke as a 나흐마 and 2006 (a 나흐마) as the removed 집행자 타마사.</summary>
+    [Theory]
+    [InlineData(2001, 2600068)] // M_AR1_WSA_EleKing_01_V02_001 정령왕 아그로
+    [InlineData(2002, 2600089)] // M_AR1_BeritraD_01_001 감시자 카이라
+    [InlineData(2003, 2600099)] // M_AR1_BeritraD_01_003 감시자 카이라 (둘째)
+    [InlineData(2004, 2600084)] // M_AR1_RR_AbBoss_01_001 수호신장 나흐마
+    [InlineData(2005, 2600093)] // M_AR1_RR_AbBoss_01_002 수호신장 나흐마
+    [InlineData(2006, 2600094)] // M_AR1_RR_AbBoss_01_003 수호신장 나흐마
+    public void Lower_floor_slots_resolve_to_the_clients_npc(int slot, int expected)
+    {
+        Assert.True(FieldBossCatalog.TryResolveWireCode(slot, FieldBossCatalog.AbyssLowerMapId, out int code));
+        Assert.Equal(expected, code);
+    }
+
+    /// <summary>Every 어비스 record in the real captures lands on the weekday its schedule group says — the
     /// 금·일 group on the Friday, the 아티쟁 group on the Wednesday. This is what ties the catalog's slot pairing
     /// and <see cref="FieldBossFixedSchedule"/>'s grouping to the wire: had either drifted (a 금·일 boss filed under
     /// the war group or the reverse), a record here would carry the other weekday.</summary>
@@ -204,13 +230,13 @@ public class FieldBossTimerParserTests
     {
         var kst = TimeSpan.FromHours(9);
         List<(int Code, long TargetMs)> timers =
-            FieldBossTimerParser.ParseTable(Hex(RealAbyssLowerBody), 0, AbyssArrivedAt).Timers
+            FieldBossTimerParser.ParseTable(Hex(RealAbyssLowerBody), 0, AbyssLowerArrivedAt).Timers
                 .Concat(FieldBossTimerParser.ParseTable(Hex(RealAbyssMiddleBody), 0, AbyssArrivedAt).Timers)
                 .Where(t => FieldBossFixedSchedule.HasFixedSchedule(t.Code))
-                .Where(t => !FieldBossFixedSchedule.IsDaily(t.Code)) // 정령왕 아그로: per-kill in this pre-10-28 capture
+                .Where(t => !FieldBossFixedSchedule.IsDaily(t.Code)) // 정령왕 아그로: daily, any weekday
                 .ToList();
 
-        Assert.Equal(11, timers.Count); // 13 records − 정령왕 아그로(per-kill then) − 감시자 카이라(zeroed)
+        Assert.Equal(8, timers.Count); // 하층 나흐마 ×3 + 중층 5
         Assert.All(timers, t => Assert.Equal(
             FieldBossFixedSchedule.IsArtifactWarTied(t.Code) ? DayOfWeek.Wednesday : DayOfWeek.Friday,
             DateTimeOffset.FromUnixTimeMilliseconds(t.TargetMs).ToOffset(kst).DayOfWeek));
@@ -222,10 +248,11 @@ public class FieldBossTimerParserTests
         // 감시자 카이라 is the one boss the server never times, so there is nothing to remind against here —
         // it is driven by its own clock alarm instead, and must not appear as a respawn timer.
         FieldBossTimerParser.Result low =
-            FieldBossTimerParser.ParseTable(Hex(RealAbyssLowerBody), 0, AbyssArrivedAt);
+            FieldBossTimerParser.ParseTable(Hex(RealAbyssLowerBody), 0, AbyssLowerArrivedAt);
 
-        Assert.DoesNotContain(low.Timers, t => t.Code == FieldBossCatalog.ScheduledSpawnCode);
+        Assert.DoesNotContain(low.Timers, t => FieldBossCatalog.HasOwnAlarm(t.Code));
         Assert.False(FieldBossFixedSchedule.HasFixedSchedule(FieldBossCatalog.ScheduledSpawnCode));
+        Assert.False(FieldBossFixedSchedule.HasFixedSchedule(FieldBossCatalog.ScheduledSpawnTwinCode));
     }
 
     [Fact]
@@ -282,8 +309,8 @@ public class FieldBossTimerParserTests
     [Fact]
     public void Falls_back_to_the_fixed_schedule_when_a_record_has_no_usable_time()
     {
-        // 수호신장 나흐마(wire 2003) listed with a zeroed time → the siege schedule fills it in.
-        byte[] body = Body(FieldBossCatalog.AbyssLowerMapId, (2001, MorheimArrivedAt + 20 * 60_000L), (2003, 0));
+        // 수호신장 나흐마(wire 2004) listed with a zeroed time → the siege schedule fills it in.
+        byte[] body = Body(FieldBossCatalog.AbyssLowerMapId, (2001, MorheimArrivedAt + 20 * 60_000L), (2004, 0));
 
         FieldBossTimerParser.Result r = FieldBossTimerParser.ParseTable(body, 0, MorheimArrivedAt);
 
@@ -313,14 +340,16 @@ public class FieldBossTimerParserTests
         Assert.Equal(sent, server.TargetMs);
     }
 
-    /// <summary>The 수·토 아티쟁 bosses (하층 slots 2006-2008, 중층 2203-2205) get NO fallback any more: their spawn
+    /// <summary>The 수·토 아티쟁 bosses (중층 2203-2205; the 하층 three lost their slots in the 2026-11-11 renumbering)
+    /// get NO fallback any more: their spawn
     /// follows the server's own war start, which the parser cannot see, and the fixed 22:35 it used to fill in
     /// was wrong for two war groups out of three — and invented a same-day ghost alarm for a boss already up.
     /// The 금·일 나흐마 beside them still falls back.</summary>
     [Fact]
     public void An_artifact_war_boss_with_no_usable_time_gets_no_invented_timer()
     {
-        byte[] lower = Body(FieldBossCatalog.AbyssLowerMapId, (2006, 0), (2007, 0), (2008, 0), (2003, 0));
+        // 2003 is the second 감시자 카이라 now (own alarm, no fixed schedule) and 2004 a 나흐마 — only the 나흐마 falls back.
+        byte[] lower = Body(FieldBossCatalog.AbyssLowerMapId, (2003, 0), (2004, 0));
         byte[] middle = Body(FieldBossCatalog.AbyssMiddleMapId, (2203, 0), (2204, 0), (2205, 0));
 
         FieldBossTimerParser.Result low = FieldBossTimerParser.ParseTable(lower, 0, MorheimArrivedAt);
@@ -337,11 +366,11 @@ public class FieldBossTimerParserTests
     public void An_artifact_war_boss_with_a_server_time_keeps_it()
     {
         long target = MorheimArrivedAt + 2 * 60 * 60_000L;
-        byte[] body = Body(FieldBossCatalog.AbyssLowerMapId, (2006, target));
+        byte[] body = Body(FieldBossCatalog.AbyssMiddleMapId, (2203, target));
 
         FieldBossTimerParser.Result r = FieldBossTimerParser.ParseTable(body, 0, MorheimArrivedAt);
 
-        Assert.Contains(r.Timers, t => t.Code == 2600096 && t.TargetMs == target); // 집행자 타마사
+        Assert.Contains(r.Timers, t => t.Code == 2600520 && t.TargetMs == target); // 처형관 드라모스
     }
 
     [Fact]
