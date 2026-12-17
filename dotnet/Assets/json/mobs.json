@@ -35837,6 +35837,26 @@
     "boss": true
   },
   {
+    "code": 2406235,
+    "name": "형벌 집행관 거트리드",
+    "boss": true
+  },
+  {
+    "code": 2406236,
+    "name": "집정관 히고스",
+    "boss": true
+  },
+  {
+    "code": 2406276,
+    "name": "대전사 칸두카",
+    "boss": true
+  },
+  {
+    "code": 2406277,
+    "name": "대치유사 자라키",
+    "boss": true
+  },
+  {
     "code": 2406351,
     "name": "낭떠러지 파키론",
     "boss": false

@@ -14,11 +14,12 @@ public class FieldBossAlarmTests
     public void Catalog_lists_every_boss_split_by_region()
     {
         var all = FieldBossCatalog.All();
-        Assert.Equal(86, all.Count);   // 85 + 감시자 카이라의 둘째 개체 2600099 (클라 125)
+        // 85 + 감시자 카이라의 둘째 개체 2600099 (클라 125) + 모르헤임 2부 5종 (2026-11-04)
+        Assert.Equal(91, all.Count);
         Assert.Equal(24, FieldBossCatalog.InRegion(FieldBossRegion.Verteron).Count);
         Assert.Equal(24, FieldBossCatalog.InRegion(FieldBossRegion.Altgard).Count);
         Assert.Equal(12, FieldBossCatalog.InRegion(FieldBossRegion.Eltnen).Count);
-        Assert.Equal(12, FieldBossCatalog.InRegion(FieldBossRegion.Morheim).Count);
+        Assert.Equal(17, FieldBossCatalog.InRegion(FieldBossRegion.Morheim).Count);
         Assert.Equal(14, FieldBossCatalog.InRegion(FieldBossRegion.Abyss).Count);
         Assert.All(all, b => Assert.False(string.IsNullOrWhiteSpace(b.Name)));
         Assert.Equal(all.Count, all.Select(b => b.Code).Distinct().Count());
@@ -55,9 +56,19 @@ public class FieldBossAlarmTests
         Assert.True(FieldBossCatalog.TryResolveWireCode(2002, out int kaira));
         Assert.Equal(2600089, kaira);
 
-        // …엘테넨/모르헤임 carry the mob code itself.
-        Assert.True(FieldBossCatalog.TryResolveWireCode(2406034, out int pargon));
+        // …엘테넨 carries the mob code itself.
+        Assert.True(FieldBossCatalog.TryResolveWireCode(2101217, out int beremon));
+        Assert.Equal(2101217, beremon);
+
+        // 모르헤임 switched to slot codes with the 2026-11-04 update (2부), and still takes the old mob code.
+        Assert.True(FieldBossCatalog.TryResolveWireCode(111101, 1111, out int pargon));
         Assert.Equal(2406034, pargon);
+        Assert.True(FieldBossCatalog.TryResolveWireCode(2406034, 1111, out int pargonByMobCode));
+        Assert.Equal(2406034, pargonByMobCode);
+        Assert.True(FieldBossCatalog.TryResolveWireCode(111117, 1111, out int teitra));
+        Assert.Equal(2406992, teitra);
+        Assert.True(FieldBossCatalog.TryResolveWireCode(2406992, 1111, out int teitraByMobCode));
+        Assert.Equal(2406992, teitraByMobCode);
 
         // the pre-datamine 니호그 code still resolves to the corrected one
         Assert.True(FieldBossCatalog.TryResolveWireCode(2101349, out int nidhogg));
