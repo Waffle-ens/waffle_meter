@@ -243,6 +243,23 @@ public class FieldBossTimerParserTests
     }
 
     [Fact]
+    public void Maps_a_morheim_slot_code_back_to_the_mob_code()
+    {
+        // 2026-11-04 업데이트(모르헤임 2부) 뒤 클라 표는 이 맵에도 슬롯 코드(111101~111117)를 쓴다. 1부 줄과
+        // 2부 줄이 같은 규칙으로 풀려야 한다. 몹 코드를 싣던 업데이트 전 실캡처는 위 RealMorheimBody 가 지킨다.
+        long target = MorheimArrivedAt + 20 * 60_000L;
+        byte[] body = Body(1111, (111101, target), (111111, target + 60_000), (111117, target + 120_000));
+
+        FieldBossTimerParser.Result r = FieldBossTimerParser.ParseTable(body, 0, MorheimArrivedAt);
+
+        Assert.Equal(1111, r.MapId);
+        Assert.Equal(3, r.Timers.Count);
+        Assert.Contains(r.Timers, t => t.Code == 2406034 && t.TargetMs == target);   // 경계의 방랑자 파르곤 (1부)
+        Assert.Contains(r.Timers, t => t.Code == 2406235);                           // 형벌 집행관 거트리드 (2부)
+        Assert.Contains(r.Timers, t => t.Code == 2406992);                           // 군단장 테이트라 (2부)
+    }
+
+    [Fact]
     public void Rejects_a_code_that_belongs_to_another_region()
     {
         // A 베르테론 slot code inside a 모르헤임 table is noise, not a boss.

@@ -100,19 +100,28 @@ public static class FieldBossCatalog
         new(2101600, "3부대장 카르코티", 0, FieldBossRegion.Eltnen, 1011),
         new(2101601, "부군단장 비바츠라", 0, FieldBossRegion.Eltnen, 1011),
 
-        // ---- 모르헤임 (map 1111) — 실캡처로 검증된 유일한 지역 ----
-        new(2406034, "경계의 방랑자 파르곤", 0, FieldBossRegion.Morheim, 1111),
-        new(2406035, "포식의 거수 발라크", 0, FieldBossRegion.Morheim, 1111),
-        new(2406071, "핏빛 눈보라 레눌프", 0, FieldBossRegion.Morheim, 1111),
-        new(2406093, "서리갑옷 하르칸", 0, FieldBossRegion.Morheim, 1111),
-        new(2406094, "푸른 눈물 글레이시아", 0, FieldBossRegion.Morheim, 1111),
-        new(2406129, "업화의 날개 피오스", 0, FieldBossRegion.Morheim, 1111),
-        new(2406131, "용암심장 바투", 0, FieldBossRegion.Morheim, 1111),
-        new(2406132, "정예 심문관 브란트", 0, FieldBossRegion.Morheim, 1111),
-        new(2406181, "미쳐버린 파수꾼 불라간", 0, FieldBossRegion.Morheim, 1111),
-        new(2406182, "화산 군주 그림니르", 0, FieldBossRegion.Morheim, 1111),
-        new(2406990, "3부대장 미나사라", 0, FieldBossRegion.Morheim, 1111),
-        new(2406991, "부군단장 사르바카", 0, FieldBossRegion.Morheim, 1111),
+        // ---- 모르헤임 (map 1111) ----
+        // 2026-11-04 업데이트(모르헤임 2부)로 12종 → 17종. 그때 클라 WorldMapFieldNamed 의 이 맵 ID 가 몹 코드
+        // (2406xxx)에서 베르테론·알트가르드와 같은 슬롯 코드(맵id×100+순번 = 111101~111117)로 바뀌었다 — 그래서
+        // 2부만이 아니라 1부 열두 줄도 슬롯 코드를 단다. 슬롯 → NPC 는 그 표의 FieldNamedName ↔ NpcData.Name 이 정본.
+        // ⚠️ 업데이트 뒤 모르헤임 0x9101 실캡처는 아직 없다. 그래서 옛 몹 코드도 계속 받는다(MobCodeWireMaps).
+        new(2406034, "경계의 방랑자 파르곤", 111101, FieldBossRegion.Morheim, 1111),
+        new(2406035, "포식의 거수 발라크", 111102, FieldBossRegion.Morheim, 1111),
+        new(2406071, "핏빛 눈보라 레눌프", 111103, FieldBossRegion.Morheim, 1111),
+        new(2406093, "서리갑옷 하르칸", 111104, FieldBossRegion.Morheim, 1111),
+        new(2406094, "푸른 눈물 글레이시아", 111105, FieldBossRegion.Morheim, 1111),
+        new(2406129, "업화의 날개 피오스", 111106, FieldBossRegion.Morheim, 1111),
+        new(2406131, "용암심장 바투", 111107, FieldBossRegion.Morheim, 1111),
+        new(2406132, "정예 심문관 브란트", 111108, FieldBossRegion.Morheim, 1111),
+        new(2406181, "미쳐버린 파수꾼 불라간", 111109, FieldBossRegion.Morheim, 1111),
+        new(2406182, "화산 군주 그림니르", 111110, FieldBossRegion.Morheim, 1111),
+        new(2406235, "형벌 집행관 거트리드", 111111, FieldBossRegion.Morheim, 1111),
+        new(2406236, "집정관 히고스", 111112, FieldBossRegion.Morheim, 1111),
+        new(2406276, "대전사 칸두카", 111113, FieldBossRegion.Morheim, 1111),
+        new(2406277, "대치유사 자라키", 111114, FieldBossRegion.Morheim, 1111),
+        new(2406990, "3부대장 미나사라", 111115, FieldBossRegion.Morheim, 1111),
+        new(2406991, "부군단장 사르바카", 111116, FieldBossRegion.Morheim, 1111),
+        new(2406992, "군단장 테이트라", 111117, FieldBossRegion.Morheim, 1111),
 
         // ---- 어비스 하층 (map 20) ----
         new(2600068, "정령왕 아그로", 2001, FieldBossRegion.Abyss, AbyssLowerMapId),
@@ -192,6 +201,13 @@ public static class FieldBossCatalog
     /// 같은 이름의 실보스는 2101343이라 그쪽을 정본으로 삼되 옛 코드도 받아 준다.</summary>
     private static readonly Dictionary<int, int> WireAliases = new() { [2101349] = 2101343 };
 
+    /// <summary>Maps whose 0x9101 records used to carry the mob code and now carry a slot code. The mob code is
+    /// still accepted alongside the slot code. 모르헤임(1111)은 2026-11-04 업데이트 전 실캡처가 몹 코드를 실었고
+    /// (회귀 픽스처 <c>RealMorheimBody</c>), 업데이트 뒤 클라 표는 슬롯 코드로 바뀌었다. 클라 표 ID = 와이어 값은
+    /// 다른 지역에서 실측된 규칙이지만 이 맵의 업데이트 뒤 캡처로는 아직 확인하지 못했다. 둘 다 받아 두면 어느 쪽이어도
+    /// 알림이 끊기지 않는다(두 값은 범위가 겹치지 않는다). 실캡처로 슬롯 코드가 확인되면 이 집합에서 빼도 된다.</summary>
+    private static readonly HashSet<int> MobCodeWireMaps = [1111];
+
     private static readonly Dictionary<int, FieldBossInfo> ByCode =
         Bosses.ToDictionary(b => b.Code);
 
@@ -206,6 +222,10 @@ public static class FieldBossCatalog
         foreach (FieldBossInfo b in Bosses)
         {
             index[b.WireCode] = b.Code;
+            if (MobCodeWireMaps.Contains(b.MapId))
+            {
+                index.TryAdd(b.Code, b.Code);
+            }
         }
 
         foreach ((int wire, int code) in WireAliases)
