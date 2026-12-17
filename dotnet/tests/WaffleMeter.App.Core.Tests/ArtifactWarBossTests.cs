@@ -46,7 +46,7 @@ public sealed class ArtifactWarBossTests
 
     private static AbyssArtifactStore Measured() => Window(Server, WarStart, WarStart);
 
-    /// <summary>The war-tied set is exactly the six slots the client ties to the war (2006-2008, 2203-2205) — the
+    /// <summary>The war-tied set is exactly the six bosses the client tied to the war (하층 집행자 셋, 중층 2203-2205) — the
     /// WedSat group — and nothing else gets a derived time. Checked by wire slot too, since the slot is what the
     /// client ties to the war: the code list alone stayed "right" while the catalog paired 중층 slots wrongly.</summary>
     [Fact]
@@ -56,11 +56,20 @@ public sealed class ArtifactWarBossTests
             LowerBosses.Concat(MiddleBosses).Order(),
             FieldBossFixedSchedule.ArtifactWarTiedCodes.Order());
         Assert.Equal(
-            [2006, 2007, 2008, 2203, 2204, 2205],
+            [2203, 2204, 2205],
             FieldBossCatalog.All()
-                .Where(b => FieldBossFixedSchedule.ArtifactWarTiedCodes.Contains(b.Code))
+                .Where(b => b.MapId == FieldBossCatalog.AbyssMiddleMapId
+                            && FieldBossFixedSchedule.ArtifactWarTiedCodes.Contains(b.Code))
                 .Select(b => b.WireCode)
                 .Order());
+        // 하층 집행자 셋은 2026-11-11 슬롯 재번호에서 표 자체가 빠졌다 — 옛 2006 은 지금 셋째 나흐마다. 남은 하층 슬롯
+        // 어느 것도 아티쟁 보스로 풀리면 안 된다.
+        Assert.All(LowerBosses, code => Assert.Equal(code, FieldBossCatalog.All().Single(b => b.Code == code).WireCode));
+        Assert.All(new[] { 2001, 2002, 2003, 2004, 2005, 2006 }, slot =>
+        {
+            Assert.True(FieldBossCatalog.TryResolveWireCode(slot, FieldBossCatalog.AbyssLowerMapId, out int code));
+            Assert.False(FieldBossFixedSchedule.IsArtifactWarTied(code));
+        });
 
         Assert.All(LowerBosses, code => Assert.Equal(Lower, ArtifactWarSchedule.ZoneFor(code)));
         Assert.All(MiddleBosses, code => Assert.Equal(Middle, ArtifactWarSchedule.ZoneFor(code)));

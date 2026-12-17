@@ -86,19 +86,27 @@ public static class FieldBossCatalog
         new(2400854, "영혼 지배자 카샤파", 111023, FieldBossRegion.Altgard, 1110),
         new(2400855, "침묵의 타르탄", 111024, FieldBossRegion.Altgard, 1110),
 
-        // ---- 엘테넨 (map 1011) — 이 지역은 타이머 패킷이 몹 코드를 그대로 싣는다 ----
-        new(2101217, "응집된 베레놈", 0, FieldBossRegion.Eltnen, 1011),
-        new(2101218, "옛 두목 비고르", 0, FieldBossRegion.Eltnen, 1011),
-        new(2101257, "꺾인 날개 츠바인", 0, FieldBossRegion.Eltnen, 1011),
-        new(2101278, "탐욕의 이게티스", 0, FieldBossRegion.Eltnen, 1011),
-        new(2101279, "생명의 신수 수페르비아", 0, FieldBossRegion.Eltnen, 1011),
-        new(2101306, "썩은 뿌리 멜트림", 0, FieldBossRegion.Eltnen, 1011),
-        new(2101343, "니호그", 0, FieldBossRegion.Eltnen, 1011),
-        new(2101350, "최초의 실험체 크티마", 0, FieldBossRegion.Eltnen, 1011),
-        new(2101415, "세 개의 뿔 마이노", 0, FieldBossRegion.Eltnen, 1011),
-        new(2101416, "고통의 람푸스", 0, FieldBossRegion.Eltnen, 1011),
-        new(2101600, "3부대장 카르코티", 0, FieldBossRegion.Eltnen, 1011),
-        new(2101601, "부군단장 비바츠라", 0, FieldBossRegion.Eltnen, 1011),
+        // ---- 엘테넨 (map 1011) ----
+        // 2026-11-04 업데이트(엘테넨 2부)로 12종 → 17종. 모르헤임과 같이 클라 WorldMapFieldNamed 의 이 맵 ID 가 몹
+        // 코드(2101xxx)에서 슬롯 코드(101101~101117)로 바뀌었다. 옛 몹 코드도 계속 받는다(MobCodeWireMaps).
+        new(2101217, "응집된 베레놈", 101101, FieldBossRegion.Eltnen, 1011),
+        new(2101218, "옛 두목 비고르", 101102, FieldBossRegion.Eltnen, 1011),
+        new(2101257, "꺾인 날개 츠바인", 101103, FieldBossRegion.Eltnen, 1011),
+        new(2101278, "탐욕의 이게티스", 101107, FieldBossRegion.Eltnen, 1011),
+        new(2101279, "생명의 신수 수페르비아", 101106, FieldBossRegion.Eltnen, 1011),
+        new(2101306, "썩은 뿌리 멜트림", 101108, FieldBossRegion.Eltnen, 1011),
+        // 슬롯 101109 의 NPC 는 클라 표상 2101349(옛 와이어 코드)지만 정본은 같은 이름의 실보스 2101343 — WireAliases 참고.
+        new(2101343, "니호그", 101109, FieldBossRegion.Eltnen, 1011),
+        new(2101350, "최초의 실험체 크티마", 101110, FieldBossRegion.Eltnen, 1011),
+        new(2101415, "세 개의 뿔 마이노", 101104, FieldBossRegion.Eltnen, 1011),
+        new(2101416, "고통의 람푸스", 101105, FieldBossRegion.Eltnen, 1011),
+        new(2101708, "최초의 라토하 아르히즈", 101111, FieldBossRegion.Eltnen, 1011),
+        new(2101748, "신전 수호상 가르넥스", 101112, FieldBossRegion.Eltnen, 1011),
+        new(2101749, "분열된 카푸트", 101113, FieldBossRegion.Eltnen, 1011),
+        new(2101770, "엘테넨 특임관 파룸", 101114, FieldBossRegion.Eltnen, 1011),
+        new(2101600, "3부대장 카르코티", 101115, FieldBossRegion.Eltnen, 1011),
+        new(2101601, "부군단장 비바츠라", 101116, FieldBossRegion.Eltnen, 1011),
+        new(2101602, "군단장 타르나", 101117, FieldBossRegion.Eltnen, 1011),
 
         // ---- 모르헤임 (map 1111) ----
         // 2026-11-04 업데이트(모르헤임 2부)로 12종 → 17종. 그때 클라 WorldMapFieldNamed 의 이 맵 ID 가 몹 코드
@@ -124,19 +132,24 @@ public static class FieldBossCatalog
         new(2406992, "군단장 테이트라", 111117, FieldBossRegion.Morheim, 1111),
 
         // ---- 어비스 하층 (map 20) ----
+        // 슬롯 → NPC 정본은 클라 WorldMapFieldNamed. 2026-11-11 패치(클라 125)로 이 맵 슬롯이 다시 매겨졌다:
+        // 2003 = 둘째 감시자 카이라(BeritraD_01_003), 2004~2006 = 수호신장 나흐마 ×3(AbBoss_01_1~3), 옛 2006~2008
+        // (집행자 셋)은 표에서 빠졌다. 그 전엔 나흐마가 2003~2005 였다. 옛 번호를 그대로 두면 2003(둘째 카이라, 서버가
+        // 시각 0 으로 보냄)이 '나흐마'로 풀려 고정 스케줄 22:05 가 지어지고, 셋째 나흐마(2006)는 제거된 '집행자
+        // 타마사'로 풀려 알림에서 빠진다 — 2026-11-26 실캡처에서 그대로 보였다.
         new(2600068, "정령왕 아그로", 2001, FieldBossRegion.Abyss, AbyssLowerMapId),
         new(2600089, "감시자 카이라", 2002, FieldBossRegion.Abyss, AbyssLowerMapId),
-        new(2600084, "수호신장 나흐마", 2003, FieldBossRegion.Abyss, AbyssLowerMapId),
-        new(2600093, "수호신장 나흐마", 2004, FieldBossRegion.Abyss, AbyssLowerMapId),
-        new(2600094, "수호신장 나흐마", 2005, FieldBossRegion.Abyss, AbyssLowerMapId),
-        new(2600096, "집행자 타마사", 2006, FieldBossRegion.Abyss, AbyssLowerMapId),
-        new(2600097, "집행자 아그로", 2007, FieldBossRegion.Abyss, AbyssLowerMapId),
-        new(2600098, "집행자 카이라", 2008, FieldBossRegion.Abyss, AbyssLowerMapId),
-        // 클라 125(2026-11-11) 신설 — 감시자 카이라의 두 번째 개체(M_AR1_BeritraD_01_003). 2600089 와 이름이
-        // 같고 알림도 같은 것을 쓴다(OwnAlarmCodes). ⚠️ 0x9101 슬롯 코드는 아직 모른다: 슬롯의 정본인
-        // WorldMapFieldNamed 를 못 풀었고 실캡처도 없다. 2009 로 "이어 붙이지" 마라 — 중층 다섯 줄이 그렇게
-        // 짝지어졌다가 다른 보스 이름을 말했다. 확인되면 0 을 그 값으로 바꾼다(그때까지 타이머는 안 잡힌다).
-        new(2600099, "감시자 카이라", 0, FieldBossRegion.Abyss, AbyssLowerMapId),
+        // 클라 125(2026-11-11) 신설 — 감시자 카이라의 두 번째 개체. 2600089 와 이름이 같고 알림도 같은 것을
+        // 쓴다(OwnAlarmCodes) — 타이머 알림·피커에서 빠지므로 이 슬롯은 "나흐마로 오인되지 않게" 하는 역할이다.
+        new(2600099, "감시자 카이라", 2003, FieldBossRegion.Abyss, AbyssLowerMapId),
+        new(2600084, "수호신장 나흐마", 2004, FieldBossRegion.Abyss, AbyssLowerMapId),
+        new(2600093, "수호신장 나흐마", 2005, FieldBossRegion.Abyss, AbyssLowerMapId),
+        new(2600094, "수호신장 나흐마", 2006, FieldBossRegion.Abyss, AbyssLowerMapId),
+        // 게임에서 제거된 집행자 셋(RemovedFromGameCodes). 슬롯이 없어졌으니 와이어 코드도 없다(0 = 몹 코드, 이
+        // 맵 표에 올 일이 없는 값). 옛 2006 을 남겨 두면 지금의 셋째 나흐마를 가로챈다.
+        new(2600096, "집행자 타마사", 0, FieldBossRegion.Abyss, AbyssLowerMapId),
+        new(2600097, "집행자 아그로", 0, FieldBossRegion.Abyss, AbyssLowerMapId),
+        new(2600098, "집행자 카이라", 0, FieldBossRegion.Abyss, AbyssLowerMapId),
 
         // ---- 어비스 중층 (map 22) ----
         // 슬롯 → NPC 는 클라 WorldMapFieldNamed(ID = 0x9101 와이어 슬롯) + NpcData 가 정본이다. 2026-10-07 까지
@@ -202,11 +215,11 @@ public static class FieldBossCatalog
     private static readonly Dictionary<int, int> WireAliases = new() { [2101349] = 2101343 };
 
     /// <summary>Maps whose 0x9101 records used to carry the mob code and now carry a slot code. The mob code is
-    /// still accepted alongside the slot code. 모르헤임(1111)은 2026-11-04 업데이트 전 실캡처가 몹 코드를 실었고
+    /// still accepted alongside the slot code. 엘테넨(1011)·모르헤임(1111)은 2026-11-04 업데이트 전 실캡처가 몹 코드를 실었고
     /// (회귀 픽스처 <c>RealMorheimBody</c>), 업데이트 뒤 클라 표는 슬롯 코드로 바뀌었다. 클라 표 ID = 와이어 값은
-    /// 다른 지역에서 실측된 규칙이지만 이 맵의 업데이트 뒤 캡처로는 아직 확인하지 못했다. 둘 다 받아 두면 어느 쪽이어도
+    /// 다른 지역에서 실측된 규칙이지만 이 두 맵의 업데이트 뒤 캡처로는 아직 확인하지 못했다. 둘 다 받아 두면 어느 쪽이어도
     /// 알림이 끊기지 않는다(두 값은 범위가 겹치지 않는다). 실캡처로 슬롯 코드가 확인되면 이 집합에서 빼도 된다.</summary>
-    private static readonly HashSet<int> MobCodeWireMaps = [1111];
+    private static readonly HashSet<int> MobCodeWireMaps = [1011, 1111];
 
     private static readonly Dictionary<int, FieldBossInfo> ByCode =
         Bosses.ToDictionary(b => b.Code);
