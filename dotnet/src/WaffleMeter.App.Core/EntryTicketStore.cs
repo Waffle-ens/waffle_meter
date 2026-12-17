@@ -10,6 +10,9 @@ namespace WaffleMeter.App.Core;
 /// <param name="Weekly">True = recharged every Wednesday 05:00 KST; false = every day at 05:00 KST.</param>
 /// <param name="SharedPerAccount">The table's <c>OwnerType::Server</c>: one balance for an account's characters on a
 /// server (like the 슈고 열쇠), so a reading taken on one character is the answer for its account siblings too.</param>
+/// <param name="ArtifactWarCycle">True for the 심연의 열쇠: never recharged on a clock — 점령전 deletes the old ones
+/// and hands out new ones by its result — so a reading is good only until the next 점령전 and is then unknown, not
+/// projected (<see cref="AetherRoster"/> judges it against the server's 회랑 cycle boundary).</param>
 public readonly record struct EntryTicketInfo(
     string Slug,
     EntryTicketKind Kind,
@@ -19,10 +22,11 @@ public readonly record struct EntryTicketInfo(
     int BaseCap,
     int RechargeAmount,
     bool Weekly,
-    bool SharedPerAccount);
+    bool SharedPerAccount,
+    bool ArtifactWarCycle = false);
 
 /// <summary>
-/// The three counters, from the client's <c>ContentsTicket</c> table (2026-12-02 client, Version 135):
+/// The counters, from the client's <c>ContentsTicket</c> table (2026-12-02 client, Version 135):
 /// <list type="bullet">
 /// <item>ID 4 <c>Contents_Ticket_BossChallenge</c> "[악몽] 악몽 도전 횟수": max 14, <c>DailyRechargeTime</c> 05:00 ×
 /// <c>DailyRechargeCount</c> 2, bonus cap 30, OwnerType Character.</item>
@@ -30,6 +34,9 @@ public readonly record struct EntryTicketInfo(
 /// OwnerType <b>Server</b>.</item>
 /// <item>ID 60000012 <c>Contents_Ticket_Party_Dungeon_Grade</c> "[초월] 최종 보스 처치 횟수" (에라쿠스 유적): max 5,
 /// Wednesday 05:00 × 5, bonus cap 5, OwnerType Character.</item>
+/// <item>Currency 208 / 209 하층 / 중층 심연의 열쇠 (2026-12-16 patch, measured on the wire 2026-12-17 — the client
+/// tables mined 12-02 predate them): granted when 점령전 ends, 2 per artifact of the layer our side holds and 1 per
+/// artifact the other side holds, so at most 6; deleted when the next 점령전 starts. Per character.</item>
 /// </list>
 /// The 05:00 is the table's <c>Ticks 180000000000</c> (= 5 h) in server time, i.e. KST, the same anchor
 /// <see cref="WeeklyContentReset"/> uses.
@@ -44,6 +51,10 @@ public static class EntryTicketCatalog
             BaseCap: 9, RechargeAmount: 9, Weekly: true, SharedPerAccount: true),
         new("er", EntryTicketKind.Eracus, "에라쿠스 유적 최종 보스 처치 횟수", "에라쿠스", "ticket_eracus.png",
             BaseCap: 5, RechargeAmount: 5, Weekly: true, SharedPerAccount: false),
+        new("lk", EntryTicketKind.AbyssLowerKey, "하층 심연의 열쇠", "하층 열쇠", string.Empty,
+            BaseCap: 6, RechargeAmount: 0, Weekly: false, SharedPerAccount: false, ArtifactWarCycle: true),
+        new("mk", EntryTicketKind.AbyssMiddleKey, "중층 심연의 열쇠", "중층 열쇠", string.Empty,
+            BaseCap: 6, RechargeAmount: 0, Weekly: false, SharedPerAccount: false, ArtifactWarCycle: true),
     ];
 
     public static EntryTicketInfo? BySlug(string? slug) =>
@@ -75,7 +86,7 @@ public static class EntryTicketRecharge
     /// <summary>How many of this counter's recharges fall in (<paramref name="fromMs"/>, <paramref name="toMs"/>].</summary>
     public static int RechargesBetween(EntryTicketInfo info, long fromMs, long toMs)
     {
-        if (fromMs <= 0 || toMs <= fromMs)
+        if (info.ArtifactWarCycle || fromMs <= 0 || toMs <= fromMs)
         {
             return 0;
         }
@@ -188,7 +199,9 @@ public sealed class EntryTicketStore
                  && existing.Base == next.Base
                  && existing.Bonus == next.Bonus
                  && (EntryTicketCatalog.BySlug(slug) is not { } info
-                     || EntryTicketRecharge.RechargesBetween(info, existing.SavedAtMs, atMs) == 0))
+                     || (info.ArtifactWarCycle
+                         ? existing.SavedAtMs >= atMs
+                         : EntryTicketRecharge.RechargesBetween(info, existing.SavedAtMs, atMs) == 0)))
         {
             return false;
         }

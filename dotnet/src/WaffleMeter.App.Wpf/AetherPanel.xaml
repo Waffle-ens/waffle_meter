@@ -259,19 +259,16 @@
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
 
-                                            <!-- 어비스 회랑. A chip appears for a corridor this character's
-                                                 진영 holds, as the server's own 점령 현황 broadcast
-                                                 (0xE305/0xE307) states it — the same answer the game shows on
-                                                 abyss entry. Never from a ticket value alone: a zero covers
-                                                 미점령·소진·타종족·미방문 alike, and unspent time outlives the
-                                                 occupation that granted it (2026-08-23), so the value only ever
-                                                 supplies the NUMBER on a chip the broadcast already licensed.
-                                                 A WrapPanel because six of these do not fit the 320px row. -->
-                                            <ItemsControl ItemsSource="{Binding Corridors}" Margin="0,3,0,0"
-                                                          Visibility="{Binding CorridorsVisibility}">
+                                            <!-- 하층 · 중층 심연의 열쇠. Since the 2026-12-16 patch the 어비스 회랑
+                                                 is entered from the 거점 and each 심연의 상자 inside costs one key;
+                                                 the count is the server's (currency 208/209 on the same 0x610x
+                                                 packet), dealt at the end of 점령전 and deleted at the next one,
+                                                 so a count from an earlier cycle reads "—". -->
+                                            <ItemsControl ItemsSource="{Binding AbyssKeys}" Margin="0,3,0,0"
+                                                          Visibility="{Binding AbyssKeysVisibility}">
                                                 <ItemsControl.ItemsPanel>
                                                     <ItemsPanelTemplate>
-                                                        <WrapPanel Orientation="Horizontal"/>
+                                                        <StackPanel Orientation="Horizontal"/>
                                                     </ItemsPanelTemplate>
                                                 </ItemsControl.ItemsPanel>
                                                 <ItemsControl.ItemTemplate>
@@ -285,45 +282,27 @@
                                                                 BorderBrush="{DynamicResource Skin.Border}"
                                                                 ToolTip="{Binding ToolTip}">
                                                             <StackPanel Orientation="Horizontal">
-                                                                <TextBlock Text="{Binding TierText}" FontSize="9"
-                                                                           VerticalAlignment="Center" Margin="0,0,3,0"
-                                                                           Opacity="0.7"
-                                                                           Foreground="{DynamicResource Skin.MutedFg}"/>
-                                                                <TextBlock x:Name="corridorName" Text="{Binding Name}"
+                                                                <TextBlock Text="{Binding Name}"
                                                                            FontSize="10" VerticalAlignment="Center"
                                                                            Opacity="{Binding NameOpacity}"
                                                                            Foreground="{DynamicResource Skin.Fg}"/>
-                                                                <TextBlock x:Name="corridorTime" Text="{Binding TimeText}"
+                                                                <TextBlock x:Name="keyCount" Text="{Binding CountText}"
                                                                            FontSize="10" FontWeight="SemiBold"
                                                                            Margin="4,0,0,0" VerticalAlignment="Center"
                                                                            Foreground="#7EE7FF"/>
                                                             </StackPanel>
                                                         </Border>
                                                         <DataTemplate.Triggers>
-                                                            <DataTrigger Binding="{Binding Spent}" Value="True">
-                                                                <Setter TargetName="corridorTime" Property="Foreground"
+                                                            <DataTrigger Binding="{Binding Empty}" Value="True">
+                                                                <Setter TargetName="keyCount" Property="Foreground"
                                                                         Value="{DynamicResource Skin.MutedFg}"/>
-                                                                <Setter TargetName="corridorTime" Property="FontWeight"
+                                                                <Setter TargetName="keyCount" Property="FontWeight"
                                                                         Value="Normal"/>
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding Ticking}" Value="True">
-                                                                <Setter TargetName="corridorTime" Property="Foreground"
-                                                                        Value="{DynamicResource Skin.Accent}"/>
                                                             </DataTrigger>
                                                         </DataTemplate.Triggers>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
-
-                                            <!-- The empty state, and it says one of two different things — see
-                                                 AetherRowViewModel.CorridorsEmptyText. With the 점령 현황 on
-                                                 file the emptiness is a fact about the abyss; without it, only
-                                                 a fact about our records. -->
-                                            <TextBlock Text="{Binding CorridorsEmptyText}" FontSize="9" Margin="0,4,0,0"
-                                                       Opacity="0.6"
-                                                       Foreground="{DynamicResource Skin.MutedFg}"
-                                                       ToolTip="{Binding CorridorsEmptyToolTip}"
-                                                       Visibility="{Binding CorridorsEmptyVisibility}"/>
                                         </StackPanel>
 
                                         <!-- 오드 아이콘 + 자연회복 + (추가 오드). Same icon and split the meter's

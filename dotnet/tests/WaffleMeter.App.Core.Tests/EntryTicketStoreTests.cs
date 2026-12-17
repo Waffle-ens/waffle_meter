@@ -148,7 +148,7 @@ public sealed class EntryTicketStoreTests
         AetherRosterRow row = Assert.Single(AetherRoster.Build(
             Characters("h1"), nowMs: Kst(12, 8, 11), entryTickets: tickets));
 
-        Assert.Equal(["nm", "aw", "er"], row.TicketCells.Select(c => c.Ticket.Slug));
+        Assert.Equal(["nm", "aw", "er", "lk", "mk"], row.TicketCells.Select(c => c.Ticket.Slug));
         EntryTicketCell nm = row.TicketCells[0];
         Assert.True(nm.Known);
         Assert.False(nm.Projected);
@@ -227,9 +227,58 @@ public sealed class EntryTicketStoreTests
 
         Assert.NotNull(dir);
         string icons = Path.Combine(dir!.FullName, "dotnet", "Assets", "Icons");
-        foreach (EntryTicketInfo ticket in EntryTicketCatalog.All)
+        foreach (EntryTicketInfo ticket in EntryTicketCatalog.All.Where(t => !t.ArtifactWarCycle)) // keys: text chips
         {
             Assert.True(File.Exists(Path.Combine(icons, ticket.IconFile)), $"Assets/Icons/{ticket.IconFile} 가 없습니다.");
         }
+    }
+
+    // ── 심연의 열쇠 (2026-12-16 patch) ───────────────────────────────────────────────────────────────────────
+    // Dealt when 점령전 ends, deleted when the next one starts: no clock recharge, and a reading from before the
+    // latest 점령전 is unknown. Server 2003 has no 점령 window on file here, so the Wed/Sat fallback clock decides
+    // (2026-12-16 is a Wednesday, 12-19 a Saturday).
+
+    [Fact]
+    public void An_abyss_key_reading_holds_until_the_next_artifact_war_and_is_never_projected()
+    {
+        var tickets = EntryTicketStore.Parse(null);
+        tickets.Upsert("h1", "lk", 3, 0, Kst(12, 17, 12, 50));
+        tickets.Upsert("h1", "mk", 6, 0, Kst(12, 17, 12, 50));
+
+        AetherRosterRow row = Assert.Single(AetherRoster.Build(
+            Characters("h1"), nowMs: Kst(12, 19, 12), entryTickets: tickets));
+        EntryTicketCell lower = row.TicketCells.Single(c => c.Ticket.Kind == EntryTicketKind.AbyssLowerKey);
+        EntryTicketCell middle = row.TicketCells.Single(c => c.Ticket.Kind == EntryTicketKind.AbyssMiddleKey);
+
+        Assert.True(lower.Known);
+        Assert.False(lower.Projected);
+        Assert.Equal(3, lower.Base);
+        Assert.Equal(6, middle.Base);
+    }
+
+    [Fact]
+    public void An_abyss_key_reading_from_before_the_latest_artifact_war_is_unknown()
+    {
+        var tickets = EntryTicketStore.Parse(null);
+        tickets.Upsert("h1", "lk", 6, 0, Kst(12, 17, 12, 50));
+
+        EntryTicketCell lower = Assert.Single(AetherRoster.Build(
+                Characters("h1"), nowMs: Kst(12, 19, 23, 30), entryTickets: tickets))
+            .TicketCells.Single(c => c.Ticket.Kind == EntryTicketKind.AbyssLowerKey);
+
+        Assert.False(lower.Known);
+        Assert.True(lower.Expired);
+    }
+
+    /// <summary>The same count in the next cycle (6 again after the next 점령전) must restamp, or the record would
+    /// keep the previous cycle's time and read as expired.</summary>
+    [Fact]
+    public void The_same_abyss_key_count_later_restamps_the_record()
+    {
+        var store = EntryTicketStore.Parse(null);
+        Assert.True(store.Upsert("h1", "lk", 6, 0, Kst(12, 17, 12)));
+        Assert.True(store.Upsert("h1", "lk", 6, 0, Kst(12, 20, 12)));
+        Assert.Equal(Kst(12, 20, 12), store.Get("h1", "lk")!.Value.SavedAtMs);
+        Assert.False(store.Upsert("h1", "lk", 6, 0, Kst(12, 20, 12)));
     }
 }

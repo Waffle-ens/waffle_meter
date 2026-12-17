@@ -2966,25 +2966,18 @@ internal static class Program
             new AetherRosterName("h5", "필러싱", 1002, "수호성"),
         };
 
-        // 어비스 회랑: the worst realistic case for layout — one character holding all six, one mid-visit with a
-        // running clock, two that have reported nothing this cycle and so show their SERVER's corridors as full
-        // (the 2026-08-20 case: a zeroed snapshot means "이 캐릭터는 안 갔다", not "우리가 못 뺏었다"), and one
-        // on another server with no such donor, which is the only way the "기록 없음" line can still be reached.
+        // 입장 횟수 + 심연의 열쇠: h1 holds a full set, h2 has spent some keys (and the 하층 ones to 0, the muted
+        // state), h3 still has last cycle's keys on file (→ "—"), the rest have nothing recorded.
         long thisCycle = Math.Max(now - 1, AbyssCorridorCycle.LastStartAtOrBefore(now) + 1);
-        var corridors = AbyssCorridorStore.Parse(null);
-        foreach (AbyssCorridorInfo corridor in AbyssCorridorCatalog.All)
-        {
-            corridors.Upsert("h1", corridor.TicketId, 130_000, thisCycle, markGranted: true);
-        }
-
-        corridors.Upsert("h1", 10_000_004, 0, thisCycle, markGranted: true);           // spent
-        corridors.Upsert("h2", 10_000_002, 130_000, now - 55_000, markGranted: true, tickingSinceMs: now - 55_000);
-        corridors.Upsert("h2", 10_000_005, 130_000, thisCycle, markGranted: true);
-        corridors.MarkWitness("h1", thisCycle);
-        corridors.MarkWitness("h2", thisCycle);
-        corridors.MarkWitness("h3", thisCycle);   // logged in, reported nothing → inherits its server's six
-        corridors.MarkWitness("h5", thisCycle);   // same, but nobody on 1002 has been watched → "기록 없음"
-        // h4 has no witness at all and still inherits: never having been watched is not evidence either way
+        var tickets = EntryTicketStore.Parse(null);
+        tickets.Upsert("h1", "nm", 12, 3, now - 60_000);
+        tickets.Upsert("h1", "aw", 9, 19, now - 60_000);
+        tickets.Upsert("h1", "er", 5, 0, now - 60_000);
+        tickets.Upsert("h1", "lk", 6, 0, thisCycle);
+        tickets.Upsert("h1", "mk", 6, 0, thisCycle);
+        tickets.Upsert("h2", "lk", 0, 0, thisCycle);
+        tickets.Upsert("h2", "mk", 4, 0, thisCycle);
+        tickets.Upsert("h3", "lk", 6, 0, AbyssCorridorCycle.LastStartAtOrBefore(now) - 3_600_000);
 
         // 재화: the 2026-10-07 numbers on the current character, a second 1001 character known from changes only
         // (the meter started mid-session — its unseen balances read "—"), the 1001 서버 창고 counted once in that
@@ -3030,8 +3023,8 @@ internal static class Program
         }
 
         return AetherRoster.Build(
-            aether, names, currentHash: "h1", weekly: weekly, nowMs: now, corridors: corridors,
-            currencies: currencies);
+            aether, names, currentHash: "h1", weekly: weekly, nowMs: now,
+            currencies: currencies, entryTickets: tickets);
     }
 
     /// <summary>Eight rows, one per tier, so every ring treatment is visible in a single shot.</summary>
