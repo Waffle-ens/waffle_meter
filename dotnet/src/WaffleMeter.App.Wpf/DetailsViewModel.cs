@@ -657,10 +657,50 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
         return new DpsGraphModel(perSecond, peak, buffs);
     }
 
+    /// <summary>
+    /// 스킬 표를 새 그룹 목록에 맞춘다. <b>행 객체를 버리지 않는 것</b>이 요점이다: 이 메서드는 리포트 틱마다
+    /// (저장된 전투를 보고 있을 때도 같은 리포트로) 불린다. 예전엔 매번 <c>Skills.Clear()</c> 후 전부 새로 만들어서
+    /// 행의 '+' 토글까지 매 틱 새 컨트롤로 바뀌었고, 누름과 뗌 사이에 틱이 끼면 그 클릭은 사라진 버튼에 떨어졌다
+    /// ("+ 가 잘 안 눌리거나 반응이 없다"). 그래서 같은 행(<see cref="SkillGroupVM.KeyOf"/>)은 그 객체를 그대로 두고
+    /// 내용만 바꾸며, 순위가 바뀌면 지우고 다시 넣는 대신 옮긴다.
+    /// </summary>
     private void ReconcileSkills(IReadOnlyList<DetailSkillGroup> groups, long combatMs)
     {
-        // Preserve expansion of chain groups (unique main code) across live ticks.
-        Dictionary<int, bool> expanded = Skills.Where(g => g.HasChildren).ToDictionary(g => g.Code, g => g.IsExpanded);
+        var existing = new Dictionary<(int, bool, string), SkillGroupVM>();
+        bool uniqueKeys = Skills.All(vm => existing.TryAdd(vm.Key, vm))
+                          && groups.Select(SkillGroupVM.KeyOf).Distinct().Count() == groups.Count;
+        if (uniqueKeys)
+        {
+            for (int i = 0; i < groups.Count; i++)
+            {
+                (int, bool, string) key = SkillGroupVM.KeyOf(groups[i]);
+                if (existing.Remove(key, out SkillGroupVM? vm))
+                {
+                    int at = Skills.IndexOf(vm);
+                    if (at != i)
+                    {
+                        Skills.Move(at, i);
+                    }
+
+                    vm.Update(groups[i], combatMs);
+                }
+                else
+                {
+                    Skills.Insert(i, new SkillGroupVM(groups[i], combatMs));
+                }
+            }
+
+            while (Skills.Count > groups.Count)
+            {
+                Skills.RemoveAt(Skills.Count - 1);
+            }
+
+            return;
+        }
+
+        // 키가 겹치는 드문 경우만 통째로 다시 만든다. Preserve expansion of chain groups (unique main code).
+        Dictionary<int, bool> expanded = Skills.Where(g => g.HasChildren)
+            .GroupBy(g => g.Code).ToDictionary(g => g.Key, g => g.First().IsExpanded);
         Skills.Clear();
         foreach (DetailSkillGroup g in groups)
         {
@@ -738,15 +778,48 @@ public sealed class SkillGroupVM : INotifyPropertyChanged
     public SkillGroupVM(DetailSkillGroup group, long combatMs)
     {
         Code = group.Merged.Code;
-        HasChildren = group.HasChildren;
-        Merged = new SkillRowVM(group.Merged, combatMs);
-        Children = group.Children.Select(r => new SkillRowVM(r, combatMs)).ToList();
+        Key = KeyOf(group);
+        _hasChildren = group.HasChildren;
+        _merged = new SkillRowVM(group.Merged, combatMs);
+        _children = group.Children.Select(r => new SkillRowVM(r, combatMs)).ToList();
     }
 
+    /// <summary>What makes two ticks' rows "the same row" — the identity <c>ReconcileSkills</c> keeps across
+    /// ticks. A skill's direct and DoT rows share a code, so the DoT flag and name ride along.</summary>
+    internal static (int, bool, string) KeyOf(DetailSkillGroup group)
+        => (group.Merged.Code, group.Merged.IsDot, group.Merged.Name);
+
+    internal (int, bool, string) Key { get; }
+
     public int Code { get; }
-    public bool HasChildren { get; }
-    public SkillRowVM Merged { get; }
-    public IReadOnlyList<SkillRowVM> Children { get; }
+
+    private bool _hasChildren;
+    public bool HasChildren => _hasChildren;
+
+    private SkillRowVM _merged;
+    public SkillRowVM Merged => _merged;
+
+    private IReadOnlyList<SkillRowVM> _children;
+    public IReadOnlyList<SkillRowVM> Children => _children;
+
+    /// <summary>Swaps in this tick's numbers without replacing the row (and its toggle). A chain's last child
+    /// leaving also folds the row back, so a hidden toggle never keeps an expanded-but-empty state.</summary>
+    internal void Update(DetailSkillGroup group, long combatMs)
+    {
+        _merged = new SkillRowVM(group.Merged, combatMs);
+        _children = group.Children.Select(r => new SkillRowVM(r, combatMs)).ToList();
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Merged)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Children)));
+        if (_hasChildren != group.HasChildren)
+        {
+            _hasChildren = group.HasChildren;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasChildren)));
+            if (!_hasChildren)
+            {
+                IsExpanded = false;
+            }
+        }
+    }
 
     private bool _isExpanded;
     public bool IsExpanded
