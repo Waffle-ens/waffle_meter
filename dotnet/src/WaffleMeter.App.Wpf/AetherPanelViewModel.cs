@@ -194,39 +194,6 @@ public sealed class AetherPanelViewModel : INotifyPropertyChanged
     /// 탭에서 오드 합계를 '합계'로 띄우면 키나 목록의 합계로 읽힌다.</summary>
     public string SummaryText => AetherPanelSummary.Format(_selectedTab, _characterCount, _aetherTotal);
 
-    /// <summary>Advance only the corridor clocks, leaving the row objects (and therefore the scroll position,
-    /// hover state and any open tooltip) alone. Falls back to a full rebuild the moment the shape of the list
-    /// stops matching — a corridor that ran out, or a character that appeared.</summary>
-    public void UpdateCorridorTimes(IReadOnlyList<AetherRosterRow> rows)
-    {
-        if (rows.Count != Rows.Count)
-        {
-            SetRows(rows);
-            return;
-        }
-
-        for (int i = 0; i < rows.Count; i++)
-        {
-            AetherRowViewModel row = Rows[i];
-            IReadOnlyList<AbyssCorridorCell> cells = rows[i].CorridorCells;
-            if (!string.Equals(row.IdentityHash, rows[i].IdentityHash, StringComparison.Ordinal)
-                || cells.Count != row.Corridors.Count)
-            {
-                SetRows(rows);
-                return;
-            }
-
-            for (int c = 0; c < cells.Count; c++)
-            {
-                if (!row.Corridors[c].TryAdvance(cells[c]))
-                {
-                    SetRows(rows);
-                    return;
-                }
-            }
-        }
-    }
-
     public void SetRows(IReadOnlyList<AetherRosterRow> rows)
     {
         Rows.Clear();
@@ -354,120 +321,46 @@ public sealed class EntryTicketCellViewModel
     public string ToolTip { get; }
 }
 
-/// <summary>One 어비스 회랑 chip on a character row: the corridor's name and its remaining 이용 시간 as "m:ss".
-/// <para>Read-only, unlike the weekly chips. There is no hand-toggle because there is nothing sensible to toggle
-/// to — the value is a clock the server stocks at 점령전, not a yes/no the user can restate.</para></summary>
-public sealed class AbyssCorridorCellViewModel : INotifyPropertyChanged
+/// <summary>One 심연의 열쇠 chip on a character row: "하층 열쇠 6". Since the 2026-12-16 patch the 어비스 회랑 is
+/// entered from the 거점 with these keys (one per 심연의 상자), dealt at the end of 점령전 by its result and
+/// deleted at the next one — so a count from before the latest 점령전 shows "—", never the old number.</summary>
+public sealed class AbyssKeyCellViewModel
 {
-    public AbyssCorridorCellViewModel(AbyssCorridorCell cell)
+    public AbyssKeyCellViewModel(EntryTicketCell cell)
     {
-        TicketId = cell.Corridor.TicketId;
-        Name = cell.Corridor.ShortName;
-        TierText = cell.Corridor.Tier == AbyssCorridorTier.Lower ? "하층"
-            : cell.Corridor.Tier == AbyssCorridorTier.Middle ? "중층"
-            : "거점";
-        Spent = cell.Spent;
-        Ticking = cell.Ticking;
-        Inferred = cell.Inferred;
+        EntryTicketInfo t = cell.Ticket;
+        Name = t.ShortName;
+        int count = cell.Base + cell.Bonus;
+        CountText = cell.Known ? count.ToString(CultureInfo.InvariantCulture) : "—";
+        Empty = !cell.Known || count <= 0;
+        NameOpacity = Empty ? 0.5 : 1.0;
 
-        // "~2:10". The tilde is the ONLY thing separating a corridor whose time was measured on this character
-        // from one assumed full because a character beside it on the same server holds the artifact. It has to
-        // live in the text: the three colour states are taken (measured / 진행 중 / 소진), and dimming a guess
-        // would read as "spent", which is the opposite of what it says. Without any mark the panel can show a
-        // 0:00 on the character that walked the corridor and 2:10 on the one beside it — true, but unreadable
-        // as anything but a bug.
-        TimeText = (cell.Inferred ? "~" : string.Empty) + FormatTime(cell.RemainingMs);
-
-        // Only the label recedes when a corridor is used up — the clock stays legible, the same treatment the
-        // weekly chips use so a character who has spent everything doesn't render as an empty row.
-        NameOpacity = Spent ? 0.5 : 1.0;
-
-        string state = Spent
-            ? "이용 시간 모두 사용"
-            : Ticking
-                ? "지금 입장 중 — 남은 시간이 흐르는 중입니다"
-                : cell.Inferred
-                    ? $"남은 이용 시간 {FormatTime(cell.RemainingMs)} (추정)"
-                    : $"남은 이용 시간 {TimeText}";
-
-        // The tooltip says which way an inferred number can be wrong — only a corridor this character burned
-        // while the meter was closed makes it too high — and what it takes to enter, since the side holding an
-        // artifact says nothing about whether THIS character is geared for that layer.
-        string source = cell.Inferred
-            ? "\n이번 점령 주기에 우리 진영이 점령한 회랑입니다.\n이 캐릭터로는 아직 들어간 적이 없어 이용 시간이 그대로 남아 있는 것으로 보고 있습니다."
-                + (cell.Corridor.Tier == AbyssCorridorTier.Middle
-                    ? "\n입장 조건: 아이템 레벨 3000"
-                    : cell.Corridor.Tier == AbyssCorridorTier.Lower ? "\n입장 조건: 아이템 레벨 1000" : string.Empty)
-            : "\n(이 캐릭터가 실제로 받은 남은 이용 시간입니다)";
-        ToolTip = $"{cell.Corridor.Tier switch
+        var tip = new System.Text.StringBuilder(t.Name);
+        if (cell.Known)
         {
-            AbyssCorridorTier.Lower => "어비스 하층",
-            AbyssCorridorTier.Middle => "어비스 중층",
-            _ => "거점",
-        }} · {cell.Corridor.Name} 아티팩트\n{state}{source}";
-    }
-
-    public int TicketId { get; }
-    public string Name { get; }
-    public string TierText { get; }
-
-    private string _timeText = string.Empty;
-
-    /// <summary>"m:ss". The only value on this panel that moves without a packet behind it, so it is the only
-    /// one that is observable — the alternative, rebuilding the row list once a second for the 130 seconds of a
-    /// visit, resets the scroll position and cancels whatever tooltip the user is reading.</summary>
-    public string TimeText
-    {
-        get => _timeText;
-        private set
-        {
-            if (!string.Equals(_timeText, value, StringComparison.Ordinal))
-            {
-                _timeText = value;
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TimeText)));
-            }
+            tip.Append(' ').Append(count.ToString(CultureInfo.InvariantCulture)).Append("개")
+               .Append("\n마지막 확인").Append(CurrencyChipViewModel.Observed(cell.ObservedAtMs));
         }
+        else if (cell.Expired)
+        {
+            tip.Append(" · 이번 점령전 이후 아직 확인되지 않음")
+               .Append("\n(이 캐릭터로 접속하면 실제 값으로 채워집니다)");
+        }
+        else
+        {
+            tip.Append(" · 기록 없음\n(이 캐릭터로 접속하면 실제 값으로 채워집니다)");
+        }
+
+        tip.Append("\n점령전이 끝나면 아티팩트 1개당 소속 진영 점령 2개 · 상대 진영 점령 1개 지급")
+           .Append("\n열쇠 1개로 어비스 회랑의 심연의 상자 1개를 엽니다 · 다음 점령전 시작 시 삭제");
+        ToolTip = tip.ToString();
     }
 
-    public bool Spent { get; }
-    public bool Ticking { get; }
-
-    /// <summary>Whether the number came from a same-server character rather than from this one. Shown as the
-    /// "~" on <see cref="TimeText"/>, and checked by <see cref="TryAdvance"/> so a chip that stops being a
-    /// guess rebuilds even when the value does not move (2:10 assumed → 2:10 measured).</summary>
-    public bool Inferred { get; }
-
+    public string Name { get; }
+    public string CountText { get; }
+    public bool Empty { get; }
     public double NameOpacity { get; }
     public string ToolTip { get; }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-
-    /// <summary>Advance the readout for a still-running clock. Returns false when the new cell is no longer the
-    /// same thing (a different corridor, or one that has since been spent), which the caller reads as "the row
-    /// list itself is out of date and has to be rebuilt".</summary>
-    internal bool TryAdvance(AbyssCorridorCell cell)
-    {
-        if (cell.Corridor.TicketId != TicketId
-            || cell.Spent != Spent
-            || cell.Ticking != Ticking
-            || cell.Inferred != Inferred)
-        {
-            return false;
-        }
-
-        TimeText = (Inferred ? "~" : string.Empty) + FormatTime(cell.RemainingMs);
-        return true;
-    }
-
-    /// <summary>"2:10" / "0:54" / "0:00". Rounded UP so a corridor with 200 ms left still reads "0:01" rather
-    /// than announcing "0:00" on a clock that has not actually run out.</summary>
-    private static string FormatTime(long remainingMs)
-    {
-        long seconds = remainingMs <= 0 ? 0 : (remainingMs + 999) / 1000;
-        return string.Concat(
-            (seconds / 60).ToString(CultureInfo.InvariantCulture), ":",
-            (seconds % 60).ToString("00", CultureInfo.InvariantCulture));
-    }
 }
 
 /// <summary>One currency cell on a 재화 관리 row: the game's icon and the balance in Korean units ("3억 2,945만"),
@@ -733,22 +626,17 @@ public sealed class AetherRowViewModel
         Weekly = row.WeeklyCells
             .Select(c => new WeeklyContentCellViewModel(row.IdentityHash, c))
             .ToList();
-        Corridors = row.CorridorCells.Select(c => new AbyssCorridorCellViewModel(c)).ToList();
-        Tickets = row.TicketCells.Select(c => new EntryTicketCellViewModel(c)).ToList();
+        Tickets = row.TicketCells
+            .Where(c => !c.Ticket.ArtifactWarCycle)
+            .Select(c => new EntryTicketCellViewModel(c))
+            .ToList();
         TicketsVisibility = Tickets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AbyssKeys = row.TicketCells
+            .Where(c => c.Ticket.ArtifactWarCycle)
+            .Select(c => new AbyssKeyCellViewModel(c))
+            .ToList();
+        AbyssKeysVisibility = AbyssKeys.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        // Three states, and the empty two are NOT the same. With the 점령 현황 broadcast on file the emptiness
-        // is a fact about the abyss and may be stated as one; with only this character's login snapshot it is a
-        // fact about our records, because a snapshot full of zeros also comes back from a character that has
-        // not been to the abyss since the 점령전. Saying the wrong one tells the user their 진영 lost artifacts
-        // it still holds.
-        CorridorsVisibility = Corridors.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        CorridorsEmptyVisibility =
-            Corridors.Count == 0 && row.CorridorsKnown ? Visibility.Visible : Visibility.Collapsed;
-        CorridorsEmptyText = row.CorridorsConfirmed ? "점령한 어비스 회랑 없음" : "어비스 회랑 기록 없음";
-        CorridorsEmptyToolTip = row.CorridorsConfirmed
-            ? "이번 점령 주기에 이 캐릭터의 진영이 점령한 아티팩트가 없습니다.\n다음 점령전에서 아티팩트를 점령하면 회랑이 열립니다."
-            : "아직 이 서버의 점령 현황을 받지 못했습니다.\n미터를 켜 둔 상태로 어비스에 한 번 들어가시면 점령한 회랑과 남은 이용 시간이 표시됩니다.\n같은 서버의 다른 캐릭터가 받아 온 현황도 함께 쓰입니다.";
         Label = row.Label;
         JobText = row.SubLabel;
         JobVisibility = row.SubLabel.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -762,13 +650,12 @@ public sealed class AetherRowViewModel
 
     public string IdentityHash { get; }
     public IReadOnlyList<WeeklyContentCellViewModel> Weekly { get; }
-    public IReadOnlyList<AbyssCorridorCellViewModel> Corridors { get; }
     public IReadOnlyList<EntryTicketCellViewModel> Tickets { get; }
     public Visibility TicketsVisibility { get; }
-    public Visibility CorridorsVisibility { get; }
-    public Visibility CorridorsEmptyVisibility { get; }
-    public string CorridorsEmptyText { get; }
-    public string CorridorsEmptyToolTip { get; }
+
+    /// <summary>하층 · 중층 심연의 열쇠, in catalog order.</summary>
+    public IReadOnlyList<AbyssKeyCellViewModel> AbyssKeys { get; }
+    public Visibility AbyssKeysVisibility { get; }
     public string Label { get; }
     public string JobText { get; }
     public string RemoveTooltip => $"{Label} 기록 삭제";

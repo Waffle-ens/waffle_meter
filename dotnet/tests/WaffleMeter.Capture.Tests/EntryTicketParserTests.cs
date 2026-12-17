@@ -220,6 +220,8 @@ public class EntryTicketParserTests
     [InlineData(EntryTicketKind.Nightmare, 4u)]
     [InlineData(EntryTicketKind.Awakening, 80_000_001u)]
     [InlineData(EntryTicketKind.Eracus, 60_000_012u)]
+    [InlineData(EntryTicketKind.AbyssLowerKey, 208u)]
+    [InlineData(EntryTicketKind.AbyssMiddleKey, 209u)]
     public void Maps_each_kind_to_its_client_ticket_id(EntryTicketKind kind, uint id) =>
         Assert.Equal(id, EntryTicketParser.CurrencyId(kind));
 
@@ -229,5 +231,41 @@ public class EntryTicketParserTests
         EntryTicketKind[] kinds = Enum.GetValues<EntryTicketKind>();
         Assert.Equal(EntryTicketParser.MaxReadings, kinds.Length);
         Assert.Equal(kinds.Length, kinds.Select(EntryTicketParser.CurrencyId).Where(i => i != 0).Distinct().Count());
+    }
+
+    /// <summary>The 심연의 열쇠 frames exactly as captured 2026-12-17 (packet-debug 12:49:25 session): the login
+    /// grant of 6 (reason 2), one key spent per 심연의 상자 (reason 3), and the last one leaving a record with no
+    /// fields — which is 0, not "no reading".</summary>
+    [Theory]
+    [InlineData("0E0C610004D00000000602", EntryTicketKind.AbyssLowerKey, 6)]
+    [InlineData("0E0C610004D10000000602", EntryTicketKind.AbyssMiddleKey, 6)]
+    [InlineData("0E0C610004D00000000503", EntryTicketKind.AbyssLowerKey, 5)]
+    [InlineData("0E0C610004D10000000103", EntryTicketKind.AbyssMiddleKey, 1)]
+    [InlineData("0D0C610000D000000003", EntryTicketKind.AbyssLowerKey, 0)]
+    [InlineData("0D0C610000D100000003", EntryTicketKind.AbyssMiddleKey, 0)]
+    public void Reads_the_abyss_keys_from_live_deltas(string hex, EntryTicketKind kind, int count)
+    {
+        byte[] packet = Convert.FromHexString(hex);
+        var buffer = new EntryTicketReading[EntryTicketParser.MaxReadings];
+
+        Assert.Equal(1, EntryTicketParser.TryParse(packet, 3, fromSnapshot: false, buffer));
+        Assert.Equal(new EntryTicketReading(kind, count, 0), buffer[0]);
+    }
+
+    /// <summary>The login dump lists both keys with no fields (they are dealt in a delta right after it), and the
+    /// other counters beside them still read.</summary>
+    [Fact]
+    public void Reads_the_abyss_keys_beside_the_other_counters_in_a_snapshot()
+    {
+        var frame = Snapshot(
+            Record(0x04, 4, 14),
+            Record(0x00, 208),
+            Record(0x00, 209),
+            Record(0x0C, 80_000_001, 9, 19));
+
+        Assert.Equal(4, Parse(frame, snapshot: true, out EntryTicketReading[] r));
+        Assert.Contains(new EntryTicketReading(EntryTicketKind.AbyssLowerKey, 0, 0), r);
+        Assert.Contains(new EntryTicketReading(EntryTicketKind.AbyssMiddleKey, 0, 0), r);
+        Assert.Contains(new EntryTicketReading(EntryTicketKind.Awakening, 9, 19), r);
     }
 }

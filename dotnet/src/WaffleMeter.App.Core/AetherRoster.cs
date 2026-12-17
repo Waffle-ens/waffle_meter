@@ -41,6 +41,8 @@ public readonly record struct AbyssCorridorCell(
 /// (<see cref="EntryTicketRecharge"/>) — the server never said this number, the client table's schedule did.</param>
 /// <param name="FromSibling">True when the reading was taken on another character of the same account (각성전 is
 /// one balance per account per server).</param>
+/// <param name="Expired">A 심연의 열쇠 reading from before the latest 점령전: the server has deleted those keys and
+/// dealt new ones since, so the cell is unknown (<paramref name="Known"/> false) rather than the old count.</param>
 public readonly record struct EntryTicketCell(
     EntryTicketInfo Ticket,
     int Base,
@@ -48,7 +50,8 @@ public readonly record struct EntryTicketCell(
     bool Known,
     bool Projected,
     long ObservedAtMs,
-    bool FromSibling = false);
+    bool FromSibling = false,
+    bool Expired = false);
 
 /// <summary>One row of the 컨텐츠 관리 목록 — a character, what it holds, and its weekly clears.</summary>
 public readonly record struct AetherRosterRow(
@@ -223,7 +226,9 @@ public static class AetherRoster
                 // which cannot tell 미점령 from 미방문.
                 CorridorsConfirmed: server > 0 && heldByServer.ContainsKey(server),
                 Currencies: CurrencyRoster.CellsFor(currencies, hash),
-                Tickets: entryTickets is null ? null : TicketsFor(entryTickets, accountGroups, hash, at)));
+                Tickets: entryTickets is null
+                    ? null
+                    : TicketsFor(entryTickets, accountGroups, hash, KeyCycleBoundary(serverBoundary, at), at)));
         }
 
         // Current character first (that's the one the user is looking at), then most-recently-seen. Ordering by
@@ -252,13 +257,15 @@ public static class AetherRoster
         return cells;
     }
 
-    /// <summary>The three entry/clear counters for one character, carried forward over the recharges since each
+    /// <summary>The entry/clear counters and 심연의 열쇠 for one character, carried forward over the recharges since each
     /// was read. 각성전 is one balance per account per server, so for it the NEWEST reading among the character and
     /// its account siblings (<see cref="AccountGroupStore"/>: the login character list) answers — never a
     /// same-server character outside the account, which on a two-account server would be the other account's
-    /// balance. Without a known account the character's own reading is all there is.</summary>
+    /// balance. Without a known account the character's own reading is all there is.
+    /// <para>The 심연의 열쇠 are not carried forward at all: a reading from before <paramref name="keyBoundaryMs"/>
+    /// (the latest 점령전) is a set of keys the server has since deleted, so the cell becomes unknown.</para></summary>
     private static IReadOnlyList<EntryTicketCell> TicketsFor(
-        EntryTicketStore store, AccountGroupStore? accountGroups, string hash, long nowMs)
+        EntryTicketStore store, AccountGroupStore? accountGroups, string hash, long keyBoundaryMs, long nowMs)
     {
         var cells = new List<EntryTicketCell>(EntryTicketCatalog.All.Count);
         foreach (EntryTicketInfo ticket in EntryTicketCatalog.All)
@@ -285,6 +292,13 @@ public static class AetherRoster
                 continue;
             }
 
+            if (ticket.ArtifactWarCycle && !AbyssCorridorCycle.IsWithin(r.SavedAtMs, keyBoundaryMs, nowMs))
+            {
+                cells.Add(new EntryTicketCell(
+                    ticket, 0, 0, Known: false, Projected: false, r.SavedAtMs, fromSibling, Expired: true));
+                continue;
+            }
+
             int projected = EntryTicketRecharge.ProjectBase(ticket, r.Base, r.SavedAtMs, nowMs);
             cells.Add(new EntryTicketCell(
                 ticket, projected, r.Bonus, Known: true, Projected: projected != r.Base, r.SavedAtMs, fromSibling));
@@ -292,6 +306,13 @@ public static class AetherRoster
 
         return cells;
     }
+
+    /// <summary>Where the current 심연의 열쇠 cycle began for a character: its server's own 점령 window when one is on
+    /// file (<see cref="ArtifactWarSchedule.CorridorBoundaryMs(AbyssArtifactStore?,int,long)"/>), else the Wed/Sat
+    /// fallback clock. Keys are dealt when 점령전 settles and deleted when the next one starts — the same instants
+    /// the 회랑 cycle already tracks.</summary>
+    private static long KeyCycleBoundary(long serverBoundaryMs, long nowMs) =>
+        serverBoundaryMs > 0 ? serverBoundaryMs : AbyssCorridorCycle.LastStartAtOrBefore(nowMs);
 
     /// <summary>
     /// Which 어비스 회랑 each server is known to hold this 점령 cycle: the union, over that server's characters,

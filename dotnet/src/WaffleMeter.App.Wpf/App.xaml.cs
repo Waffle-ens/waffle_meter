@@ -145,10 +145,6 @@ public partial class App : Application
     /// <c>CurrentCharacterHash()</c> already names the INCOMING character — stopping against that would leave
     /// the outgoing one burning forever while crediting the new one with a corridor it never entered.</summary>
     private string? _corridorClockHash;
-
-    /// <summary>Last time an open panel's corridor times were re-rendered. The clock is a projection, so only a
-    /// redraw moves it, but the report loop ticks far faster than the one second a "m:ss" readout can show.</summary>
-    private long _corridorRefreshedAtMs;
     private bool _viewingHistory;
     private long _historyBaselineBattleStart;
     // Pre-combat party preview: the roster = recent boss-combat contributors (the party). Combat is the only
@@ -864,7 +860,6 @@ public partial class App : Application
             }
 
             MaybePromptConsent(services, window);
-            TickAbyssCorridor(services);
         });
         _engine.CaptureError += message => Dispatcher.Invoke(() => viewModel.Status = CaptureErrorMessage(message));
         // A reset clears the data-layer party roster; also drop the UI-side recent-combat party tracker so a stale
@@ -2504,7 +2499,7 @@ public partial class App : Application
         }
     }
 
-    /// <summary>An entry/clear counter (악몽 · 각성전 · 에라쿠스 유적) arrived. Ownership exactly as
+    /// <summary>An entry/clear counter (악몽 · 각성전 · 에라쿠스 유적) or a 심연의 열쇠 count arrived. Ownership exactly as
     /// <see cref="OnWeeklyContentBroadcast"/>: a 0x610B dump waits for the identity established after it, a 0x610C
     /// delta (an entry or clear just happened) files at once.</summary>
     private void OnEntryTicketBroadcast(
@@ -2513,6 +2508,18 @@ public partial class App : Application
         if (fromSnapshot)
         {
             _entryTicketPending[kind] = (baseVal, bonus, atMs);
+            FlushPendingEntryTickets(services);
+            return;
+        }
+
+        // A delta for a counter whose login dump is still waiting for its owner belongs to that same login, so it
+        // replaces the held value instead of filing under whoever the meter thinks is current. Measured 2026-12-17:
+        // the dump lists both 심연의 열쇠 as 0 and the server deals the real 6 in a delta 0.9 s later, seconds before
+        // the identity packet — filed at once, the 6 went to the PREVIOUS character and the dump's 0 then
+        // overwrote the right one.
+        if (_entryTicketPending.TryGetValue(kind, out (int Base, int Bonus, long AtMs) held))
+        {
+            _entryTicketPending[kind] = (baseVal, bonus, held.AtMs);
             FlushPendingEntryTickets(services);
             return;
         }
@@ -2848,26 +2855,6 @@ public partial class App : Application
             _settings.AbyssCorridors = store.Serialize();
             RefreshAetherRoster(services);
         }
-    }
-
-    /// <summary>Report-loop upkeep: move an open panel's corridor clocks. The displayed time is a projection,
-    /// so only a redraw advances it.
-    /// <para>Updates the existing chips in place instead of rebuilding the list. Rebuilding once a second for
-    /// the whole 130 seconds of a visit would reset the scroll position, drop hover state and cancel any tooltip
-    /// the user was reading — for a readout that only changes one digit.</para></summary>
-    private void TickAbyssCorridor(MeterServices services)
-    {
-        long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        if (!_aetherPanelVisible
-            || _aetherViewModel is null
-            || _corridorInsideMapId == 0
-            || nowMs - _corridorRefreshedAtMs < 1_000)
-        {
-            return;
-        }
-
-        _corridorRefreshedAtMs = nowMs;
-        _aetherViewModel.UpdateCorridorTimes(BuildAetherRows(services));
     }
 
     /// <summary>Show the stats-consent modal once per detected character that has no decision yet

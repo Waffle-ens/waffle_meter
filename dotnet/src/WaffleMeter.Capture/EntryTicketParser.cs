@@ -14,6 +14,16 @@ public enum EntryTicketKind
     /// <summary>[초월] 최종 보스 처치 횟수 — <c>Contents_Ticket_Party_Dungeon_Grade</c>, ID <b>60000012</b>
     /// (에라쿠스 유적). Per character.</summary>
     Eracus = 2,
+
+    /// <summary>하층 심연의 열쇠 — currency ID <b>208</b>. Opens one 심연의 상자 in 혼돈의 에레슈란타 하층's 어비스 회랑
+    /// (2026-12-16 patch: the corridor's 130-second clock was replaced by keys). Per character, granted at the end of
+    /// 점령전 — 2 per artifact our side holds, 1 per artifact the other side holds — and deleted at the next 점령전.
+    /// Measured 2026-12-17: 6 → 0 one per box inside map 504013, each step a 0x610C delta (reason 3).</summary>
+    AbyssLowerKey = 3,
+
+    /// <summary>중층 심연의 열쇠 — currency ID <b>209</b>, the 중층 corridor's key (map 504014). Same rules as
+    /// <see cref="AbyssLowerKey"/>.</summary>
+    AbyssMiddleKey = 4,
 }
 
 /// <summary>One counter as the server stated it. Both pools are authoritative: a pool the record leaves out is
@@ -24,7 +34,7 @@ public readonly record struct EntryTicketReading(EntryTicketKind Kind, int Base,
 }
 
 /// <summary>
-/// Decodes the 악몽 / 각성전 / 에라쿠스 유적 counters carried in the SAME 0x610B/0x610C resource family as 오드,
+/// Decodes the 악몽 / 각성전 / 에라쿠스 유적 counters and the two 심연의 열쇠 carried in the SAME 0x610B/0x610C resource family as 오드,
 /// 슈고 열쇠, the weekly 성역 counters and the 어비스 회랑 clocks: <c>[u8 fieldMask][u32-LE ticketId][fields…]</c>
 /// with <c>0x01</c>/<c>0x02</c> = fixed u64, <c>0x04</c> = base count (varint), <c>0x08</c> = bonus count (varint).
 ///
@@ -54,9 +64,11 @@ public static class EntryTicketParser
     public const uint NightmareId = 4;
     public const uint AwakeningId = 80_000_001;
     public const uint EracusId = 60_000_012;
+    public const uint AbyssLowerKeyId = 208;
+    public const uint AbyssMiddleKeyId = 209;
 
     /// <summary>How many readings one frame can yield — one per kind.</summary>
-    public const int MaxReadings = 3;
+    public const int MaxReadings = 5;
 
     /// <summary>Sanity bound on one pool. The client caps are far lower (악몽 base 14 / bonus 30, 각성전 9 / 30,
     /// 에라쿠스 5 / 5); the walk already proved the frame's shape, so this only has to reject a value no counter
@@ -68,6 +80,8 @@ public static class EntryTicketParser
         EntryTicketKind.Nightmare => NightmareId,
         EntryTicketKind.Awakening => AwakeningId,
         EntryTicketKind.Eracus => EracusId,
+        EntryTicketKind.AbyssLowerKey => AbyssLowerKeyId,
+        EntryTicketKind.AbyssMiddleKey => AbyssMiddleKeyId,
         _ => 0,
     };
 
@@ -76,6 +90,8 @@ public static class EntryTicketParser
         NightmareId => EntryTicketKind.Nightmare,
         AwakeningId => EntryTicketKind.Awakening,
         EracusId => EntryTicketKind.Eracus,
+        AbyssLowerKeyId => EntryTicketKind.AbyssLowerKey,
+        AbyssMiddleKeyId => EntryTicketKind.AbyssMiddleKey,
         _ => null,
     };
 
