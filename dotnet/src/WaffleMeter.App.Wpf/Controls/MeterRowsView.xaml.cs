@@ -223,17 +223,22 @@ public partial class MeterRowsView : UserControl
 
         tip.Content = card;
         tip.PlacementTarget = RowsList;
-        // 행 목록 오른쪽, 그 행의 윗변에 맞춘다. 화면 끝이면 WPF 가 반대쪽으로 뒤집는다. 상세창이 오른쪽에 열려
-        // 있으면 왼쪽에 띄운다 — 같은 자리(미터 오른쪽 8px)에 겹쳐 뜨면 상세창을 가린다.
+        // 화면 끝에서 WPF가 툴팁을 반대로 띄워도 HorizontalOffset의 부호는 그대로라 행을 덮는다.
+        // 창 양옆의 간격을 배치 사각형에 담는다. 목록 좌표로 변환하면 배율·스크롤·창 여백도 반영된다.
+        FrameworkElement host = (FrameworkElement?)_hostWindow ?? RowsList;
+        double x1 = host.TranslatePoint(new Point(-HoverCardGap, 0), RowsList).X;
+        double x2 = host.TranslatePoint(new Point(host.ActualWidth + HoverCardGap, 0), RowsList).X;
+        double y = h.Container.TranslatePoint(new Point(0, 0), RowsList).Y;
+        tip.PlacementRectangle = new Rect(x1, y, x2 - x1, h.Container.ActualHeight);
+        tip.HorizontalOffset = 0;
+        // 상세창이 오른쪽에 열려 있으면 왼쪽을 우선한다.
         bool left = vm.HoverCardOnLeft?.Invoke() == true;
         tip.Placement = left ? PlacementMode.Left : PlacementMode.Right;
-        tip.HorizontalOffset = left ? -HoverCardGap : HoverCardGap;
-        tip.VerticalOffset = h.Container.TranslatePoint(new Point(0, 0), RowsList).Y;
         _hoverUid = h.Row.Id;
         return true;
     }
 
-    /// <summary>카드와 행 목록 사이 간격(상세창이 미터 옆에 뜰 때의 간격과 같다).</summary>
+    /// <summary>카드와 미터 창 사이의 간격(DIP).</summary>
     private const double HoverCardGap = 8;
 
     /// <summary>마우스 아래 행의 아이템 컨테이너. 행 비주얼은 틱마다 새로 만들어지므로 저장해 두지 않고 매번 찾는다.</summary>

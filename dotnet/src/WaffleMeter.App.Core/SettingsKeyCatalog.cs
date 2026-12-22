@@ -127,6 +127,8 @@ public static class SettingsKeyCatalog
         new("displayMode", FD, "표시 형식", "표시 형식", S),
         new("damageValueMode", FD, "표시 형식", "딜량 기준", S),
         new("rowDpsMetric", FD, "표시 형식", "DPS 종류(DPS/nDPS/rDPS)", S),
+        new("useCompactDps", FD, "표시 형식", "DPS 축약 표시", S),
+        new("dpsDecimalPlaces", FD, "표시 형식", "DPS 소수 자릿수", S),
         new("contributionMode", FD, "표시 형식", "기여도 표시 방식", S),
         new("nameDisplay", FD, "표시 형식", "아이디 표기", S),
         new("showServerTag", FD, "표시 형식", "서버 표시", S),
@@ -139,8 +141,10 @@ public static class SettingsKeyCatalog
         // 남의 화면에 창이 생기면 안 되기 때문. F(Full) 에만 실린다.
         new("splitUiMode", F, "표시 형식", "UI 분리모드", S),
         new("maxVisibleRows", FD, "표시 형식", "표시 인원", S),
+        new("pinOwnRowToTop", FD, "표시 형식", "내 행 상단 고정", S),
         new("dimDeadRows", FD, "표시 형식", "사망 중 행 흐리게", S),
         new("bossEnrageForecast", FD, "표시 형식", "광폭화 타이머·처치 예측", S),
+        new("showPartyDps", FD, "표시 형식", "실시간 파티 DPS", S),
 
         // ── 크기와 글꼴 ────────────────────────────────────────────────────────────
         new("fontFamily", FD, "크기와 글꼴", "글꼴", S),

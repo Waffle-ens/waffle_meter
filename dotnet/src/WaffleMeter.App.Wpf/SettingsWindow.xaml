@@ -450,6 +450,30 @@
 
                         <Grid Margin="0,0,0,14">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="DPS 축약 표시" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="개인과 파티 DPS를 천(K), 백만(M), 십억(B) 단위로 줄입니다. 1,000 미만은 정수로 표시합니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding UseCompactDps}"
+                                      AutomationProperties.Name="DPS 축약 표시"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,14" IsEnabled="{Binding UseCompactDps}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="DPS 소수 자릿수" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="선택한 자리 아래는 버립니다. 순위와 게이지에는 원래 수치를 씁니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" Width="190" VerticalAlignment="Center" SelectedIndex="{Binding DpsDecimalPlaces}"
+                                      AutomationProperties.Name="DPS 소수 자릿수">
+                                <ComboBoxItem Content="0자리  ·  1M/s"/>
+                                <ComboBoxItem Content="1자리  ·  1.2M/s"/>
+                                <ComboBoxItem Content="2자리  ·  1.23M/s"/>
+                                <ComboBoxItem Content="3자리  ·  1.234M/s"/>
+                            </ComboBox>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,16,0">
                                 <TextBlock Text="기여도 표시 방식" Style="{StaticResource SettingTitle}"/>
                                 <TextBlock Text="파티 기여도 또는 보스 체력 기여도로 표시합니다." Style="{StaticResource SettingDesc}"/>
@@ -523,7 +547,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,16,0">
                                 <TextBlock x:Name="LayoutSectionHeader" Text="레이아웃" Style="{StaticResource SettingTitle}"/>
-                                <TextBlock Text="미터 전체의 생김새를 고릅니다. TYPE A 는 보스 체력을 독립 게이지 띠로 크게, TYPE B 는 판을 없애고 체력 퍼센트를 크게, TYPE C 는 행을 틈 없이 붙여 하나의 판으로 보여줍니다. 고르면 행 높이도 그 레이아웃 기본값으로 함께 바뀝니다." Style="{StaticResource SettingDesc}"/>
+                                <TextBlock Text="TYPE A는 보스 정보와 체력 게이지 아래에 순위 카드를 배치합니다. TYPE B는 투명한 배경에 체력 비율을 크게 표시하고, TYPE C는 행을 틈 없이 붙입니다. 레이아웃을 바꾸면 행 높이도 해당 기본값으로 바뀝니다." Style="{StaticResource SettingDesc}"/>
                             </StackPanel>
                             <ComboBox Grid.Column="1" Width="190" VerticalAlignment="Center" ItemsSource="{Binding MeterLayouts}"
                                       ItemTemplate="{StaticResource OptionItemTemplate}" SelectedValuePath="Value" SelectedValue="{Binding MeterLayoutId}"/>
@@ -612,6 +636,24 @@
                                 <TextBlock Text="딜 순위 상위 인원만 표시합니다 (본인은 순위와 무관하게 항상 표시). 전체 집계는 그대로 유지됩니다." Style="{StaticResource SettingDesc}"/>
                             </StackPanel>
                             <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="1" Maximum="10" Value="{Binding MaxVisibleRows}" TickFrequency="1" IsSnapToTickEnabled="True"/>
+                        </Grid>
+                        <Grid Margin="0,14,0,4">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="내 캐릭터 최상단 고정" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="내 행을 항상 첫 줄에 표시합니다. 실제 순위와 1위 기준 게이지 길이는 그대로 유지합니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding PinOwnRowToTop}"
+                                      AutomationProperties.Name="내 캐릭터 최상단 고정"/>
+                        </Grid>
+                        <Grid Margin="0,14,0,4">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="실시간 파티 DPS" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="보스칸에 최근 30초간의 파티 초당 피해량을 표시합니다. 처치 예측과 같은 기준이며 전투 기록과 어비스 필드 보스에서는 숨깁니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding ShowPartyDps}"
+                                      AutomationProperties.Name="실시간 파티 DPS"/>
                         </Grid>
                         <Grid Margin="0,14,0,4">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

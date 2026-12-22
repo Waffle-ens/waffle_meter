@@ -3,7 +3,7 @@
 /// <summary>보스칸이 HP를 그리는 방식. 레이아웃마다 하나씩 고른다.</summary>
 public enum BossStyle
 {
-    /// <summary>01 전장 — 글자 아래에 제 몫의 두꺼운 띠를 따로 세운다.</summary>
+    /// <summary>TYPE A — 보스 이름과 HP 비율 아래에 독립 게이지를 둔다.</summary>
     Band,
 
     /// <summary>02 계기판 — 판때기 없이 HP%를 크게 새기고 게이지는 얇은 레일로.</summary>
@@ -114,7 +114,7 @@ public sealed record MeterLayout(
 
     // ── 보스칸 높이 ────────────────────────────────────────────────────────────────
     // 100% 기준 높이는 레이아웃마다 다르다. 행 높이에 연동하던 옛 방식(rowHeight+6)은 무대만 유지한다 —
-    // 전장은 20px 게이지 띠가 한 줄 더 들어가고, 계기판은 26px HP% 가 주인공이라 둘 다 담을 수 없다.
+    // 전장은 10px 게이지가 한 줄 더 들어가고, 계기판은 26px HP% 가 주인공이라 둘 다 담을 수 없다.
     // 🔑 수치와 산식이 App.Wpf 가 아니라 여기 있는 이유: App.Wpf 에는 테스트 프로젝트가 없어서 XAML 쪽
     //    회귀를 잡아 줄 장치가 하나도 없다. MeterLayoutVisual 은 이 값을 읽어 XAML 로 넘기기만 한다.
 
@@ -125,7 +125,7 @@ public sealed record MeterLayout(
     /// </remarks>
     public static double BossNaturalHeight(BossStyle style) => style switch
     {
-        // ⚠️ 3단(이름줄 + 20px 띠 + HP줄)이 들어가므로 84 로는 마지막 줄이 잘린다.
+        // 대상·HP 비율, 독립 게이지, HP·처치 시간, 파티 DPS·광폭화 예측까지 들어간다.
         BossStyle.Band => 104.0,
         BossStyle.Readout => 52.0, // 이름 11.5px + HP% 26px
         // 아이콘 박스 30 + 이름 15.5 + 서브라인 10.5 + 하단 레일 4 + 패딩
@@ -143,11 +143,7 @@ public sealed record MeterLayout(
 
     // 설정 슬라이더 범위.
     //   하한 70 — 계기판 이름줄(11.5px)이 그 아래에서는 읽히지 않는다(11.5 × 0.7 ≈ 8px).
-    //   상한 150 — ⚠️ 세로가 아니라 **가로**가 정한 값이다. 전장 3줄째는 'HP 수치 / 처치까지 / 큰 HP%'
-    //     가 한 줄에 앉는데 Auto 열이라 폭이 모자라면 줄어들지 않고 **마지막 열(큰 HP%)이 잘린다**.
-    //     기본 폭(460px)에서 그 줄의 실폭은 100% 기준 약 280px 이라 1.6배에서 넘친다 — 180 으로 열었더니
-    //     실제로 "47.2%" 가 "47" 로 잘렸다. 여유를 두고 150 에서 끊는다.
-    //     (같은 이유로 창을 아주 좁히면 100% 에서도 잘린다. 그건 이 기능 이전부터 그랬다.)
+    //   상한 150 — 폭이 좁으면 HP 수치와 예측이 먼저 축소되므로 기존 범위를 유지한다.
     public const int BossScaleMin = 70;
     public const int BossScaleMax = 150;
     public const int BossScaleDefault = 100;
@@ -170,7 +166,7 @@ public sealed record MeterLayout(
     // 그대로 쓴다. ⚠️ Id 는 settings.properties 에 저장된 값이라 절대 바꾸지 마라 — 바꾸는 순간
     // 사용자가 고른 레이아웃이 고아가 되어 전원이 기본값으로 되돌아간다.
 
-    /// <summary>01 전장 — 행은 현행과 수치가 완전히 같다. 기존 사용자의 기본값이자 되돌리기 기준.</summary>
+    /// <summary>TYPE A — 보스 정보와 독립 게이지, 폭에 맞춰 한 줄 또는 두 줄로 표시하는 카드형 행.</summary>
     public static readonly MeterLayout Battlefield = new(
         Id: "battlefield",
         Label: "TYPE A",
@@ -366,7 +362,7 @@ public sealed record MeterLayout(
         new LayoutNote("기본 행 높이", $"{l.DefaultRowHeight}px"),
         new LayoutNote("보스칸", l.BossStyle switch
         {
-            BossStyle.Band => "이름 아래 독립 게이지 띠",
+            BossStyle.Band => "보스 아이콘과 HP 비율, 독립 게이지",
             BossStyle.Readout => "판 없이 큰 HP% 한 줄",
             _ => "카드 채움 + 하단 레일",
         }),

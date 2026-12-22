@@ -169,6 +169,35 @@ public sealed class SettingsBundleBuilderTests : IDisposable
     }
 
     [Fact]
+    public void Meter_row_and_party_display_options_round_trip_through_design_settings()
+    {
+        PropertyHandler props = NewHandler();
+        var settings = new MeterSettings(props);
+        Assert.False(settings.PinOwnRowToTop);
+
+        Assert.PropertyChanged(settings, nameof(MeterSettings.PinOwnRowToTop), () => settings.PinOwnRowToTop = true);
+        settings.ShowPartyDps = true;
+        settings.UseCompactDps = true;
+        settings.DpsDecimalPlaces = 3;
+        Assert.True(new MeterSettings(NewHandler()).PinOwnRowToTop);
+        var bundle = SettingsBundleBuilder.Build(props, SettingsProfile.Design, "test", Now);
+        Assert.Equal("true", bundle.Data["pinOwnRowToTop"]);
+        Assert.Equal("true", bundle.Data["showPartyDps"]);
+        Assert.Equal("true", bundle.Data["useCompactDps"]);
+        Assert.Equal("3", bundle.Data["dpsDecimalPlaces"]);
+
+        props.SetProperty("pinOwnRowToTop", "false");
+        props.SetProperty("showPartyDps", "false");
+        props.SetProperty("useCompactDps", "false");
+        props.SetProperty("dpsDecimalPlaces", "1");
+        settings.Reload();
+        Assert.False(settings.PinOwnRowToTop);
+        Assert.False(settings.ShowPartyDps);
+        Assert.False(settings.UseCompactDps);
+        Assert.Equal(1, settings.DpsDecimalPlaces);
+    }
+
+    [Fact]
     public void MeterSettings_picks_up_an_import_without_a_restart()
     {
         PropertyHandler props = NewHandler();

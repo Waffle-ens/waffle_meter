@@ -529,6 +529,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     /// <summary>미터 행의 초당 피해량 종류(DPS/nDPS/rDPS). 표시·정렬·게이지가 함께 움직인다.</summary>
     public string RowDpsMetric { get => _settings.RowDpsMetric; set { _settings.RowDpsMetric = value; OnPropertyChanged(); } }
+
+    public bool UseCompactDps { get => _settings.UseCompactDps; set { _settings.UseCompactDps = value; OnPropertyChanged(); } }
+    public int DpsDecimalPlaces { get => _settings.DpsDecimalPlaces; set { _settings.DpsDecimalPlaces = value; OnPropertyChanged(); } }
+    public bool PinOwnRowToTop { get => _settings.PinOwnRowToTop; set { _settings.PinOwnRowToTop = value; OnPropertyChanged(); } }
+    public bool ShowPartyDps { get => _settings.ShowPartyDps; set { _settings.ShowPartyDps = value; OnPropertyChanged(); } }
     public string ContributionMode { get => _settings.ContributionMode; set { _settings.ContributionMode = value; OnPropertyChanged(); } }
     public string NameDisplay { get => _settings.NameDisplay; set { _settings.NameDisplay = value; OnPropertyChanged(); } }
     public string TtsVoice
@@ -899,6 +904,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 {
                     TierResolver = _ => LayoutPreviewSample.Tiers,
                 };
+                // 미리보기 전용 추정기에만 표본을 준다. 실제 기록을 열었을 때는 실시간 수치가 나오지 않는다.
+                _layoutPreview.SetLiveFeed(true);
                 _layoutPreview.SetRecognized(
                     true, LayoutPreviewSample.PreviewNickname, selfId: 1,
                     server: LayoutPreviewSample.PreviewServer, job: JobClass.SORCERER, power: 656_000);
@@ -2531,6 +2538,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         DisplayMode = "dps_percent";
         DamageValueMode = "dps";
         RowDpsMetric = "dps";
+        UseCompactDps = false;
+        DpsDecimalPlaces = 2;
+        PinOwnRowToTop = false;
+        ShowPartyDps = false;
         ContributionMode = "contribution";
         NameDisplay = "all";
         FontFamily = DefaultFontFamily;
@@ -2717,6 +2728,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         // 가져온 값이 조용히 덮인다.
         OnPropertyChanged(nameof(BossSlotScalePercent));
         OnPropertyChanged(nameof(BossSlotHeightHint));
+        OnPropertyChanged(nameof(UseCompactDps));
+        OnPropertyChanged(nameof(DpsDecimalPlaces));
+        OnPropertyChanged(nameof(PinOwnRowToTop));
+        OnPropertyChanged(nameof(ShowPartyDps));
         RebuildFontCards();
         RebuildNameFxSamples(_skin.IsLight);
         SyncNameFxPreview();
@@ -3063,7 +3078,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         int MeterScalePercent,
         double MemoOpacity,
         string MemoTextColor,
-        bool ShowRowHoverSummary)
+        bool ShowRowHoverSummary,
+        bool PinOwnRowToTop, bool ShowPartyDps, bool UseCompactDps, int DpsDecimalPlaces)
     {
         public static Snapshot Capture(MeterSettings s, OverlayController c) => new(
             s.DisplayMode, s.DamageValueMode, s.RowDpsMetric, s.ContributionMode, s.NameDisplay,
@@ -3080,7 +3096,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             s.MeterScalePercent,
             s.MemoOpacity,
             s.MemoTextColor,
-            s.ShowRowHoverSummary);
+            s.ShowRowHoverSummary,
+            s.PinOwnRowToTop, s.ShowPartyDps, s.UseCompactDps, s.DpsDecimalPlaces);
 
         public void Apply(MeterSettings s, OverlayController c)
         {
@@ -3146,6 +3163,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             s.MemoTextColor = MemoTextColor;
             // 행 요약 카드 토글. 서버 표시처럼 세터가 곧바로 저장하므로 여기 없으면 취소가 안 먹는다.
             s.ShowRowHoverSummary = ShowRowHoverSummary;
+            s.PinOwnRowToTop = PinOwnRowToTop;
+            s.ShowPartyDps = ShowPartyDps;
+            s.UseCompactDps = UseCompactDps;
+            s.DpsDecimalPlaces = DpsDecimalPlaces;
             NameFxSheen.Rebuild(NameFxBrightnessPercent);
         }
     }

@@ -15,6 +15,7 @@
         <local:RatioToStarConverter x:Key="RatioToStar"/>
         <local:RowHeightToFontSizeConverter x:Key="FontSize"/>
         <local:RightGapConverter x:Key="RightGap"/>
+        <local:MeterRowWrapConverter x:Key="RowWrap"/>
 
         <!--
             행 hover 요약 카드(RowHoverCardViewModel). 툴팁은 행이 아니라 **행 목록(ItemsControl)** 에 단다 —
@@ -53,7 +54,7 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="40"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10.5" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Skin.MeterSecondary}" FontSize="10.5" VerticalAlignment="Center"/>
                 <Grid Grid.Column="1" Height="4" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="{Binding BarRatio, Converter={StaticResource RatioToStar}}"/>
@@ -62,7 +63,7 @@
                     <Border Grid.ColumnSpan="2" CornerRadius="2" Background="{DynamicResource Skin.GaugeTrack}"/>
                     <Border Grid.Column="0" Style="{StaticResource RowHoverRateFill}"/>
                 </Grid>
-                <TextBlock Grid.Column="2" Text="{Binding ValueText}" Foreground="{DynamicResource Skin.Fg}" FontSize="11" FontWeight="SemiBold"
+                <TextBlock Grid.Column="2" Text="{Binding ValueText}" Foreground="{DynamicResource Skin.MeterInk}" FontSize="11" FontWeight="SemiBold"
                            TextAlignment="Right" Opacity="{Binding ValueOpacity}"/>
             </Grid>
         </DataTemplate>
@@ -83,11 +84,11 @@
                 </Grid.ColumnDefinitions>
                 <Border Width="8" Height="8" CornerRadius="2" Margin="0,1,6,0" VerticalAlignment="Center"
                         Style="{StaticResource RowHoverRankFill}"/>
-                <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource Skin.Fg}" FontSize="11.5"
+                <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource Skin.MeterInk}" FontSize="11.5"
                            TextTrimming="CharacterEllipsis"/>
-                <TextBlock Grid.Column="2" Text="{Binding DetailText}" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10.5"
+                <TextBlock Grid.Column="2" Text="{Binding DetailText}" Foreground="{DynamicResource Skin.MeterSecondary}" FontSize="10.5"
                            Margin="8,0,0,0" VerticalAlignment="Center" Visibility="{Binding DetailVisibility}"/>
-                <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{DynamicResource Skin.Fg}" FontSize="11.5"
+                <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{DynamicResource Skin.MeterInk}" FontSize="11.5"
                            FontWeight="SemiBold" MinWidth="42" TextAlignment="Right" Margin="6,0,0,0"/>
             </Grid>
         </DataTemplate>
@@ -103,7 +104,7 @@
                 </Grid.ColumnDefinitions>
                 <Ellipse Grid.Column="0" Width="5" Height="5" Margin="0,0,5,0" VerticalAlignment="Center"
                          Fill="{DynamicResource Skin.BuffUptime}" Visibility="{Binding PinVisibility}"/>
-                <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource Skin.Fg}" FontSize="11.5"
+                <TextBlock Grid.Column="1" Text="{Binding Name}" Foreground="{DynamicResource Skin.MeterInk}" FontSize="11.5"
                            TextTrimming="CharacterEllipsis"/>
                 <Grid Grid.Column="2" Height="5" VerticalAlignment="Center" Margin="8,0,0,0">
                     <Grid.ColumnDefinitions>
@@ -113,7 +114,7 @@
                     <Border Grid.ColumnSpan="2" CornerRadius="2.5" Background="{DynamicResource Skin.GaugeTrack}"/>
                     <Border Grid.Column="0" CornerRadius="2.5" Background="{DynamicResource Skin.BuffUptime}"/>
                 </Grid>
-                <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{DynamicResource Skin.Fg}" FontSize="11.5"
+                <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{DynamicResource Skin.MeterInk}" FontSize="11.5"
                            FontWeight="SemiBold" TextAlignment="Right"/>
             </Grid>
         </DataTemplate>
@@ -141,7 +142,7 @@
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" Foreground="{Binding NameBrush}" FontSize="14" FontWeight="Bold"
                                        TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding SubtitleText}" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10.5"
+                            <TextBlock Text="{Binding SubtitleText}" Foreground="{DynamicResource Skin.MeterSecondary}" FontSize="10.5"
                                        Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                         <Grid Grid.Column="2" Width="40" Height="40" Margin="8,0,0,0" VerticalAlignment="Center"
@@ -149,7 +150,7 @@
                             <Ellipse Margin="2" Stroke="{DynamicResource Skin.GaugeTrack}" StrokeThickness="4"/>
                             <Path Data="{Binding ShareArc}" Stroke="{Binding ShareBrush}" StrokeThickness="4"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                            <TextBlock Text="{Binding ShareRingText}" Foreground="{DynamicResource Skin.Fg}" FontSize="10.5"
+                            <TextBlock Text="{Binding ShareRingText}" Foreground="{DynamicResource Skin.MeterInk}" FontSize="10.5"
                                        FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
                     </Grid>
@@ -158,20 +159,20 @@
                     <UniformGrid Columns="3" Margin="-2,8,-2,6">
                         <Border CornerRadius="6" Padding="8,5,8,6" Margin="2" Background="{DynamicResource Skin.StatBg}">
                             <StackPanel>
-                                <TextBlock Text="DPS" Foreground="{DynamicResource Skin.MutedFg}" FontSize="9.5"/>
+                                <TextBlock Text="DPS" Foreground="{DynamicResource Skin.MeterSecondary}" FontSize="9.5"/>
                                 <TextBlock Text="{Binding DpsText}" Foreground="{DynamicResource Skin.Accent}" FontSize="12.5" FontWeight="Bold"/>
                             </StackPanel>
                         </Border>
                         <Border CornerRadius="6" Padding="8,5,8,6" Margin="2" Background="{DynamicResource Skin.StatBg}">
                             <StackPanel>
-                                <TextBlock Text="총 피해" Foreground="{DynamicResource Skin.MutedFg}" FontSize="9.5"/>
-                                <TextBlock Text="{Binding TotalText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="Bold"/>
+                                <TextBlock Text="총 피해" Foreground="{DynamicResource Skin.MeterSecondary}" FontSize="9.5"/>
+                                <TextBlock Text="{Binding TotalText}" Foreground="{DynamicResource Skin.MeterInk}" FontSize="12.5" FontWeight="Bold"/>
                             </StackPanel>
                         </Border>
                         <Border CornerRadius="6" Padding="8,5,8,6" Margin="2" Background="{DynamicResource Skin.StatBg}">
                             <StackPanel>
-                                <TextBlock Text="전투 시간" Foreground="{DynamicResource Skin.MutedFg}" FontSize="9.5"/>
-                                <TextBlock Text="{Binding TimeText}" Foreground="{DynamicResource Skin.Fg}" FontSize="12.5" FontWeight="Bold"/>
+                                <TextBlock Text="전투 시간" Foreground="{DynamicResource Skin.MeterSecondary}" FontSize="9.5"/>
+                                <TextBlock Text="{Binding TimeText}" Foreground="{DynamicResource Skin.MeterInk}" FontSize="12.5" FontWeight="Bold"/>
                             </StackPanel>
                         </Border>
                     </UniformGrid>
@@ -188,7 +189,7 @@
 
                     <!-- 상위 스킬: 구성 막대 하나(남는 부분 = 그 밖의 스킬) + 범례 -->
                     <StackPanel Visibility="{Binding SkillsVisibility}">
-                        <TextBlock Text="상위 스킬" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10" FontWeight="SemiBold"
+                        <TextBlock Text="상위 스킬" Foreground="{DynamicResource Skin.MeterSecondary}" FontSize="10" FontWeight="SemiBold"
                                    Margin="0,4,0,5"/>
                         <Grid Height="8" Margin="0,0,0,6">
                             <Border CornerRadius="4" Background="{DynamicResource Skin.GaugeTrack}"/>
@@ -209,14 +210,14 @@
                     </StackPanel>
 
                     <StackPanel Visibility="{Binding BuffsVisibility}">
-                        <TextBlock Text="버프 가동률" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10" FontWeight="SemiBold"
+                        <TextBlock Text="버프 가동률" Foreground="{DynamicResource Skin.MeterSecondary}" FontSize="10" FontWeight="SemiBold"
                                    Margin="0,5,0,5"/>
                         <ItemsControl ItemsSource="{Binding Buffs}" ItemTemplate="{StaticResource RowHoverBuffTemplate}"
                                       Focusable="False"/>
                     </StackPanel>
 
-                    <TextBlock Text="클릭하면 전체 상세를 엽니다" Foreground="{DynamicResource Skin.MutedFg}" FontSize="10"
-                               Opacity="0.8" Margin="0,3,0,0"/>
+                    <TextBlock Text="클릭하여 전투 상세 보기" Foreground="{DynamicResource Skin.MeterSecondary}" FontSize="10"
+                               Margin="0,3,0,0"/>
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -243,13 +244,9 @@
            높이를 손으로 고정한 미터에서 블록이 위에 붙는다.
     -->
     <Grid>
-            <!-- 행 목록. 이 ScrollViewer는 v2.8.0 마크업을 그대로 되돌린 것이고, 실측상 관측 가능한 역할이 없다:
-                 자동 맞춤(SizeToContent="Height")에서는 VerticalScrollBarVisibility="Disabled"가 세로 제약을
-                 그대로 통과시켜 있으나 없으나 창 높이가 같고(1/5/10/24행 모두 동일), 높이를 고정한 상태에서도
-                 넘치는 행은 WPF 레이아웃 클립이 이미 잘라내 렌더 결과가 픽셀 단위로 같다.
-                 ※ v2.8.1은 이걸 "높이가 안 늘어나는 원인"으로 지목해 제거했으나 오진이었다. 진짜 원인은 WPF가
-                    크기 조절 시작 시점에 SizeToContent를 꺼버리는 것 — WindowResizePolicy 참조. -->
-            <ScrollViewer VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled">
+            <!-- 수동으로 높이를 줄인 창에서도 두 줄로 바뀐 행까지 접근할 수 있게 한다.
+                 자동 높이가 해제되는 경우는 기존 WindowResizePolicy가 처리한다. -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
             <!--
                 전투 전 빈 상태. 본체에서는 바로 위 보스칸에 대기 카드가 떠 있으면 같은 말이 두 번 나오므로
@@ -326,52 +323,31 @@
                     <DataTemplate>
                         <!-- 🔑 레이아웃이 '컨테이너 없음'이어도 이 Border 를 **지우지 않는다**. MinHeight 가
                              GaugeFxLayer 의 유일한 높이 공급원이고(레이어의 MeasureOverride 는 0), 크롬만 0 으로
-                             만든다. 아래 트리거의 Background 도 반드시 Transparent 여야 한다 — {x:Null} 이면
-                             히트테스트가 죽어 행 클릭(상세창)과 hover 가 함께 조용히 사라진다. -->
-                        <Border CornerRadius="{Binding DataContext.Layout.CardRadius, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Padding="{Binding DataContext.Layout.CardPadding, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                             만든다. 배경은 MeterHitBrush로 남겨 빈 구간에서도 행 클릭과 호버를 받는다. -->
+                        <Border x:Name="PlayerRow" CornerRadius="{Binding DataContext.Layout.CardRadius, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Padding="{Binding DataContext.Layout.CardPadding, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                 Margin="{Binding DataContext.Layout.CardMargin, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Cursor="Hand" BorderThickness="{Binding DataContext.Layout.CardBorder, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                 ClipToBounds="True" MouseLeftButtonUp="OnRowClick" MinHeight="{Binding DataContext.Layout.RowMinHeight, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                 Typography.NumeralAlignment="Tabular">
                             <Border.Style>
-                                <!-- Resting card fill + soft border (matches React .meter-row); hover lightens.
-                                     A tiered row carries its tier colour on the OUTLINE as well — the rings on
-                                     two 20px badges alone were easy to miss at a glance. The untiered path is
-                                     unchanged, hover included, so the feature-off render stays pixel-identical. -->
                                 <Style TargetType="Border">
-                                    <Setter Property="Background" Value="{DynamicResource Skin.RowBg}"/>
-                                    <Setter Property="BorderBrush" Value="{Binding Tier.RowBorder}"/>
+                                    <Setter Property="Background" Value="{DynamicResource Skin.MeterTrack}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Skin.SoftBorder}"/>
                                     <Style.Triggers>
                                         <!-- 죽어 있는 동안 행 전체를 흐리게. 판정은 fail-open 이라(살아서 딜하면
                                              즉시 풀린다) 이 상태가 오래 남을 수 없고, 그래서 숨기지 않고 흐리게만
                                              한다 — 행이 사라지면 그 자리의 순위가 흔들려 읽던 눈이 미끄러진다. -->
                                         <DataTrigger Binding="{Binding IsDead}" Value="True">
-                                            <Setter Property="Opacity" Value="0.45"/>
+                                            <Setter Property="Opacity" Value="0.55"/>
                                         </DataTrigger>
-                                        <!-- 티어 색을 행 테두리에 입히지 않는 레이아웃. 카드가 없거나
-                                             헤어라인뿐인 곳에서는 색 테두리가 행 사이를 벌려 보이게 하고
-                                             의미 없는 선을 남긴다 — 티어는 칩으로만 말한다. -->
-                                        <DataTrigger Binding="{Binding DataContext.Layout.TierRowOutline, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="False">
-                                            <Setter Property="BorderBrush" Value="{DynamicResource Skin.SoftBorder}"/>
-                                        </DataTrigger>
-                                        <!-- 계기판: 판때기를 지운다. Transparent 여야 클릭·hover 가 산다. -->
+                                        <!-- 판이 없는 행도 글자와 게이지 사이에서 마우스 입력을 받는다. -->
                                         <DataTrigger Binding="{Binding DataContext.Layout.HasCardChrome, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="False">
-                                            <Setter Property="Background" Value="Transparent"/>
+                                            <Setter Property="Background" Value="{StaticResource MeterHitBrush}"/>
                                             <Setter Property="BorderBrush" Value="Transparent"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding Tier.IsNone}" Value="True">
-                                            <Setter Property="BorderBrush" Value="{DynamicResource Skin.SoftBorder}"/>
                                         </DataTrigger>
                                         <Trigger Property="IsMouseOver" Value="True">
                                             <Setter Property="Background" Value="{DynamicResource Skin.RowHover}"/>
-                                        </Trigger>
-                                        <!-- hover on an untiered row still lightens the outline, exactly as before -->
-                                        <MultiDataTrigger>
-                                            <MultiDataTrigger.Conditions>
-                                                <Condition Binding="{Binding Tier.IsNone}" Value="True"/>
-                                                <Condition Binding="{Binding RelativeSource={RelativeSource Self}, Path=IsMouseOver}" Value="True"/>
-                                            </MultiDataTrigger.Conditions>
                                             <Setter Property="BorderBrush" Value="{DynamicResource Skin.Border}"/>
-                                        </MultiDataTrigger>
+                                        </Trigger>
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
@@ -380,6 +356,29 @@
                                     <RowDefinition Height="*"/>
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
+                                <!-- 테두리만 흐리게 해도 글자와 사용자 게이지의 불투명도는 유지된다. -->
+                                <Border Grid.RowSpan="2" IsHitTestVisible="False" BorderBrush="{Binding Tier.RowBorder}"
+                                        BorderThickness="1" CornerRadius="{Binding CornerRadius, ElementName=PlayerRow}" Margin="-6,-4">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Opacity" Value="0.23"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsUser}" Value="True">
+                                                    <Setter Property="Opacity" Value="0.62"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsMouseOver, ElementName=PlayerRow}" Value="True">
+                                                    <Setter Property="Opacity" Value="1"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding DataContext.Layout.TierRowOutline, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Tier.IsNone}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                </Border>
                                 <Grid Grid.Row="0">
                                     <!-- thick "fill" gauge behind the content (barStyle=fill): a proportional
                                          FillBrush panel at low opacity so the row text stays readable on top. -->
@@ -433,37 +432,45 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <!-- left accent rail -->
                                     <Border Grid.Column="0" Width="3" CornerRadius="2" Margin="0,2,8,2" VerticalAlignment="Stretch"
                                             Background="{Binding FillBrush}" Opacity="{Binding AccentOpacity}"
                                             Visibility="{Binding DataContext.Layout.AccentRailVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"/>
-                                    <!-- rank — 던전 티어 tints the fill/ring/number. Every dimension (MinWidth,
-                                         Height, Padding, Margin, BorderThickness, CornerRadius) is UNCHANGED:
-                                         the window is SizeToContent="Height" and growing a badge by a pixel
-                                         re-opens the auto-height regression that bit v2.7.5 and v2.8.1.
-                                         Tier.IsNone restores the skin's own brushes so an untiered row (or the
-                                         feature switched off) is pixel-identical to before across all 4 skins. -->
-                                    <!-- 무대: 카드 테두리가 없는 대신 큰 흐린 숫자가 행의 시작점을 만든다. -->
+                                    <!-- 계기판은 숫자, 전장은 순위 칩을 사용한다. -->
                                     <TextBlock Grid.Column="1" Text="{Binding Rank}" VerticalAlignment="Center"
                                                Margin="{Binding DataContext.Layout.BareRankGap, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Converter={StaticResource RightGap}}"
                                                Foreground="{DynamicResource Skin.Fg}"
                                                FontWeight="{Binding DataContext.Layout.BareRankWeight, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                                TextAlignment="{Binding DataContext.Layout.BareRankAlignment, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                                Opacity="{Binding DataContext.Layout.BareRankOpacity, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
-                                               Width="{Binding DataContext.Layout.BareRankWidth, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
-                                               FontSize="{Binding DataContext.Layout.BareRankFontSize, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
-                                               Visibility="{Binding DataContext.Layout.BareRankVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"/>
-                                    <Border Grid.Column="1" BorderThickness="1" SnapsToDevicePixels="True"
-                                            CornerRadius="4" MinWidth="22" Height="20" Padding="4,0" Margin="0,0,6,0" VerticalAlignment="Center"
+                                               MinWidth="{Binding DataContext.Layout.BareRankWidth, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                               FontSize="{Binding DataContext.Layout.BareRankFontSize, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="{Binding DataContext.Layout.BareRankVisibility, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                                <Style.Triggers>
+                                                    <!-- 순위를 생략하는 TYPE C에서도 고정된 첫 행은 실제 등수를 알려 준다. -->
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding IsUser}" Value="True"/>
+                                                            <Condition Binding="{Binding DataContext.Settings.PinOwnRowToTop, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"/>
+                                                            <Condition Binding="{Binding DataContext.Layout.BossCanvasVisibility, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="Visible"/>
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <Border Grid.Column="1" SnapsToDevicePixels="True"
+                                            CornerRadius="5" Width="22" Height="18" Margin="0,0,6,0" VerticalAlignment="Center"
                                             Visibility="{Binding DataContext.Layout.RankChipVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                             ToolTip="{Binding TierInfo.ToolTip}" ToolTipService.IsEnabled="{Binding TierInfo.HasToolTip}">
                                         <Border.Style>
                                             <Style TargetType="Border">
                                                 <Setter Property="Background" Value="{Binding Tier.RankBg}"/>
+                                                <Setter Property="BorderThickness" Value="0,0,0,1"/>
                                                 <Setter Property="BorderBrush" Value="{Binding Tier.RankRing}"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding Tier.IsNone}" Value="True">
@@ -473,19 +480,21 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </Border.Style>
-                                        <TextBlock Text="{Binding Rank}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                   FontSize="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.32:9'}">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="{Binding Tier.RankFg}"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Tier.IsNone}" Value="True">
-                                                            <Setter Property="Foreground" Value="{DynamicResource Skin.MutedFg}"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
+                                        <Viewbox StretchDirection="DownOnly" Margin="1">
+                                            <TextBlock Text="{Binding Rank}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       FontSize="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.32:9'}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Skin.MeterInk}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Tier.IsNone}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource Skin.MeterSecondary}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Viewbox>
                                     </Border>
                                     <!-- job icon — the tier ring replaces Skin.IconRing; the second ring for the
                                          top three tiers is a size-less Grid child, so it contributes nothing to
@@ -496,7 +505,7 @@
                                              Fill="{Binding FillBrush}"
                                              Visibility="{Binding DataContext.Layout.JobDotVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"/>
                                     <Border Grid.Column="2" Background="{DynamicResource Skin.StatBg}" BorderThickness="1" SnapsToDevicePixels="True"
-                                            CornerRadius="6" Margin="0,0,8,0" VerticalAlignment="Center"
+                                            CornerRadius="12" Margin="0,0,8,0" VerticalAlignment="Center"
                                             Visibility="{Binding DataContext.Layout.JobIconVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                             Width="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.66:18'}"
                                             Height="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.66:18'}"
@@ -515,134 +524,99 @@
                                             <!-- HighQuality 필수: 40×42 원본을 ~14px 로 3배 넘게 줄인다. 기본(Linear)은
                                                  사전 필터 없이 표본을 찍어서 위아래 가는 장식(치유성 하단 꼭지 등)이
                                                  빠지고 몸통만 남아 아이콘이 옆으로 뚱뚱해 보인다. 헤더 문장과 같은 설정. -->
-                                            <Image Source="{Binding IconSource}" Stretch="Uniform" Margin="2"
-                                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            <Image Source="{Binding IconSource}" Stretch="Uniform" Margin="2" RenderOptions.BitmapScalingMode="HighQuality"/>
                                             <!-- IsHitTestVisible=False: the row is a click target (OnRowClick) and a
                                                  transparent overlay hit-tests per-pixel alpha, so a decorative ring
                                                  must never become clickable. -->
-                                            <Border CornerRadius="4.5" BorderThickness="1" IsHitTestVisible="False" SnapsToDevicePixels="True"
+                                            <Border CornerRadius="11" BorderThickness="1" IsHitTestVisible="False" SnapsToDevicePixels="True"
                                                     BorderBrush="{Binding Tier.InnerRing}" Visibility="{Binding Tier.InnerRingVisibility}"/>
+                                            <!-- 사망 표시를 직업 아이콘 밖에 걸쳐 놓아 직업을 계속 구분할 수 있다. -->
+                                            <Border x:Name="DeathIcon" Visibility="Collapsed" AutomationProperties.Name="사망" IsHitTestVisible="False"
+                                                    Width="13" Height="13" Margin="0,0,-5,-3" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                    Background="{DynamicResource Skin.PanelBg}" CornerRadius="4" Padding="1.5">
+                                                <Viewbox>
+                                                    <Path Stroke="{DynamicResource Skin.MeterInk}" StrokeThickness="1.8" StrokeLineJoin="Round"
+                                                          Data="M4,12 C-2,10 0,1 7,1 C14,1 16,10 10,12 V15 H4 Z M3,8 H5 M9,8 H11 M7,13 V15"/>
+                                                </Viewbox>
+                                            </Border>
                                         </Grid>
                                     </Border>
-                                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <!-- NameFillBrush 는 효과가 없으면 NameBrush 와 같은 객체다 — 후원자·랭커
-                                             연출이 꺼져 있으면 이 줄은 도입 전과 픽셀 단위로 동일하다. 요소를
-                                             더하지 않고 Foreground 만 바꾸므로 DesiredSize 가 불변이고,
-                                             SizeToContent="Height" 자동 높이 재계산도 일어나지 않는다. -->
-                                        <TextBlock Text="{Binding Name}" Foreground="{Binding NameFillBrush}" VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" MaxWidth="150" FontFamily="{Binding NameFontFamily}"
-                                                   FontSize="{Binding DataContext.Layout.NameFontSize, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"/>
-                                        <!-- restored bracketed server tag; own element so masking/ellipsis can't eat it -->
-                                        <TextBlock Text="{Binding ServerTag, StringFormat='[{0}]'}" Foreground="{Binding NameBrush}"
-                                                   VerticalAlignment="Center" Margin="3,0,0,0"
-                                                   FontSize="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.34:9'}">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Visibility" Value="{Binding ServerTagVisibility}"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding DataContext.Layout.ServerTagVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="Collapsed">
-                                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                        <Border CornerRadius="4" Padding="4,0" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                Visibility="{Binding DataContext.Layout.PowerBadgeVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="{DynamicResource Skin.StatBg}"/>
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource Skin.SoftBorder}"/>
-                                                    <Setter Property="BorderThickness" Value="1"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding DataContext.Layout.StatChrome, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="False">
-                                                            <Setter Property="Background" Value="Transparent"/>
-                                                            <Setter Property="BorderBrush" Value="Transparent"/>
-                                                            <Setter Property="BorderThickness" Value="0"/>
-                                                            <!-- 상자를 지우면 그 패딩도 지워야 죽은 폭이 안 남는다. -->
-                                                            <Setter Property="Padding" Value="0"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <TextBlock Text="{Binding PowerText}" Foreground="{Binding PowerBrush}"
-                                                       FontSize="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.32:9'}"/>
-                                        </Border>
-                                    </StackPanel>
-                                    <!-- 이번 전투 상위 X.X% — per player, computed locally from the downloaded
-                                         distribution (this row's dps against its own class cohort). No server
-                                         call and nothing about anyone's account: it is derived from the same
-                                         combat packets the row already shows. Its own Auto column so it can
-                                         never be clipped by the name column, and Collapsed when the cohort had
-                                         no shipped distribution row (표본 부족 — we never guess a number). -->
-                                    <Border Grid.Column="4" Background="{Binding Tier.ChipBg}" BorderBrush="{Binding Tier.RankRing}" BorderThickness="1"
-                                            CornerRadius="4" Padding="5,0" Margin="6,0,0,0" VerticalAlignment="Center" SnapsToDevicePixels="True"
-                                            ToolTip="{Binding TierInfo.ToolTip}">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="Visibility" Value="{Binding TierInfo.PercentVisibility}"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding DataContext.Layout.TierChipVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="Collapsed">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                        <TextBlock Text="{Binding TierInfo.PercentText}" Foreground="{Binding Tier.ChipFg}" FontWeight="SemiBold"
-                                                   FontSize="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.32:9'}"/>
-                                    </Border>
-                                    <Border Grid.Column="5" CornerRadius="4" Padding="5,0" Margin="6,0,4,0" VerticalAlignment="Center">
-                                        <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="{DynamicResource Skin.StatBg}"/>
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource Skin.SoftBorder}"/>
-                                                    <Setter Property="BorderThickness" Value="1"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding DataContext.Layout.StatChrome, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="False">
-                                                            <Setter Property="Background" Value="Transparent"/>
-                                                            <Setter Property="BorderBrush" Value="Transparent"/>
-                                                            <Setter Property="BorderThickness" Value="0"/>
-                                                            <!-- 상자를 지우면 그 패딩도 지워야 죽은 폭이 안 남는다. -->
-                                                            <Setter Property="Padding" Value="0"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                        <TextBlock Text="{Binding DamageText}" Foreground="{Binding DamageBrush}"
-                                                   FontSize="{Binding DataContext.Layout.StatFontSize, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"/>
-                                    </Border>
-                                    <Border Grid.Column="6" CornerRadius="4" Padding="5,0" VerticalAlignment="Center">
-                                        <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="{DynamicResource Skin.StatBg}"/>
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource Skin.SoftBorder}"/>
-                                                    <Setter Property="BorderThickness" Value="1"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding DataContext.Layout.StatChrome, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="False">
-                                                            <Setter Property="Background" Value="Transparent"/>
-                                                            <Setter Property="BorderBrush" Value="Transparent"/>
-                                                            <Setter Property="BorderThickness" Value="0"/>
-                                                            <!-- 상자를 지우면 그 패딩도 지워야 죽은 폭이 안 남는다. -->
-                                                            <Setter Property="Padding" Value="0"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                        <TextBlock Text="{Binding PercentText}" MinWidth="40" TextAlignment="Center"
-                                                   FontSize="{Binding DataContext.Layout.StatFontSize, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="{Binding PercentBrush}"/>
-                                                    <Style.Triggers>
-                                                        <!-- 무대: 배지 상자가 없으니 색이 그 자리를 대신한다. -->
-                                                        <DataTrigger Binding="{Binding DataContext.Layout.PercentUsesJobColor, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="True">
-                                                            <Setter Property="Foreground" Value="{Binding FillBrush}"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                    </Border>
+                                    <!-- 아이콘 오른쪽의 실제 폭으로 재배치한다. 같은 열 안에서만 축소하므로
+                                         수치 자릿수, 티어와 전투력 유무에 따라 다른 열이 밀리지 않는다. -->
+                                    <Grid Grid.Column="3" x:Name="Metrics" VerticalAlignment="Center" Margin="0,0,4,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="30*"/>
+                                            <ColumnDefinition Width="15*"/>
+                                            <ColumnDefinition Width="18*"/>
+                                            <ColumnDefinition Width="37*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Viewbox x:Name="Identity" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,0,4,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Name}" MaxWidth="150" Foreground="{Binding NameFillBrush}"
+                                                           TextTrimming="CharacterEllipsis" FontFamily="{Binding NameFontFamily}" VerticalAlignment="Center"
+                                                           FontWeight="SemiBold" FontSize="{Binding DataContext.Layout.NameFontSize, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"/>
+                                                <TextBlock Text="{Binding ServerTag, StringFormat='[{0}]'}"
+                                                           Foreground="{Binding NameBrush}" Margin="3,0,0,0" Opacity="0.86" VerticalAlignment="Center"
+                                                           FontSize="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.29:9'}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="{Binding ServerTagVisibility}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding DataContext.Layout.ServerTagVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="Collapsed">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Viewbox>
+                                        <Viewbox x:Name="Power" Grid.Column="1" HorizontalAlignment="Left" StretchDirection="DownOnly" Margin="0,0,4,0"
+                                                 Visibility="{Binding DataContext.Layout.PowerBadgeVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}">
+                                            <StackPanel Orientation="Horizontal" Visibility="{Binding PowerVisible}" AutomationProperties.Name="전투력">
+                                                <Path Fill="{Binding PowerBrush}" VerticalAlignment="Center" Margin="0,0,3,0"
+                                                      Data="M4,0 L0,6 H3 L2,11 8,4 H5 L7,0 Z"/>
+                                                <TextBlock Text="{Binding PowerText}" Foreground="{Binding PowerBrush}" VerticalAlignment="Center"
+                                                           FontSize="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.32:10'}"/>
+                                            </StackPanel>
+                                        </Viewbox>
+                                        <Viewbox x:Name="TierBadge" Grid.Column="2" StretchDirection="DownOnly" HorizontalAlignment="Center"
+                                                 Visibility="{Binding DataContext.Layout.TierChipVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}">
+                                            <Border Background="{Binding Tier.ChipBg}" CornerRadius="4" Padding="5,2"
+                                                    ToolTip="{Binding TierInfo.ToolTip}" Visibility="{Binding TierInfo.PercentVisibility}">
+                                                <TextBlock Text="{Binding TierInfo.PercentText}" Foreground="{DynamicResource Skin.MeterInk}" FontWeight="SemiBold"
+                                                           FontSize="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.3:10'}"/>
+                                            </Border>
+                                        </Viewbox>
+                                        <Grid Grid.Column="3" x:Name="Values" VerticalAlignment="Center"
+                                              TextElement.FontSize="{Binding DataContext.Layout.StatFontSize, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="61*"/>
+                                                <ColumnDefinition Width="39*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right" Margin="4,0,0,0">
+                                                <TextBlock Text="{Binding DamageText}" Foreground="{Binding DamageBrush}" FontWeight="Bold"/>
+                                            </Viewbox>
+                                            <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right" Margin="8,0,0,0">
+                                                <TextBlock Text="{Binding PercentText}" FontWeight="SemiBold">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{Binding PercentBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding DataContext.Layout.PercentUsesJobColor, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{Binding FillBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Viewbox>
+                                        </Grid>
+                                    </Grid>
                                   </Grid>
                                 </Grid>
                                 <Grid Grid.Row="1" Height="3" Margin="0,3,0,0" Visibility="{Binding BottomBarVisibility}">
@@ -654,28 +628,37 @@
                                 </Grid>
                             </Grid>
                         </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsDead}" Value="True">
+                                <Setter TargetName="DeathIcon" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                            <!-- 좁은 창: 이름·서버 / 티어, 전투력 / 피해·기여도 순으로 읽는다. -->
+                            <DataTrigger Value="True">
+                                <DataTrigger.Binding>
+                                    <MultiBinding Converter="{StaticResource RowWrap}">
+                                        <Binding ElementName="Metrics" Path="ActualWidth"/>
+                                        <Binding Path="DataContext.Layout.NameFontSize" RelativeSource="{RelativeSource AncestorType={x:Type UserControl}}"/>
+                                    </MultiBinding>
+                                </DataTrigger.Binding>
+                                <Setter TargetName="Identity" Property="Grid.ColumnSpan" Value="3"/>
+                                <Setter TargetName="TierBadge" Property="Grid.Column" Value="3"/>
+                                <Setter TargetName="TierBadge" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Power" Property="Grid.Row" Value="1"/>
+                                <Setter TargetName="Power" Property="Grid.Column" Value="0"/>
+                                <Setter TargetName="Values" Property="Grid.Row" Value="1"/>
+                                <Setter TargetName="Values" Property="Grid.Column" Value="1"/>
+                                <Setter TargetName="Values" Property="Grid.ColumnSpan" Value="3"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
             </StackPanel>
             </ScrollViewer>
 
-        <!--
-            캐릭터 인식 전 빈 상태 — 와플 마크 + WAFFLE METER + "캐릭터 인식 대기 중" + 안내 한 줄.
-            보이는 조건은 OverlayViewModel.RecognitionWaitVisibility(행 0 + 본인 미인식).
-            🔑 가로 배치(마크 | 세 줄)다. 블록이 64~68 DIP(글꼴에 따라)라 본체 창이 MinHeight(150) 바닥까지 내려간다 —
-               세로로 쌓던 첫 판은 132 DIP 로 창을 193 까지 키웠다. 세로로 되돌리지 마라.
-            🔑 높이를 손으로 고정해도 블록은 크기 그대로 가운데에 놓인다. 통째로 Viewbox 로 줄이지 마라 — 그 판은
-               MinHeight 150 에서 안내 문구가 6.8px 로 뭉개졌다.
-            🔑 위아래 숨 쉴 자리는 Margin 이 아니라 MinHeight(64 = 마크 44 + 10×2)로 준다. Margin 은 측정 전에 빠지고
-               레이아웃 클립도 Margin 안쪽에 걸려서, 칸이 64 보다 낮아지면(배율 130% + 최소 높이, 분리 행 창을 80 아래로
-               고정) 여백은 그대로 둔 채 마크와 글자의 위아래가 잘렸다. MinHeight 면 넘친 만큼이 칸 바깥 여백에서 잘린다.
-            ⚠️ 정적이어야 한다 — Storyboard·타이머 금지(유휴 CPU 0, 소프트웨어 렌더).
-            ⚠️ WAFFLE METER 는 Segoe UI 고정. 자간은 U+2009(얇은 공백, Segoe UI 에서 0.2em)로 낸다 — WPF TextBlock
-               에는 자간 속성이 없다. 사용자 글꼴(NEXON·맑은 고딕)엔 U+2009 가 없어 폴백되므로 상속시키지 마라.
-        -->
+        <!-- 인식 전 안내는 스크롤 영역 바깥에 둔다. 고정 높이에서도 가운데에 남고 대기 중에는 움직이지 않는다. -->
         <Grid x:Name="RecognitionWaitBlock" Margin="12,0,12,0" MinHeight="64"
-              HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+              VerticalAlignment="Center" IsHitTestVisible="False"
               Visibility="{Binding RecognitionWaitVisibility}">
             <Grid.Style>
                 <Style TargetType="Grid">
@@ -698,22 +681,18 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <!-- Margin 0,2,0,-2: 글자 덩어리의 잉크는 줄 상자보다 아래에 몰려 있어(대문자 위 여유) 상자끼리 가운데를
-                 맞추면 마크가 2 DIP 떠 보인다. 위아래를 반대로 줘서 칸의 높이(44)는 그대로 두고 그림만 내린다. -->
-            <Viewbox Grid.Column="0" Width="44" Height="44" VerticalAlignment="Center" Margin="0,2,0,-2">
-                <Canvas Width="100" Height="100">
-                    <Path Style="{StaticResource WaffleMarkPath}"/>
+            <Border Width="40" Height="40" CornerRadius="12" Background="{DynamicResource Skin.AccentSoft}" VerticalAlignment="Center">
+                <Canvas Width="24" Height="24">
+                    <Path Stroke="{DynamicResource Skin.Accent}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          StrokeLineJoin="Round" Data="M2,7 V4 Q2,2 4,2 H7 M17,2 H20 Q22,2 22,4 V7 M22,17 V20 Q22,22 20,22 H17 M7,22 H4 Q2,22 2,20 V17 M15.2,9.5 A3.2,3.2 0 1 1 8.8,9.5 A3.2,3.2 0 1 1 15.2,9.5 M6.7,18 C7.4,13.5 16.6,13.5 17.3,18"/>
                 </Canvas>
-            </Viewbox>
-            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="W&#x2009;A&#x2009;F&#x2009;F&#x2009;L&#x2009;E&#x2009;&#x2009;&#x2009;M&#x2009;E&#x2009;T&#x2009;E&#x2009;R"
-                           FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="11"
-                           Foreground="{DynamicResource Skin.Fg}"/>
-                <TextBlock Text="캐릭터 인식 대기 중" Foreground="{DynamicResource Skin.Accent}"
-                           FontWeight="SemiBold" FontSize="12" Margin="0,3,0,0"/>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="캐릭터 인식 대기 중" Foreground="{DynamicResource Skin.MeterInk}"
+                           FontWeight="Bold" FontSize="14"/>
                 <!-- 좁을 때 줄바꿈은 **어절 덩어리 단위**로 한다. TextBlock 의 Wrap 은 한글을 아무 음절에서나 끊어
                      최소 폭에서 "인식됩 / 니다" 가 됐다. -->
-                <WrapPanel Margin="0,1,0,0" TextElement.Foreground="{DynamicResource Skin.MutedFg}" TextElement.FontSize="10">
+                <WrapPanel Margin="0,4,0,0" TextElement.Foreground="{DynamicResource Skin.MeterSecondary}" TextElement.FontSize="11">
                     <TextBlock Text="접속하거나 지역을 이동하면" Margin="0,0,3,0"/>
                     <TextBlock Text="자동으로 인식됩니다"/>
                 </WrapPanel>

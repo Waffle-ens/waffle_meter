@@ -7,6 +7,27 @@ using System.Windows.Media;
 
 namespace WaffleMeter.App.Wpf;
 
+/// <summary>배율 적용 전 실제 콘텐츠 폭으로 각 구역의 좁은 배치를 선택한다. 분리창에서도 같은 기준이다.</summary>
+public sealed class MeterWidthBelowConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is double width && double.TryParse(parameter as string, CultureInfo.InvariantCulture, out double limit)
+            && width < limit;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        Binding.DoNothing;
+}
+
+/// <summary>이름·서버·전투력·티어·피해·비중에 약 23자 폭이 필요하다. 행 높이가 큰 경우에도 두 줄로 전환한다.</summary>
+public sealed class MeterRowWrapConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
+        values is [double width, double nameSize] && width < Math.Max(324, 23 * nameSize);
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>미터 크기 배율(퍼센트 int) → ScaleTransform 배율(double). 100→1.0, 85→0.85. 0/음수는 1.0로 폴백.</summary>
 public sealed class PercentToScaleConverter : IValueConverter
 {
@@ -360,7 +381,7 @@ public sealed class RowHeightToFontSizeConverter : IValueConverter
 /// 같은 비율로 함께 움직이는 유일한 경로다.
 ///
 /// <para>🔑 기준값을 <c>ConverterParameter</c> 에 두는 이유: 그 숫자가 쓰이는 자리에 그대로 남아야
-/// "왜 이 값인지"를 방어하는 주석들(띠 20px, 트랙 반경 4 와 채움 3 의 1 차이, 계기판 HP% MinWidth 96 …)이
+/// "왜 이 값인지"를 방어하는 주석들(띠 10px, 트랙 반경 4 와 채움 3 의 1 차이 등)이
 /// 계속 자기 숫자 옆에 붙어 있다. 뷰모델 프로퍼티로 옮기면 주석과 값이 두 파일로 갈라진다.</para>
 ///
 /// <para>결과 타입은 대상 속성이 정한다 — <c>double</c>(FontSize·Height·Width·MinWidth),

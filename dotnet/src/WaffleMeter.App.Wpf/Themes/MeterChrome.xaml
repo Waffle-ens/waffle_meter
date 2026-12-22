@@ -20,7 +20,8 @@
     <local:PercentToScaleConverter x:Key="Chrome.PercentScale"/>
 
     <Style x:Key="MeterRootChrome" TargetType="Border">
-        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
         <Setter Property="Padding" Value="{Binding Layout.PanelPadding}"/>
         <Setter Property="TextElement.FontFamily"
                 Value="{Binding Settings.FontFamily, Converter={StaticResource Chrome.FontConv}}"/>
@@ -60,24 +61,65 @@
         </Style.Triggers>
     </Style>
 
-    <!--
-        분리모드 보스칸의 컨트롤 버튼. 헤더의 HeaderIconButton 과 같은 모양이되, 계기판에서만 색을 올린다.
-        계기판은 불투명 판 대신 라디얼 스크림이라 회색 글리프가 게임 화면에 그대로 묻힌다 — 판이 있는
-        전장·무대는 지금 색으로도 읽히므로 건드리지 않는다.
-        ⚠️ Foreground 를 Button 에 로컬 값으로 주면 이 트리거가 절대 못 이긴다. 기본값도 Setter 로 내린다.
-    -->
-    <Style x:Key="SplitHeaderButton" TargetType="Button" BasedOn="{StaticResource HeaderIconButton}">
+    <local:MeterWidthBelowConverter x:Key="MeterWidthBelow"/>
+    <!-- WPF의 투명 창에서 알파 0인 픽셀은 OS가 아래 창으로 통과시킨다. 사망 행(55%)에도
+         1단계 이상 남도록 클릭·툴팁 영역만 2/255로 채운다. 창 단위 클릭스루 설정은 별개다. -->
+    <SolidColorBrush x:Key="MeterHitBrush" Color="#02000000"/>
+
+    <!-- 16 DIP 좌표계. 본체와 분리창에서 동일한 아이콘과 버튼 간격을 쓴다. -->
+    <Geometry x:Key="Meter.History">M2,2 V6 H6 M2.2,5.8 A6.1,6.1 0 1 1 2.4,10.5 M8,4.8 V8 L10.3,9.4</Geometry>
+    <Geometry x:Key="Meter.Settings">M6.6,1.4 H9.4 L10,3 11.3,3.7 13,3.4 14.4,5.8 13.2,7.1 V8.9 L14.4,10.2 13,12.6 11.3,12.3 10,13 9.4,14.6 H6.6 L6,13 4.7,12.3 3,12.6 1.6,10.2 2.8,8.9 V7.1 L1.6,5.8 3,3.4 4.7,3.7 6,3 Z M10.2,8 A2.2,2.2 0 1 0 5.8,8 A2.2,2.2 0 1 0 10.2,8</Geometry>
+    <Geometry x:Key="Meter.Exit">M3.5,3.5 L12.5,12.5 M3.5,12.5 L12.5,3.5</Geometry>
+    <Style x:Key="MeterToolButton" TargetType="Button" BasedOn="{StaticResource HeaderIconButton}">
+        <Setter Property="Width" Value="24"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="Background" Value="{StaticResource MeterHitBrush}"/>
+        <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}, TargetNullValue='', FallbackValue=''}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.MeterSecondary}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Tile" Background="{TemplateBinding Background}" BorderThickness="1" CornerRadius="5">
+                        <Canvas Width="16" Height="16">
+                            <Path Stroke="{TemplateBinding Foreground}" Data="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                                  StrokeThickness="1.35" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                        </Canvas>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Tile" Property="Background" Value="{DynamicResource Skin.ControlHover}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Skin.MeterInk}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Tile" Property="Background" Value="{DynamicResource Skin.AccentSoft}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="Content" Value="{StaticResource Meter.Exit}"/>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Tile" Property="Background" Value="#33E81123"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Skin.BossChipFg}"/>
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="SplitHeaderButton" TargetType="Button" BasedOn="{StaticResource MeterToolButton}">
         <Style.Triggers>
             <DataTrigger Binding="{Binding Layout.ScrimPanel}" Value="True">
-                <Setter Property="Foreground" Value="#FFD400"/>
+                <Setter Property="Foreground" Value="{DynamicResource Skin.MeterGold}"/>
             </DataTrigger>
         </Style.Triggers>
     </Style>
 
     <!--
         브랜드 마크 — 앱 아이콘(와플)의 단색 선화. 물결 테두리 + 위아래로 엮인 대각 격자를 한 굵기·둥근 끝으로 그린다.
-        인식 전 미터 본문(MeterRowsView 의 RecognitionWaitBlock)과, 직업을 아직 모를 때의 대기 카드(BossBarView 의
-        직업 문장 자리, 같은 44 Viewbox)가 쓴다.
+        미터 헤더와 캐릭터 직업을 아직 모를 때의 대기 카드에서 쓴다.
         🔑 100×100 캔버스 좌표다. 쓰는 쪽이 Viewbox(44×44) > Canvas 100×100 > Path 로 크기를 정한다 —
            Path.Stretch 로 키우면 굵기는 안 따라오고 기준 틀이 도형 외곽으로 바뀐다.
         🔑 굵기 5.5 는 44 DIP 에서 2.42px — 1x 에서 끊김(엇갈림 틈)이 뭉개지지 않는 하한이다. 끊긴 끝점은 교차점에서

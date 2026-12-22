@@ -218,9 +218,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
     /// <summary>
     /// 미터가 <b>지금</b> 그려져야 하는 배율(%). 평소엔 저장된 설정값이고, 좌/우 가장자리를 끄는 동안에만
     /// <see cref="LiveScalePercent"/> 가 그 위에 얹힌다.
-    /// <para>🔑 배율 <c>ScaleTransform</c> 은 두 군데에 있다 — 본체는 <c>OverlayWindow.xaml</c> 인라인,
-    /// 분리모드 두 창은 <c>Themes/MeterChrome.xaml</c> 의 Style Setter. <b>둘 다 이 프로퍼티를 본다.</b>
-    /// 한쪽만 바꾸면 분리 창만 다른 배율로 뜬다(그 파일 머리말이 이미 경고하는 함정이다).</para>
+    /// 본체와 분리창은 <c>MeterRootChrome</c>의 ScaleTransform으로 이 값을 함께 적용한다.
     /// </summary>
     public int ScalePercent => _liveScalePercent ?? Settings.MeterScalePercent;
 
@@ -256,7 +254,12 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
     /// <summary>Target-info accent rail + HP fill gradient (React theme.bossBar).</summary>
     public Brush BossBarBrush { get => _bossBarBrush; private set => Set(ref _bossBarBrush, value); }
 
-    // In-combat accent (React active dot/label #2dd4bf); standby reuses CombatTimeBrush.
+    private Brush? _bossPercentOverride;
+    /// <summary>기본색과 라이트 스킨은 각 레이아웃의 테마 색을 쓴다.</summary>
+    public Brush? BossPercentOverride { get => _bossPercentOverride; private set => Set(ref _bossPercentOverride, value); }
+
+    // 전투 상태 텍스트가 밝은 배경에서도 읽히도록 라이트 스킨은 짙은 청록을 쓴다.
+    private static readonly Brush LightCombatActiveBrush = Frozen(Color.FromRgb(0x0F, 0x76, 0x6E));
     private static readonly Brush CombatActiveBrush = Frozen(Color.FromRgb(0x2D, 0xD4, 0xBF));
 
     private Brush _combatStatusBrush = CombatActiveBrush;
@@ -288,6 +291,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
             _dpsBrush = LightDps;
             _percentBrush = LightPercent;
             CombatTimeBrush = LightCombatTime;
+            BossPercentOverride = null;
         }
         else
         {
@@ -298,6 +302,8 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
             _dpsBrush = ThemeSolid(_theme.MeterStatDps);        // damage value (MeterRow.tsx:126)
             _percentBrush = ThemeSolid(_theme.MeterStatPercent); // percent (MeterRow.tsx:119/127)
             CombatTimeBrush = ThemeSolid(_theme.CombatTimeColor);
+            BossPercentOverride = string.Equals(_theme.BossRightValue, MeterColorTheme.DefaultBossRightValue, StringComparison.OrdinalIgnoreCase)
+                ? null : ThemeSolid(_theme.BossRightValue);
         }
 
         BossBarBrush = ThemeGradient(_theme.BossBarFrom, _theme.BossBarTo);
@@ -322,7 +328,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
 
     private string _targetVariantText = string.Empty;
 
-    /// <summary>난이도·단계 라벨만("어려움"). 보스칸이 칩으로 그린다.</summary>
+    /// <summary>보스칸이 좁을 때 우선 표시하는 난이도·단계 라벨.</summary>
     public string TargetVariantText { get => _targetVariantText; private set => Set(ref _targetVariantText, value); }
 
     private Visibility _targetVariantVisibility = Visibility.Collapsed;
@@ -330,7 +336,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
 
     private string _targetSubtitle = string.Empty;
 
-    /// <summary>"던전 · 난이도" 한 줄. 무대 보스칸이 이름 아래에 쓴다.</summary>
+    /// <summary>"던전 · 난이도" 한 줄. 전장·무대 보스칸이 이름 아래에 쓴다.</summary>
     public string TargetSubtitle { get => _targetSubtitle; private set => Set(ref _targetSubtitle, value); }
 
     private Visibility _targetSubtitleVisibility = Visibility.Collapsed;
@@ -379,6 +385,15 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
 
     private Visibility _enrageVisibility = Visibility.Collapsed;
     public Visibility EnrageVisibility { get => _enrageVisibility; private set => Set(ref _enrageVisibility, value); }
+
+    private string _partyDpsText = string.Empty;
+    public string PartyDpsText { get => _partyDpsText; private set => Set(ref _partyDpsText, value); }
+
+    private Visibility _partyDpsVisibility = Visibility.Collapsed;
+    public Visibility PartyDpsVisibility { get => _partyDpsVisibility; private set => Set(ref _partyDpsVisibility, value); }
+
+    private Visibility _forecastStripVisibility = Visibility.Collapsed;
+    public Visibility ForecastStripVisibility { get => _forecastStripVisibility; private set => Set(ref _forecastStripVisibility, value); }
 
     private string _forecastMarginText = string.Empty;
     /// <summary>광폭화까지 − 처치까지. "+0:42" / "-0:58".</summary>
@@ -892,7 +907,8 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
         bool inCombat = report.Information.Count > 0
             && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - report.BattleEnd < 1500;
         CombatStatusText = inCombat ? "전투 중" : "대기 중";
-        CombatStatusBrush = inCombat ? CombatActiveBrush : CombatTimeBrush;
+        bool isLightSkin = _isLight();
+        CombatStatusBrush = inCombat ? (isLightSkin ? LightCombatActiveBrush : CombatActiveBrush) : CombatTimeBrush;
 
         // metric = amount (total mode) or dps. Sort desc, take 10 (max raid = 5+5), always include self.
         bool total = _settings.UseTotalDamage;
@@ -953,7 +969,8 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
             metricOverride: metricOverride,
             rosterIdentities: _authoritativePartyIdentities,
             memberProfiles: _memberProfiles,
-            allowRosterResurface: _allowRosterResurface);
+            allowRosterResurface: _allowRosterResurface,
+            pinOwnRowToTop: _settings.PinOwnRowToTop);
 
         double topMetric = Math.Max(display.Count > 0 ? display.Max(e => RowValue(e.Uid, e.Info)) : 0.0, 1.0);
 
@@ -965,7 +982,6 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
         }
 
         bool tierOn = _settings.TierShow && _settings.TierEffects != "off" && _rowTiers.Count > 0;
-        bool isLightSkin = _isLight();
         int animatedTierRows = 0;
         bool nameFxOn = _settings.NameFxMode != "off" && _nameFx.Count > 0;
         int animatedNameRows = 0;
@@ -1055,7 +1071,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
 
             var row = new RowViewModel(
                 Id: e.Uid,
-                Rank: i + 1,
+                Rank: e.Rank,
                 Name: displayName,
                 NameFontFamily: GlyphFallback.ForName(_settings.FontFamily, displayName),
                 ServerTag: serverTag,
@@ -1064,7 +1080,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
                 PowerVisible: power > 0 ? Visibility.Visible : Visibility.Collapsed,
                 DamageText: total
                     ? MeterFormat.FormatAmount(e.Info.Amount)
-                    : MeterFormat.FormatDps(RowValue(e.Uid, e.Info)),
+                    : MeterFormat.FormatDps(RowValue(e.Uid, e.Info), _settings),
                 PercentText: MeterFormat.FormatPercent(entire ? e.Info.EntireContribution : contribution),
                 BarRatio: barRatio,
                 BarRest: 1.0 - barRatio,
@@ -1217,6 +1233,13 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
     /// </summary>
     private void ApplyForecast(BossForecast f)
     {
+        // 행 필터·순위·nDPS/rDPS와 독립적이다. 무적 구간에서는 마지막 측정값을 현재 속도로 보이지 않는다.
+        PartyDpsText = _liveFeed && TargetHpVisibility == Visibility.Visible
+            ? MeterFormat.FormatPartyDps(f, _settings)
+            : string.Empty;
+        PartyDpsVisibility = PartyDpsText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ForecastStripVisibility = f.HasEnrage ? Visibility.Visible : PartyDpsVisibility;
+
         string? eta = f.KillMs is { } kill
             ? f.State switch
             {
@@ -1315,7 +1338,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
 
         if (f.PartyDps is { } dps)
         {
-            lines.Add("현재 " + MeterFormat.FormatAmount(dps) + "/s");
+            lines.Add((f.State == BossForecastState.Paused ? "직전 파티 DPS " : "파티 DPS ") + MeterFormat.FormatDps(dps));
         }
 
         if (f.RequiredDps is { } req && !f.Enraged)

@@ -23,7 +23,11 @@ public static class OverlayRowBuilder
 {
     /// <summary>One selected row: the player's uid, its metric info, the resolved <see cref="User"/> (may be
     /// null for an unmatched uid), and whether it is the local player ("본인").</summary>
-    public readonly record struct Row(int Uid, DpsInformation Info, User? User, bool IsSelf);
+    public readonly record struct Row(int Uid, DpsInformation Info, User? User, bool IsSelf)
+    {
+        /// <summary>이름 복구·필터 후, 표시 인원 제한과 내 행 고정 전의 순위.</summary>
+        public int Rank { get; init; }
+    }
 
     // Minimum share of the top dealer's metric a bare actor must have to be a self-recovery candidate, so an
     // incidental low-damage bare entity (pet/NPC) is never mistaken for the local player.
@@ -77,7 +81,8 @@ public static class OverlayRowBuilder
         // 왜 표시 문자열만 바꾸지 않는가: 정렬을 그대로 두면 1등 행에 3등 숫자가 찍힌다. 서포터의 rDPS가
         // 딜러보다 높은 것이 이 기능의 요점이므로(실측 8인 공대에서 치유성이 raw 5위 → rDPS 1위), 순서가
         // 같이 움직이지 않으면 기능이 아무것도 보여주지 못한다.
-        IReadOnlyDictionary<int, double>? metricOverride = null)
+        IReadOnlyDictionary<int, double>? metricOverride = null,
+        bool pinOwnRowToTop = false)
     {
         double Metric(DpsInformation info) => useTotalDamage ? info.Amount : info.Dps;
 
@@ -443,8 +448,9 @@ public static class OverlayRowBuilder
 
         // 표시 상한. 확인된 파티원(0x9702)과 본인은 상한에서 제외한다 — 낯선 사람이나 소환수 주인 팬텀이
         // 한 줄 끼었다고 실제 파티원이 밀려나면 안 된다(그게 "간헐적으로 한 명씩 사라진다"의 한 갈래였다).
-        // 순서는 metric 정렬 그대로 유지한다(예외 대상을 뒤에 몰아붙이지 않는다).
+        // 실제 순위는 제한 전의 순서로 매긴다. 10명 표시에서 본인이 28위면 11위로 당겨지지 않는다.
         var display = new List<Row>();
+        int pinnedIndex = -1;
         for (int i = 0; i < entries.Count; i++)
         {
             Row e = entries[i];
@@ -454,21 +460,29 @@ public static class OverlayRowBuilder
             // 복구로 이름을 붙인 행(0x9200 member-profile / tier 1·2 / stale-name 교정)은 정의상 파티원이다.
             // 그중 member-profile로 살린 행은 0x9702 resolved party에도 raw roster에도 없을 수 있어(그게 이
             // 소스의 존재 이유다) 상한에서 잘려 도로 사라질 수 있으므로 함께 면제한다.
-            bool exempt = IsSelf(e.Uid, e.User)
+            bool isSelf = IsSelf(e.Uid, e.User);
+            bool exempt = isSelf
                           || (rosterConfirmed && IsPartyMember(e.User, party))
                           || IsRawPartyMember(e.User, rawParty)
                           || partyRecovered.ContainsKey(e.Uid);
             if (i < topN || exempt)
             {
-                display.Add(e);
+                // 기록의 본인 uid가 있으면 다른 행에 남은 IsExecutor 표시보다 우선한다.
+                if (pinOwnRowToTop && isSelf && (pinnedIndex < 0 || e.Uid == selfId))
+                {
+                    pinnedIndex = display.Count;
+                }
+
+                display.Add(e with { IsSelf = isSelf, Rank = i + 1 });
             }
         }
 
-        // Stamp IsSelf for the rows the VM will render (after the value-equality Contains check above).
-        for (int i = 0; i < display.Count; i++)
+        // 표시할 사람을 모두 고른 뒤 내 행만 옮겨야 상위 N명과 나머지 행의 상대 순서가 유지된다.
+        if (pinnedIndex > 0)
         {
-            Row r = display[i];
-            display[i] = r with { IsSelf = IsSelf(r.Uid, r.User) };
+            Row own = display[pinnedIndex];
+            display.RemoveAt(pinnedIndex);
+            display.Insert(0, own);
         }
 
         return display;
