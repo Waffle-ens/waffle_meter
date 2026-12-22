@@ -18,6 +18,13 @@
     <SolidColorBrush x:Key="Skin.AccentSoft" Color="#1F0F766E"/>
 
     <!-- rows -->
+    <SolidColorBrush x:Key="Skin.MeterInk" Color="#182639"/>
+    <SolidColorBrush x:Key="Skin.MeterSecondary" Color="#43546A"/>
+    <SolidColorBrush x:Key="Skin.MeterSurface" Color="#E8F7FAFE"/>
+    <SolidColorBrush x:Key="Skin.MeterTrack" Color="#CCF7FAFE"/>
+    <SolidColorBrush x:Key="Skin.MeterAether" Color="#006480"/>
+    <SolidColorBrush x:Key="Skin.MeterGold" Color="#895200"/>
+
     <SolidColorBrush x:Key="Skin.RowBg" Color="#B8FFFFFF"/>
     <SolidColorBrush x:Key="Skin.RowHover" Color="#EBE2E8F0"/>
     <SolidColorBrush x:Key="Skin.RowSelected" Color="#2910B981"/>

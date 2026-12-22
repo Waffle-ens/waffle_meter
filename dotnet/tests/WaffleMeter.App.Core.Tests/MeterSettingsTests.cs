@@ -41,6 +41,105 @@ public sealed class MeterSettingsTests : IDisposable
         Assert.Equal("dark", s.OverlayTheme);
     }
 
+    [Fact]
+    public void Party_dps_is_opt_in_independent_of_enrage_and_respects_the_display_format()
+    {
+        var props = new PropertyHandler(_temp);
+        var settings = new MeterSettings(props);
+        var forecast = new BossForecast(BossForecastState.Live, PartyDps: 1_234_567.89);
+        Assert.False(settings.ShowPartyDps);
+        Assert.Empty(MeterFormat.FormatPartyDps(forecast, settings));
+        settings.ShowPartyDps = true;
+        settings.BossEnrageForecast = false;
+        var saved = new MeterSettings(new PropertyHandler(_temp));
+        Assert.True(saved.ShowPartyDps);
+        Assert.False(saved.BossEnrageForecast);
+        Assert.Equal("1,234,567/s", MeterFormat.FormatPartyDps(forecast, saved));
+        saved.UseCompactDps = true;
+        saved.DpsDecimalPlaces = 3;
+        saved.DamageValueMode = "total";
+        Assert.Equal("1.234M/s", MeterFormat.FormatPartyDps(forecast, saved));
+        props.SetProperty("showPartyDps", "false");
+        settings.Reload();
+        Assert.False(settings.ShowPartyDps);
+    }
+
+    [Theory]
+    [InlineData(BossForecastState.Live, null, "")]
+    [InlineData(BossForecastState.Live, double.NaN, "")]
+    [InlineData(BossForecastState.Live, double.PositiveInfinity, "")]
+    [InlineData(BossForecastState.Live, 0.0, "")]
+    [InlineData(BossForecastState.Collecting, null, "")]
+    [InlineData(BossForecastState.Paused, 1000.0, "")]
+    [InlineData(BossForecastState.Finished, 1000.0, "")]
+    [InlineData(BossForecastState.WaitingForHp, 1000.0, "1,000/s")]
+    [InlineData(BossForecastState.InitialEstimate, 1000.0, "1,000/s")]
+    public void Party_dps_only_shows_a_current_measurement(BossForecastState state, double? rate, string expected)
+    {
+        var settings = new MeterSettings(new PropertyHandler(_temp)) { ShowPartyDps = true };
+        Assert.Equal(expected, MeterFormat.FormatPartyDps(new BossForecast(state, PartyDps: rate), settings));
+    }
+
+    [Fact]
+    public void Compact_dps_is_opt_in_and_round_trips_independently_of_the_metric()
+    {
+        var s = new MeterSettings(new PropertyHandler(_temp));
+        Assert.False(s.UseCompactDps);
+        Assert.Equal(2, s.DpsDecimalPlaces);
+        Assert.Equal("1,234,567/s", MeterFormat.FormatDps(1_234_567.89, s));
+
+        s.RowDpsMetric = "rdps";
+        s.UseCompactDps = true;
+        s.DpsDecimalPlaces = 1;
+
+        var reopened = new MeterSettings(new PropertyHandler(_temp));
+        Assert.True(reopened.UseCompactDps);
+        Assert.Equal(1, reopened.DpsDecimalPlaces);
+        Assert.Equal(RowDpsMetricMode.Rdps, reopened.RowDpsMetricMode);
+        Assert.Equal("1.2M/s", MeterFormat.FormatDps(1_234_567.89, reopened));
+        Assert.Equal("1,234,567/s", MeterFormat.FormatDps(1_234_567.89));
+        Assert.Equal("1.23M", MeterFormat.FormatAmount(1_234_567.89));
+    }
+
+    [Theory]
+    [InlineData(0, 2, "0/s")]
+    [InlineData(999.99, 3, "999/s")]
+    [InlineData(1_000, 2, "1.00K/s")]
+    [InlineData(1_150, 2, "1.15K/s")]
+    [InlineData(999_999.99, 0, "999K/s")]
+    [InlineData(1_000_000, 0, "1M/s")]
+    [InlineData(999_999_999, 3, "999.999M/s")]
+    [InlineData(1_000_000_000, 1, "1.0B/s")]
+    [InlineData(2_567_899_999, 3, "2.567B/s")]
+    public void Compact_dps_truncates_at_the_selected_precision(double dps, int places, string expected)
+    {
+        var s = new MeterSettings(new PropertyHandler(_temp)) { UseCompactDps = true, DpsDecimalPlaces = places };
+        Assert.Equal(expected, MeterFormat.FormatDps(dps, s));
+    }
+
+    [Fact]
+    public void Compact_dps_settings_validate_saved_imported_and_edited_values()
+    {
+        var props = new PropertyHandler(_temp);
+        var s = new MeterSettings(props) { DpsDecimalPlaces = -1 };
+        Assert.Equal("0", props.GetProperty("dpsDecimalPlaces"));
+        s.DpsDecimalPlaces = 20;
+        Assert.Equal("3", props.GetProperty("dpsDecimalPlaces"));
+
+        props.SetProperty("dpsDecimalPlaces", "-99");
+        s.Reload();
+        Assert.Equal(0, s.DpsDecimalPlaces);
+        props.SetProperty("dpsDecimalPlaces", "99");
+        s.Reload();
+        Assert.Equal(3, s.DpsDecimalPlaces);
+
+        props.SetProperty("dpsDecimalPlaces", "invalid");
+        props.SetProperty("useCompactDps", "invalid");
+        s.Reload();
+        Assert.Equal(2, s.DpsDecimalPlaces);
+        Assert.False(s.UseCompactDps);
+    }
+
     // 버프 아이콘 크기는 px 로 저장되고 설정에서만 퍼센트로 보인다(40px = 100%, 슬라이더 80~200% = 32~80px).
     // 저장 단위가 px 인 이유는 이 키가 디자인 공유코드와 프리셋 blob 을 타고 구버전과 오가기 때문 —
     // 그래서 남이 보낸 값이 범위 밖일 수 있고, 읽기/쓰기 양쪽에서 막아야 한다.

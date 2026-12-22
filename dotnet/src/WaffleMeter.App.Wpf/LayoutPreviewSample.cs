@@ -39,8 +39,9 @@ internal static class LayoutPreviewSample
         },
         Information = new Dictionary<int, DpsInformation>
         {
-            [1] = new DpsInformation(59_300_000, 408_239, 35.1, 35.1),
-            [2] = new DpsInformation(46_200_000, 318_077, 27.4, 27.4),
+            // 본인이 2위여야 상단 고정 전후의 순서와 게이지 차이를 볼 수 있다.
+            [1] = new DpsInformation(46_200_000, 318_077, 27.4, 27.4),
+            [2] = new DpsInformation(59_300_000, 408_239, 35.1, 35.1),
             [3] = new DpsInformation(36_300_000, 249_953, 21.5, 21.5),
             [4] = new DpsInformation(27_000_000, 185_861, 16.0, 16.0),
         },

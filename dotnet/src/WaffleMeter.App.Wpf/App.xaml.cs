@@ -461,6 +461,17 @@ public partial class App : Application
                 _meterHeightManual = false;
                 Dispatcher.BeginInvoke(() => window.SizeToContent = SizeToContent.Height);
             }
+
+            // 전투 기록을 보는 중에는 다음 라이브 틱을 받지 않는다. 현재 화면의 리포트로만 다시 그린다.
+            if ((string.IsNullOrEmpty(e.PropertyName)
+                || e.PropertyName is nameof(MeterSettings.PinOwnRowToTop)
+                    or nameof(MeterSettings.ShowPartyDps)
+                    or nameof(MeterSettings.UseCompactDps)
+                    or nameof(MeterSettings.DpsDecimalPlaces))
+                && viewModel.CurrentReport is { } displayed)
+            {
+                viewModel.Update(displayed);
+            }
         };
 
         // Re-clamp every window onto a live monitor when the display topology changes (a monitor

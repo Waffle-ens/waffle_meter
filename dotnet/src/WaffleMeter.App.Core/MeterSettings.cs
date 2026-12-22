@@ -73,6 +73,8 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _displayMode = ReadEnum("displayMode", "dps_percent", DisplayModes);
         _damageValueMode = ReadEnum("damageValueMode", "dps", DamageValueModes);
         _rowDpsMetric = ReadEnum("rowDpsMetric", "dps", RowDpsMetrics);
+        _useCompactDps = ReadBool("useCompactDps", false);
+        _dpsDecimalPlaces = ReadInt("dpsDecimalPlaces", 2);
         _contributionMode = ReadEnum("contributionMode", "contribution", ContributionModes);
         _nameDisplay = ReadEnum("nameDisplay", "all", NameDisplays);
         _overlayTheme = ReadEnum("overlayTheme", "dark", Themes);
@@ -129,8 +131,10 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _fieldBossDisabled = ReadFieldBossDisabled();
         _refreshIntervalMs = ReadInt("refreshIntervalMs", 500);
         _maxVisibleRows = ReadInt("maxVisibleRows", 10);
+        _pinOwnRowToTop = ReadBool("pinOwnRowToTop", false);
         _dimDeadRows = ReadBool("dimDeadRows", true);
         _bossEnrageForecast = ReadBool("bossEnrageForecast", true);
+        _showPartyDps = ReadBool("showPartyDps", false);
         _lowSpecMode = ReadBool("lowSpecMode", false);
         _overlayRingInterpolation = ReadBool("overlayRingInterpolation", true);
         _showAetherStatus = ReadBool("showAetherStatus", true);
@@ -205,6 +209,18 @@ public sealed class MeterSettings : INotifyPropertyChanged
     /// <para>"총 피해량"(<see cref="DamageValueMode"/>) 모드와는 별개 축이다. 총량 모드에서는 이 선택이 적용되지
     /// 않는다 — 누적 피해량은 정의상 실제로 낸 피해이고, 거기에 정규화를 섞으면 두 축이 한 숫자에서 만난다.</para></summary>
     public string RowDpsMetric { get => _rowDpsMetric; set => SetProp(ref _rowDpsMetric, "rowDpsMetric", value); }
+
+    private bool _useCompactDps;
+    /// <summary>미터의 초당 피해량만 K/M/B 단위로 줄여 표시한다. 정렬과 게이지는 원래 값을 쓴다.</summary>
+    public bool UseCompactDps { get => _useCompactDps; set => SetBool(ref _useCompactDps, "useCompactDps", value); }
+
+    private int _dpsDecimalPlaces;
+    /// <summary>축약한 DPS의 소수 자릿수. 외부에서 가져온 설정도 0~3자리로 제한한다.</summary>
+    public int DpsDecimalPlaces
+    {
+        get => Math.Clamp(_dpsDecimalPlaces, 0, 3);
+        set => SetInt(ref _dpsDecimalPlaces, "dpsDecimalPlaces", Math.Clamp(value, 0, 3));
+    }
 
     private string _contributionMode;
     public string ContributionMode { get => _contributionMode; set => SetProp(ref _contributionMode, "contributionMode", value); }
@@ -512,6 +528,10 @@ public sealed class MeterSettings : INotifyPropertyChanged
     /// participants stay tracked; this only caps the display.</summary>
     public int MaxVisibleRows { get => _maxVisibleRows; set => SetInt(ref _maxVisibleRows, "maxVisibleRows", value); }
 
+    private bool _pinOwnRowToTop;
+    /// <summary>실제 순위와 게이지 기준을 유지하면서 내 행을 맨 위에 표시한다.</summary>
+    public bool PinOwnRowToTop { get => _pinOwnRowToTop; set => SetBool(ref _pinOwnRowToTop, "pinOwnRowToTop", value); }
+
     private bool _dimDeadRows;
     /// <summary>죽어 있는 동안 그 캐릭터의 행을 흐리게 그린다.
     /// <para>판정은 데이터 계층이 fail-open 으로 한다 — 살아서 딜하면 즉시 풀리고, 해제 신호를 하나라도
@@ -523,6 +543,10 @@ public sealed class MeterSettings : INotifyPropertyChanged
     /// <summary>보스칸에 광폭화 카운트다운·여유(±)·필요 DPS·진행 마커를 그린다. 서버가 교전 시작에 광폭화 시각을
     /// 보내 준 보스에서만 나타난다(몹별 추정 표는 두지 않는다). '처치까지' 숫자는 이 설정과 무관하게 계속 뜬다.</summary>
     public bool BossEnrageForecast { get => _bossEnrageForecast; set => SetBool(ref _bossEnrageForecast, "bossEnrageForecast", value); }
+
+    private bool _showPartyDps;
+    /// <summary>보스칸에 처치 예측이 사용하는 최근 파티 DPS를 함께 표시한다. 광폭화 타이머와는 독립이다.</summary>
+    public bool ShowPartyDps { get => _showPartyDps; set => SetBool(ref _showPartyDps, "showPartyDps", value); }
 
     private bool _lowSpecMode;
     /// <summary>Frame-drop relief: pins the refresh interval to a low-churn value and force-disables any

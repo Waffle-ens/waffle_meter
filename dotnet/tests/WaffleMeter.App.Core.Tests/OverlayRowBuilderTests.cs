@@ -67,6 +67,53 @@ public sealed class OverlayRowBuilderTests
     }
 
     [Fact]
+    public void Pinning_moves_only_self_and_preserves_ranks_before_the_display_cap()
+    {
+        DpsReport report = CombatReport(
+            (9, null, 1200), (1, "일", 1000), (2, "이", 900), (3, "삼", 800), (4, "파티원", 700), (5, "본인", 100));
+        var party = new[] { new User(4, "파티원", 2003) };
+
+        var normal = OverlayRowBuilder.Build(report, [], 5, true, false, out _, topN: 2, authoritativeParty: party);
+        var pinned = OverlayRowBuilder.Build(report, [], 5, true, false, out bool hasCombatRows,
+            topN: 2, authoritativeParty: party, pinOwnRowToTop: true);
+
+        Assert.True(hasCombatRows);
+        Assert.Equal(new[] { 1, 2, 4, 5 }, normal.Select(r => r.Uid));
+        Assert.Equal(new[] { 5, 1, 2, 4 }, pinned.Select(r => r.Uid));
+        Assert.Equal(new[] { 5, 1, 2, 4 }, pinned.Select(r => r.Rank));
+        Assert.Equal(normal, pinned.OrderBy(r => r.Rank));
+        Assert.True(pinned[0].IsSelf);
+        Assert.Equal(1000, pinned.Max(r => r.Info.Amount));
+    }
+
+    [Fact]
+    public void Pinning_respects_the_saved_executor_and_the_selected_dps_metric()
+    {
+        DpsReport report = CombatReport((1, "현재", 900), (2, "저장", 700), (3, "지원", 200));
+        report.ExecutorId = 2;
+        var adjusted = new Dictionary<int, double> { [3] = 1100 };
+
+        var rows = OverlayRowBuilder.Build(report, [], liveSelfId: 1, useTotalDamage: false,
+            showPreCombatRoster: false, out _, metricOverride: adjusted, pinOwnRowToTop: true);
+
+        Assert.Equal(new[] { 2, 3, 1 }, rows.Select(r => r.Uid));
+        Assert.Equal(new[] { 3, 1, 2 }, rows.Select(r => r.Rank));
+        Assert.Equal(2, Assert.Single(rows, r => r.IsSelf).Uid);
+    }
+
+    [Theory]
+    [InlineData(0)] // 인식 전
+    [InlineData(1)] // 이미 1위
+    public void Pinning_does_not_duplicate_or_invent_a_row(int selfId)
+    {
+        DpsReport report = CombatReport((1, "일", 900), (2, "이", 700));
+        var rows = OverlayRowBuilder.Build(report, [], selfId, false, false, out _, pinOwnRowToTop: true);
+
+        Assert.Equal(new[] { 1, 2 }, rows.Select(r => r.Uid));
+        Assert.Equal(new[] { 1, 2 }, rows.Select(r => r.Rank));
+    }
+
+    [Fact]
     public void Only_named_combat_rows_show_even_if_the_bare_actor_deals_more()
     {
         DpsReport report = CombatReport((1, "플러시", 500), (13601, null, 1000));
@@ -184,6 +231,19 @@ public sealed class OverlayRowBuilderTests
     private static IReadOnlyList<OverlayRowBuilder.Row> BuildWithSelf(DpsReport report, int liveSelfId = 15482) =>
         OverlayRowBuilder.Build(report, [], liveSelfId, useTotalDamage: true, showPreCombatRoster: false, out _,
             selfNickname: "하아앙", selfServer: 2003, selfJob: JobClass.GLADIATOR, selfPower: 0);
+
+    [Fact]
+    public void Pinning_uses_the_recovered_identity_when_the_executor_uid_has_changed()
+    {
+        DpsReport report = LostExecutorReport(JobClass.GLADIATOR, bareAmount: 4000);
+        var rows = OverlayRowBuilder.Build(report, [], 15482, true, false, out _, topN: 1,
+            selfNickname: "본인", selfServer: 2003, selfJob: JobClass.GLADIATOR, pinOwnRowToTop: true);
+
+        Assert.Equal(new[] { 4162, 101 }, rows.Select(r => r.Uid));
+        Assert.Equal(3, rows[0].Rank);
+        Assert.True(rows[0].IsSelf);
+        Assert.Equal("본인", rows[0].User!.Nickname);
+    }
 
     [Fact]
     public void Lost_executor_is_recovered_as_self_named_and_self_colored_without_mutating_the_live_user()

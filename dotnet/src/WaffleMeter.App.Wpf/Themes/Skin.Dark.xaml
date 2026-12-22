@@ -20,6 +20,13 @@
     <SolidColorBrush x:Key="Skin.AccentSoft" Color="#1F2DD4BF"/>  <!-- meter-accent-soft -->
 
     <!-- rows -->
+    <SolidColorBrush x:Key="Skin.MeterInk" Color="#F2F6FC"/>
+    <SolidColorBrush x:Key="Skin.MeterSecondary" Color="#B5C3D4"/>
+    <SolidColorBrush x:Key="Skin.MeterSurface" Color="#D7101925"/>
+    <SolidColorBrush x:Key="Skin.MeterTrack" Color="#A6101824"/>
+    <SolidColorBrush x:Key="Skin.MeterAether" Color="#82E5FA"/>
+    <SolidColorBrush x:Key="Skin.MeterGold" Color="#FFD38B"/>
+
     <SolidColorBrush x:Key="Skin.RowBg" Color="#A30F172A"/>       <!-- meter-row-bg slate-900 @64% -->
     <SolidColorBrush x:Key="Skin.RowHover" Color="#D11E293B"/>    <!-- meter-row-hover slate-800 @82% -->
     <SolidColorBrush x:Key="Skin.RowSelected" Color="#2114B8A6"/> <!-- meter-row-selected -->
