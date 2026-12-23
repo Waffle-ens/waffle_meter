@@ -48,6 +48,27 @@ public sealed class AbyssSpawnMaxHpTests
     }
 
     [Fact]
+    public void A_server_max_raises_the_spawn_max_and_the_kill_frame_does_not_lower_it()
+    {
+        // 실측 2026-12-23 13:00 (엔티티 21525): 스폰 7.29억 → 0.15초 뒤 0x8D00 이 218.7억 → 처치 프레임이 다시 7.29억.
+        DataManager dm = Dm();
+        dm.SaveMobId(Kaira, KairaCode);
+        dm.SaveMobSpawnVitals(Kaira, live: 1, hp: 729_000_000, maxHp: 729_000_000, inCombat: false);
+
+        dm.SaveMobMaxHp(Kaira, 21_870_000_000);
+        dm.SaveMobHp(Kaira, 21_870_000_000);
+        Assert.Equal(21_870_000_000, dm.MobMaxHp(Kaira));
+
+        dm.SaveMobHp(Kaira, 10_978_752_501);
+        Assert.Equal(10_978_752_501, dm.MobHp(Kaira));
+
+        dm.SaveMobMaxHp(Kaira, 729_000_000);
+        dm.SaveMobHp(Kaira, 0);
+        Assert.Equal(0, dm.MobHp(Kaira));
+        Assert.Equal(21_870_000_000, dm.MobMaxHp(Kaira));
+    }
+
+    [Fact]
     public void Without_a_spawn_max_the_current_hp_latch_is_unchanged()
     {
         DataManager dm = Dm();

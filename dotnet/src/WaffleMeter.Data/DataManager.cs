@@ -893,7 +893,7 @@ public sealed class DataManager : ICaptureGameData
         }
 
         SaveMobId(entityId, UnknownBossMobCode); // PromoteUnresolvedStart가 back-date StartBattle을 발화
-        SaveMobMaxHp(entityId, hp);
+        _mobIdRepository.SaveMaxHp(entityId, hp);
     }
 
     public bool SkillExists(long code) => _skillRepository.Exist(code);
@@ -932,7 +932,7 @@ public sealed class DataManager : ICaptureGameData
         if (mobHp > 0)
         {
             _recentlyEndedBattles.Remove(mobId);
-            SaveMobMaxHp(mobId, mobHp);
+            _mobIdRepository.SaveMaxHp(mobId, mobHp);
 
             // A re-pull whose start-toggle we swallowed as a death-rattle: the boss now shows HP, so honor that
             // start (the game may not re-send the toggle). The recently-ended entry was just removed above, so
@@ -968,7 +968,26 @@ public sealed class DataManager : ICaptureGameData
         return maxHp is > 0 ? maxHp : null;
     }
 
-    public void SaveMobMaxHp(int mid, long maxHp) => _mobIdRepository.SaveMaxHp(mid, maxHp);
+    /// <summary>0x8D00 statId 7 — 서버가 직접 알려 준 최대 HP. 스폰 권위값보다 <b>클 때만</b> 그 값을 올린다.
+    /// <para>2026-12-23 13:00 감시자 카이라: 스폰은 7.29억을 실었는데 0.15초 뒤 0x8D00 이 최대·현재를 218.7억(30배)으로
+    /// 올렸다. 스폰값에 잠겨 있던 동안 현재 HP 가 그보다 크다는 이유로 버려져(<see cref="SaveMobHp"/>) HP 는 100% 에
+    /// 멈추고 보스 최대 HP 대비 기여도는 30배로 부풀었다.</para>
+    /// <para>⚠️ 내려가는 값은 받지 않는다. 처치 프레임이 HP 0 과 함께 최대를 7.29억으로 되돌려, 받으면 저장되는 기록의
+    /// 분모가 도로 틀어진다. 관측 현재 HP 로 미는 추정 래치는 여기로 오지 않는다(<see cref="MobHp(int, long)"/>).</para></summary>
+    public void SaveMobMaxHp(int mid, long maxHp)
+    {
+        if (_mobIdRepository.Get(mid) is { MaxHpAuthoritative: true } m)
+        {
+            if (maxHp > m.MaxHp)
+            {
+                _mobIdRepository.SaveMaxHpFromSpawn(mid, maxHp);
+            }
+
+            return;
+        }
+
+        _mobIdRepository.SaveMaxHp(mid, maxHp);
+    }
 
     /// <summary>스폰(0x3641)이 실어 온 권위 최대 HP. 추정 래치를 덮어쓰고, 이후 추정 래치가 건드리지 못하게 한다.</summary>
     public void SaveMobMaxHpFromSpawn(int mid, long maxHp) => _mobIdRepository.SaveMaxHpFromSpawn(mid, maxHp);
