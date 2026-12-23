@@ -129,9 +129,11 @@ public static class TierLadder
             ? (power / 1_000_000.0).ToString("#,0.###", System.Globalization.CultureInfo.InvariantCulture) + "M"
             : (power / 1000.0).ToString("#,0.#", System.Globalization.CultureInfo.InvariantCulture) + "k";
 
-    /// <summary>"상위 12.3%" — the single display format, so every surface agrees.</summary>
-    public static string FormatTopPercent(double topPercent) =>
-        $"상위 {RoundTopPercent(topPercent).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}%";
+    /// <summary>미터 배지에서는 '상위'와 숫자를 다른 크기로 그린다. 반올림 규칙은 모든 화면이 공유한다.</summary>
+    public static string FormatTopPercentValue(double topPercent) =>
+        RoundTopPercent(topPercent).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    public static string FormatTopPercent(double topPercent) => $"상위 {FormatTopPercentValue(topPercent)}";
 
     /// <summary>
     /// Invert the quantile ladder: where does <paramref name="value"/> sit in this cohort?

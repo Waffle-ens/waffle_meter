@@ -48,6 +48,7 @@ public sealed class TierLadderTests
         Assert.Equal(5.0, TierLadder.RoundTopPercent(5.04));
         Assert.Equal(2, TierLadder.TierRankOf(5.04));
         Assert.Equal("상위 5.0%", TierLadder.FormatTopPercent(5.04));
+        Assert.Equal("5.0%", TierLadder.FormatTopPercentValue(5.04));
 
         // Self-consistency over the whole range: the printed string always agrees with the badge.
         var random = new Random(20260803);
@@ -67,6 +68,8 @@ public sealed class TierLadderTests
         Assert.Equal(0.1, TierLadder.RoundTopPercent(0));
         Assert.Equal(99.9, TierLadder.RoundTopPercent(100));
         Assert.Equal(99.9, TierLadder.RoundTopPercent(150));
+        Assert.Equal("0.1%", TierLadder.FormatTopPercentValue(0));
+        Assert.Equal("99.9%", TierLadder.FormatTopPercentValue(100));
         Assert.DoesNotContain("100.0", TierLadder.FormatTopPercent(100));
         Assert.DoesNotContain("0.0%", TierLadder.FormatTopPercent(0));
     }

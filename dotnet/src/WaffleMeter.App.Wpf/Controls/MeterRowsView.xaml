@@ -15,7 +15,21 @@
         <local:RatioToStarConverter x:Key="RatioToStar"/>
         <local:RowHeightToFontSizeConverter x:Key="FontSize"/>
         <local:RightGapConverter x:Key="RightGap"/>
-        <local:MeterRowWrapConverter x:Key="RowWrap"/>
+
+        <!-- 투명하게 숨겨 둔 본체/분리창 및 저사양 모드에는 애니메이션을 남기지 않는다. -->
+        <Style x:Key="MeterNickname" TargetType="controls:NicknameMarquee">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.Settings.LowSpecMode, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter Property="ScrollEnabled" Value="False"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Opacity, RelativeSource={RelativeSource AncestorType=Window}}" Value="0">
+                    <Setter Property="ScrollEnabled" Value="False"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Minimized">
+                    <Setter Property="ScrollEnabled" Value="False"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
 
         <!--
             행 hover 요약 카드(RowHoverCardViewModel). 툴팁은 행이 아니라 **행 목록(ItemsControl)** 에 단다 —
@@ -504,7 +518,10 @@
                                     <Ellipse Grid.Column="2" Width="7" Height="7" Margin="0,0,9,0" VerticalAlignment="Center"
                                              Fill="{Binding FillBrush}"
                                              Visibility="{Binding DataContext.Layout.JobDotVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"/>
-                                    <Border Grid.Column="2" Background="{DynamicResource Skin.StatBg}" BorderThickness="1" SnapsToDevicePixels="True"
+                                    <!-- 홀수 크기의 링은 행 안에서, 40×42 이미지는 링 안에서 반 픽셀 좌표가 필요하다.
+                                         직업 아이콘과 두 테두리만 같은 중심을 쓰도록 이 범위에서 반올림을 끈다. -->
+                                    <Border Grid.Column="2" Background="{DynamicResource Skin.StatBg}" BorderThickness="1"
+                                            UseLayoutRounding="False" SnapsToDevicePixels="False"
                                             CornerRadius="12" Margin="0,0,8,0" VerticalAlignment="Center"
                                             Visibility="{Binding DataContext.Layout.JobIconVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                             Width="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.66:18'}"
@@ -528,7 +545,7 @@
                                             <!-- IsHitTestVisible=False: the row is a click target (OnRowClick) and a
                                                  transparent overlay hit-tests per-pixel alpha, so a decorative ring
                                                  must never become clickable. -->
-                                            <Border CornerRadius="11" BorderThickness="1" IsHitTestVisible="False" SnapsToDevicePixels="True"
+                                            <Border CornerRadius="11" BorderThickness="1" IsHitTestVisible="False"
                                                     BorderBrush="{Binding Tier.InnerRing}" Visibility="{Binding Tier.InnerRingVisibility}"/>
                                             <!-- 사망 표시를 직업 아이콘 밖에 걸쳐 놓아 직업을 계속 구분할 수 있다. -->
                                             <Border x:Name="DeathIcon" Visibility="Collapsed" AutomationProperties.Name="사망" IsHitTestVisible="False"
@@ -541,41 +558,44 @@
                                             </Border>
                                         </Grid>
                                     </Border>
-                                    <!-- 아이콘 오른쪽의 실제 폭으로 재배치한다. 같은 열 안에서만 축소하므로
-                                         수치 자릿수, 티어와 전투력 유무에 따라 다른 열이 밀리지 않는다. -->
-                                    <Grid Grid.Column="3" x:Name="Metrics" VerticalAlignment="Center" Margin="0,0,4,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="30*"/>
-                                            <ColumnDefinition Width="15*"/>
-                                            <ColumnDefinition Width="18*"/>
-                                            <ColumnDefinition Width="37*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="Auto"/>
-                                        </Grid.RowDefinitions>
-                                        <Viewbox x:Name="Identity" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,0,4,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Name}" MaxWidth="150" Foreground="{Binding NameFillBrush}"
-                                                           TextTrimming="CharacterEllipsis" FontFamily="{Binding NameFontFamily}" VerticalAlignment="Center"
-                                                           FontWeight="SemiBold" FontSize="{Binding DataContext.Layout.NameFontSize, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"/>
-                                                <TextBlock Text="{Binding ServerTag, StringFormat='[{0}]'}"
-                                                           Foreground="{Binding NameBrush}" Margin="3,0,0,0" Opacity="0.86" VerticalAlignment="Center"
-                                                           FontSize="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.29:9'}">
+                                    <!-- MeterRowPanel은 이름·서버, 전투력, 티어, 피해·기여도 순으로 실제 폭을 잰다. -->
+                                    <controls:MeterRowPanel Grid.Column="3" x:Name="Metrics" VerticalAlignment="Center" Margin="0,0,4,0"
+                                                            TextElement.FontSize="{Binding DataContext.Layout.NameFontSize, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                        <Grid x:Name="Identity" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <controls:NicknameMarquee Style="{StaticResource MeterNickname}" VerticalAlignment="Center" ClipToBounds="True">
+                                                <TextBlock Text="{Binding Name}" Foreground="{Binding NameFillBrush}" TextWrapping="NoWrap"
+                                                           FontFamily="{Binding NameFontFamily}" FontWeight="SemiBold">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
-                                                            <Setter Property="Visibility" Value="{Binding ServerTagVisibility}"/>
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding DataContext.Layout.ServerTagVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="Collapsed">
-                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                <DataTrigger Binding="{Binding ScrollEnabled, RelativeSource={RelativeSource AncestorType=controls:NicknameMarquee}}" Value="False">
+                                                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
-                                            </StackPanel>
-                                        </Viewbox>
-                                        <Viewbox x:Name="Power" Grid.Column="1" HorizontalAlignment="Left" StretchDirection="DownOnly" Margin="0,0,4,0"
+                                            </controls:NicknameMarquee>
+                                            <TextBlock Grid.Column="1" Text="{Binding ServerTag, StringFormat='[{0}]'}"
+                                                       Foreground="{Binding NameBrush}" Margin="3,0,0,0" Opacity="0.86" VerticalAlignment="Center"
+                                                       FontSize="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.29:9'}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="{Binding ServerTagVisibility}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding DataContext.Layout.ServerTagVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="Collapsed">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                        <Viewbox x:Name="Power" HorizontalAlignment="Left" VerticalAlignment="Center" StretchDirection="DownOnly"
                                                  Visibility="{Binding DataContext.Layout.PowerBadgeVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}">
                                             <StackPanel Orientation="Horizontal" Visibility="{Binding PowerVisible}" AutomationProperties.Name="전투력">
                                                 <Path Fill="{Binding PowerBrush}" VerticalAlignment="Center" Margin="0,0,3,0"
@@ -584,15 +604,35 @@
                                                            FontSize="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.32:10'}"/>
                                             </StackPanel>
                                         </Viewbox>
-                                        <Viewbox x:Name="TierBadge" Grid.Column="2" StretchDirection="DownOnly" HorizontalAlignment="Center"
+                                        <Viewbox x:Name="TierBadge" StretchDirection="DownOnly" VerticalAlignment="Center" HorizontalAlignment="Center"
                                                  Visibility="{Binding DataContext.Layout.TierChipVisibility, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}">
-                                            <Border Background="{Binding Tier.ChipBg}" CornerRadius="4" Padding="5,2"
+                                            <Border Width="76" Height="21" CornerRadius="5" BorderThickness="1"
+                                                    BorderBrush="{Binding Tier.RankRing}" Background="{DynamicResource Skin.PanelBg}"
                                                     ToolTip="{Binding TierInfo.ToolTip}" Visibility="{Binding TierInfo.PercentVisibility}">
-                                                <TextBlock Text="{Binding TierInfo.PercentText}" Foreground="{DynamicResource Skin.MeterInk}" FontWeight="SemiBold"
-                                                           FontSize="{Binding RowHeight, Converter={StaticResource FontSize}, ConverterParameter='0.3:10'}"/>
+                                                <Border Background="{Binding Tier.ChipBg}" CornerRadius="4" Padding="5,0">
+                                                    <DockPanel>
+                                                        <TextBlock Text="상위" FontSize="10.5" Margin="0,0,3,0" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource Skin.MeterInk}"/>
+                                                        <Viewbox HorizontalAlignment="Right" StretchDirection="DownOnly">
+                                                            <TextBlock Text="{Binding TierInfo.PercentText}" FontSize="13" FontWeight="Bold">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="{Binding Tier.RankRing}"/>
+                                                                        <Style.Triggers>
+                                                                            <!-- 아이언 테두리는 반투명이라 숫자에는 본문색을 쓴다. -->
+                                                                            <DataTrigger Binding="{Binding Tier.Rank}" Value="8">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource Skin.MeterInk}"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </Viewbox>
+                                                    </DockPanel>
+                                                </Border>
                                             </Border>
                                         </Viewbox>
-                                        <Grid Grid.Column="3" x:Name="Values" VerticalAlignment="Center"
+                                        <Grid x:Name="Values" VerticalAlignment="Center"
                                               TextElement.FontSize="{Binding DataContext.Layout.StatFontSize, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="61*"/>
@@ -616,7 +656,7 @@
                                                 </TextBlock>
                                             </Viewbox>
                                         </Grid>
-                                    </Grid>
+                                    </controls:MeterRowPanel>
                                   </Grid>
                                 </Grid>
                                 <Grid Grid.Row="1" Height="3" Margin="0,3,0,0" Visibility="{Binding BottomBarVisibility}">
@@ -631,23 +671,6 @@
                         <DataTemplate.Triggers>
                             <DataTrigger Binding="{Binding IsDead}" Value="True">
                                 <Setter TargetName="DeathIcon" Property="Visibility" Value="Visible"/>
-                            </DataTrigger>
-                            <!-- 좁은 창: 이름·서버 / 티어, 전투력 / 피해·기여도 순으로 읽는다. -->
-                            <DataTrigger Value="True">
-                                <DataTrigger.Binding>
-                                    <MultiBinding Converter="{StaticResource RowWrap}">
-                                        <Binding ElementName="Metrics" Path="ActualWidth"/>
-                                        <Binding Path="DataContext.Layout.NameFontSize" RelativeSource="{RelativeSource AncestorType={x:Type UserControl}}"/>
-                                    </MultiBinding>
-                                </DataTrigger.Binding>
-                                <Setter TargetName="Identity" Property="Grid.ColumnSpan" Value="3"/>
-                                <Setter TargetName="TierBadge" Property="Grid.Column" Value="3"/>
-                                <Setter TargetName="TierBadge" Property="HorizontalAlignment" Value="Right"/>
-                                <Setter TargetName="Power" Property="Grid.Row" Value="1"/>
-                                <Setter TargetName="Power" Property="Grid.Column" Value="0"/>
-                                <Setter TargetName="Values" Property="Grid.Row" Value="1"/>
-                                <Setter TargetName="Values" Property="Grid.Column" Value="1"/>
-                                <Setter TargetName="Values" Property="Grid.ColumnSpan" Value="3"/>
                             </DataTrigger>
                         </DataTemplate.Triggers>
                     </DataTemplate>

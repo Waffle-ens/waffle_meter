@@ -46,7 +46,11 @@
                 </Style.Triggers>
             </Style>
         </Border.Style>
-        <Grid Typography.NumeralAlignment="Tabular">
+        <Grid x:Name="TimerContent" Typography.NumeralAlignment="Tabular">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
@@ -60,15 +64,32 @@
                 <TextBlock Text="{Binding Duration}" Foreground="{Binding CombatTimeBrush}" Margin="9,0,0,0"
                            VerticalAlignment="Center" FontSize="14" FontWeight="Bold"/>
             </StackPanel>
-            <!-- 비교 기준은 항상 본문에 남긴다. 좁은 창에서는 티어 아래로 접힌다. -->
-            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0"
-                       Visibility="{Binding SelfTierChipVisibility}" ToolTip="{Binding SelfTierChipToolTip}">
+            <!-- 분리창에서 타이머 옆에 배지가 들어가지 않으면 비교 기준과 함께 다음 줄로 보낸다. -->
+            <WrapPanel VerticalAlignment="Center" Visibility="{Binding SelfTierChipVisibility}" ToolTip="{Binding SelfTierChipToolTip}">
+                <WrapPanel.Style>
+                    <Style TargetType="WrapPanel">
+                        <Setter Property="Grid.Column" Value="1"/>
+                        <Setter Property="HorizontalAlignment" Value="Right"/>
+                        <Setter Property="Margin" Value="8,0,0,0"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ActualWidth, ElementName=TimerContent, Converter={StaticResource MeterWidthBelow}, ConverterParameter=252}" Value="True">
+                                <Setter Property="Grid.Row" Value="1"/>
+                                <Setter Property="Grid.Column" Value="0"/>
+                                <Setter Property="Grid.ColumnSpan" Value="2"/>
+                                <Setter Property="HorizontalAlignment" Value="Left"/>
+                                <Setter Property="Margin" Value="0,3,0,0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </WrapPanel.Style>
                 <Border Background="{Binding SelfTierChipBg}" CornerRadius="4" Padding="5,2" Margin="0,0,6,0">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="M0,1 L4,4 8,1 M0,4 L4,7 8,4" Stroke="{Binding SelfTierChipRing}"
-                              StrokeThickness="1.5" StrokeLineJoin="Round" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding SelfTierChipText}" Foreground="{DynamicResource Skin.MeterInk}" FontSize="10.5" FontWeight="SemiBold"/>
-                    </StackPanel>
+                    <Viewbox StretchDirection="DownOnly">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M0,1 L4,4 8,1 M0,4 L4,7 8,4" Stroke="{Binding SelfTierChipRing}"
+                                  StrokeThickness="1.5" StrokeLineJoin="Round" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding SelfTierChipText}" Foreground="{DynamicResource Skin.MeterInk}" FontSize="10.5" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Viewbox>
                 </Border>
                 <TextBlock Text="{Binding SelfTierChipBasis}" Visibility="{Binding SelfTierChipBasisVisibility}"
                            Foreground="{DynamicResource Skin.MeterSecondary}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="10"/>

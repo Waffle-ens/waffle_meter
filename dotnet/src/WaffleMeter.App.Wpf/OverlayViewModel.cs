@@ -1009,8 +1009,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
 
             string displayName = MeterFormat.DisplayName(e.User?.Nickname, nameMode, isUser);
 
-            // Tier decoration. Others only get the ring (their career tier is a server lookup gated on consent);
-            // the "상위 X.X%" chip is self-only so it can never eat another row's 150px name column.
+            // 티어 색은 등급, 배지 숫자는 이번 전투의 백분위다.
             TierBadge badge = TierBadge.None;
             TierRowInfo tierInfo = TierRowInfo.Empty;
             if (tierOn && _rowTiers.TryGetValue(e.Uid, out RowTier rt))
@@ -1503,15 +1502,12 @@ public sealed record TierRowInfo(string PercentText, Visibility PercentVisibilit
             return Empty;
         }
 
-        string percent = tier.BattleTopPercent is double p ? TierLadder.FormatTopPercent(p) : string.Empty;
+        string percent = tier.BattleTopPercent is double p ? TierLadder.FormatTopPercentValue(p) : string.Empty;
         string dungeon = tier.DungeonLabel is { Length: > 0 } d ? $" · {d}" : string.Empty;
-        // Each row is banded by ITS OWN combat power, so party members can be measured against different pools
-        // than the player is. The row has no space for a second line (the 490px width is spent on
-        // name/server/power), so here the basis rides the ToolTip — the player's own basis is on the footer
-        // chip, rendered.
+        // 행마다 전투력에 따른 비교 구간이 다르다. 각 구간은 툴팁에, 내 구간은 하단에도 표시한다.
         string basis = percent.Length > 0 && tier.ComparisonBasis is { Length: > 0 } b ? $" ({b})" : string.Empty;
         string tip = percent.Length > 0
-            ? $"{badge.Name}{dungeon} · 이번 전투 {percent}{basis}"
+            ? $"{badge.Name}{dungeon} · 이번 전투 상위 {percent}{basis}"
             : $"{badge.Name}{dungeon} · 이번 전투 표본 부족";
 
         return new TierRowInfo(

@@ -18,16 +18,6 @@ public sealed class MeterWidthBelowConverter : IValueConverter
         Binding.DoNothing;
 }
 
-/// <summary>이름·서버·전투력·티어·피해·비중에 약 23자 폭이 필요하다. 행 높이가 큰 경우에도 두 줄로 전환한다.</summary>
-public sealed class MeterRowWrapConverter : IMultiValueConverter
-{
-    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
-        values is [double width, double nameSize] && width < Math.Max(324, 23 * nameSize);
-
-    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
-        throw new NotSupportedException();
-}
-
 /// <summary>미터 크기 배율(퍼센트 int) → ScaleTransform 배율(double). 100→1.0, 85→0.85. 0/음수는 1.0로 폴백.</summary>
 public sealed class PercentToScaleConverter : IValueConverter
 {
