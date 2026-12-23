@@ -38789,7 +38789,7 @@
     "icon": "Skill/ICON_SO_SKILL_041",
     "icon_view": true,
     "summary": "대미지 피해 무효화, 행동 불가, 생명력 회복",
-    "effect": "무적 상태\n동면 해제 시 최대 생명력의 {se:1541000112:effect_value02:divide100}% 회복\n행동 불가"
+    "effect": "무적 상태\n동면 해제 시 최대 생명력의 {se:1541000111:effect_value02:divide100}% 회복\n행동 불가"
   },
   "154100071": {
     "name": "동면",
@@ -38813,7 +38813,7 @@
     "icon": "Skill/ICON_SO_SKILL_041",
     "icon_view": true,
     "summary": "대미지 피해 무효화, 받는 치유량 증가, 생명력 회복, 행동 불가",
-    "effect": "무적 상태\n받는 치유량 <desc_point>{abe:1541001013:value02:divide100}%</> 증가\n동면 해제 시 최대 생명력의 {se:1541000112:effect_value02:divide100}% 회복\n행동 불가"
+    "effect": "무적 상태\n받는 치유량 <desc_point>{abe:1541001013:value02:divide100}%</> 증가\n동면 해제 시 최대 생명력의 {se:1541000111:effect_value02:divide100}% 회복\n행동 불가"
   },
   "154100171": {
     "name": "동면",
@@ -38837,7 +38837,7 @@
     "icon": "Skill/ICON_SO_SKILL_041",
     "icon_view": true,
     "summary": "대미지 피해 무효화, 받는 치유량 증가, 생명력 회복, 생명력 지속 회복, 행동 불가",
-    "effect": "무적 상태\n받는 치유량 <desc_point>{abe:1541002013:value02:divide100}%</> 증가\n동면 해제 시 최대 생명력의 {se:1541000112:effect_value02:divide100}% 회복\n최대 생명력의 5%만큼 지속 회복\n행동 불가"
+    "effect": "무적 상태\n받는 치유량 <desc_point>{abe:1541002013:value02:divide100}%</> 증가\n동면 해제 시 최대 생명력의 {se:1541000111:effect_value02:divide100}% 회복\n최대 생명력의 5%만큼 지속 회복\n행동 불가"
   },
   "154100271": {
     "name": "동면",
@@ -38861,7 +38861,7 @@
     "icon": "Skill/ICON_SO_SKILL_041",
     "icon_view": true,
     "summary": "대미지 피해 무효화, 받는 치유량 증가, 생명력 회복, 생명력 지속 회복, 행동 불가",
-    "effect": "무적 상태\n받는 치유량 <desc_point>{abe:1541003013:value02:divide100}%</> 증가\n동면 해제 시 최대 생명력의 {se:1541000112:effect_value02:divide100}% 회복\n최대 생명력의 5%만큼 지속 회복\n행동 불가"
+    "effect": "무적 상태\n받는 치유량 <desc_point>{abe:1541003013:value02:divide100}%</> 증가\n동면 해제 시 최대 생명력의 {se:1541000111:effect_value02:divide100}% 회복\n최대 생명력의 5%만큼 지속 회복\n행동 불가"
   },
   "154100371": {
     "name": "동면",
@@ -38885,7 +38885,7 @@
     "icon": "Skill/ICON_SO_SKILL_041",
     "icon_view": true,
     "summary": "대미지 피해 무효화, 받는 치유량 증가, 생명력 회복, 생명력 지속 회복, 행동 불가",
-    "effect": "무적 상태\n받는 치유량 <desc_point>{abe:1541004013:value02:divide100}%</> 증가\n동면 해제 시 최대 생명력의 {se:1541000112:effect_value02:divide100}% 회복\n최대 생명력의 5%만큼 지속 회복\n행동 불가"
+    "effect": "무적 상태\n받는 치유량 <desc_point>{abe:1541004013:value02:divide100}%</> 증가\n동면 해제 시 최대 생명력의 {se:1541000111:effect_value02:divide100}% 회복\n최대 생명력의 5%만큼 지속 회복\n행동 불가"
   },
   "154100471": {
     "name": "동면",
@@ -41349,23 +41349,23 @@
     "icon": "Skill/ICON_EL_SKILL_Passive_003",
     "icon_view": false,
     "summary": "소환 시 모든 속성 피해 증폭 증가",
-    "effect": "정령 소환 시 모든 속성 피해 증폭 {abe:1673000011:value02:divide100}% 증가"
+    "effect": "정령 소환 시 모든 속성 피해 증폭 {abe:1673000131:value02:divide100}% 증가"
   },
   "167300011": {
     "name": "정령 강림",
     "type": "Buff",
     "icon": "Skill/ICON_EL_SKILL_Passive_003",
-    "icon_view": true,
+    "icon_view": false,
     "summary": "소환 시 모든 속성 피해 증폭 증가",
-    "effect": "정령 소환 시 모든 속성 피해 증폭 {abe:1673000011:value02:divide100}% 증가"
+    "effect": "정령 소환 시 모든 속성 피해 증폭 {abe:1673000131:value02:divide100}% 증가"
   },
   "167300012": {
     "name": "정령 강림",
     "type": "Buff",
     "icon": "Skill/ICON_EL_SKILL_Passive_003",
-    "icon_view": true,
+    "icon_view": false,
     "summary": "소환 시 모든 속성 피해 증폭 증가",
-    "effect": "정령 소환 시 모든 속성 피해 증폭 {abe:1673000011:value02:divide100}% 증가"
+    "effect": "정령 소환 시 모든 속성 피해 증폭 {abe:1673000131:value02:divide100}% 증가"
   },
   "167400001": {
     "name": "침식",
@@ -42821,7 +42821,7 @@
     "icon": "Skill/ICON_CH_SKILL_023",
     "icon_view": true,
     "summary": "최대 행동력 감소",
-    "effect": "최대 행동력 <desc_point>{abe:1823002014:value02:divide100abs}</> 감소"
+    "effect": "최대 행동력 <desc_point>{abe:1823002011:value02:divide100abs}</>"
   },
   "182400001": {
     "name": "차단의 권능",
@@ -43155,7 +43155,7 @@
     "name": "연속 공격 10",
     "type": "Buff",
     "icon": "",
-    "icon_view": true,
+    "icon_view": false,
     "summary": "연속 공격",
     "effect": "연속 공격"
   },
@@ -46717,7 +46717,7 @@
     "icon": "Skill/ICON_GL_SKILL_034",
     "icon_view": true,
     "summary": "대상 공격 시 추가 피해",
-    "effect": "유지 시간 동안 대상 공격 시 추가 피해\n생명력을 {se:1134002811:effect_value14:divide100}%만큼 흡수"
+    "effect": "유지 시간 동안 대상 공격 시 추가 피해\n생명력을 <desc_point>{se:1134002811:effect_value14:divide100}%</>만큼 흡수"
   },
   "113400571": {
     "name": "착취",
@@ -46725,7 +46725,7 @@
     "icon": "Skill/ICON_GL_SKILL_034",
     "icon_view": true,
     "summary": "대상 공격 시 확정 치명 추가 피해",
-    "effect": "유지 시간 동안 대상 공격 시 확정 치명 추가 피해\n생명력을 {se:1134005811:effect_value14:divide100}%만큼 흡수"
+    "effect": "유지 시간 동안 대상 공격 시 확정 치명 추가 피해\n생명력을 <desc_point>{se:1134005811:effect_value14:divide100}%</>만큼 흡수"
   },
   "113800501": {
     "name": "근성",
@@ -46772,8 +46772,8 @@
     "type": "DeBuff",
     "icon": "Skill/ICON_GL_SKILL_039",
     "icon_view": true,
-    "summary": "공격력 감소",
-    "effect": "공격력 {abe:1139005011:value02:divide100abs}% 감소"
+    "summary": "공격력 감소, PVE 피해 내성 감소, PVP 피해 내성 감소",
+    "effect": "공격력 {abe:1139005011:value02:divide100abs}% 감소\nPVE 피해 내성 {abe:1139005012:value02:divide100abs}% 감소\nPVP 피해 내성 {abe:1139005013:value02:divide100abs}% 감소"
   },
   "114000501": {
     "name": "돌격 자세",
@@ -47509,7 +47509,7 @@
     "icon": "Skill/ICON_SO_SKILL_041",
     "icon_view": false,
     "summary": "대미지 피해 무효화, 받는 치유량 증가, 생명력 회복, 행동 불가",
-    "effect": "무적 상태\n받는 치유량 <desc_point>{abe:1541001013:value02:divide100}%</> 증가\n동면 해제 시 최대 생명력의 {se:1541000112:effect_value02:divide100}% 회복\n행동 불가"
+    "effect": "무적 상태\n받는 치유량 <desc_point>{abe:1541001013:value02:divide100}%</> 증가\n동면 해제 시 최대 생명력의 {se:1541000111:effect_value02:divide100}% 회복\n행동 불가"
   },
   "154100501": {
     "name": "동면",
@@ -47517,7 +47517,7 @@
     "icon": "Skill/ICON_SO_SKILL_041",
     "icon_view": true,
     "summary": "대미지 피해 무효화, 받는 치유량 증가, 생명력 회복, 생명력 지속 회복, 행동 불가",
-    "effect": "무적 상태\n받는 치유량 <desc_point>{abe:1541004013:value02:divide100}%</> 증가\n동면 해제 시 최대 생명력의 {se:1541000112:effect_value02:divide100}% 회복\n최대 생명력의 5%만큼 지속 회복\n행동 불가"
+    "effect": "무적 상태\n받는 치유량 <desc_point>{abe:1541004013:value02:divide100}%</> 증가\n동면 해제 시 최대 생명력의 {se:1541000111:effect_value02:divide100}% 회복\n최대 생명력의 5%만큼 지속 회복\n행동 불가"
   },
   "154100551": {
     "name": "동면",
@@ -48285,7 +48285,7 @@
     "icon": "Skill/ICON_CH_SKILL_023",
     "icon_view": true,
     "summary": "최대 행동력 감소",
-    "effect": "최대 행동력 <desc_point>{abe:1823002014:value02:divide100abs}</> 감소"
+    "effect": "최대 행동력 <desc_point>{abe:1823002011:value02:divide100abs}</>"
   },
   "182400501": {
     "name": "차단의 권능",
@@ -49142,5 +49142,77 @@
     "icon_view": true,
     "summary": "모든 속성 피해 증폭 증가",
     "effect": "모든 속성 피해 증폭 <desc_point>{abe:1780001111:value02:divide100}%</> 증가"
+  },
+  "27005031": {
+    "name": "크리스마스의 축복",
+    "type": "Buff",
+    "icon": "Skill/ICON_Event_Christmas_01",
+    "icon_view": true,
+    "summary": "PVE 공격력 증가, PVE 명중 증가",
+    "effect": "PVE 공격력 <desc_point>{abe:270050311:value02}</> 증가\nPVE 명중 <desc_point>{abe:270050312:value02}</> 증가"
+  },
+  "113900401": {
+    "name": "타박상",
+    "type": "DeBuff",
+    "icon": "Skill/ICON_GL_SKILL_039",
+    "icon_view": true,
+    "summary": "공격력 감소, PVE 피해 내성 감소, PVP 피해 내성 감소",
+    "effect": "공격력 {abe:1139004011:value02:divide100abs}% 감소\nPVE 피해 내성 {abe:1139004012:value02:divide100abs}% 감소\nPVP 피해 내성 {abe:1139004013:value02:divide100abs}% 감소"
+  },
+  "143800002": {
+    "name": "보호막",
+    "type": "Buff",
+    "icon": "Skill/ICON_SO_SKILL_026",
+    "icon_view": true,
+    "summary": "보호막 효과",
+    "effect": "최대 생명력의 {abe:1438000021:value04:divide100}% 만큼 보호막 획득"
+  },
+  "150600072": {
+    "name": "화기",
+    "type": "Buff",
+    "icon": "Skill/ICON_SO_SKILL_006",
+    "icon_view": false,
+    "summary": "지옥의 화염 피해량 증가",
+    "effect": "유지 시간 동안 지옥의 화염 피해량 150% 증가"
+  },
+  "150600073": {
+    "name": "화기",
+    "type": "Buff",
+    "icon": "Skill/ICON_SO_SKILL_006",
+    "icon_view": false,
+    "summary": "지옥의 화염 피해량 증가",
+    "effect": "유지 시간 동안 지옥의 화염 피해량 150% 증가"
+  },
+  "162200011": {
+    "name": "저주의 구름",
+    "type": "DeBuff",
+    "icon": "Skill/ICON_EL_SKILL_022",
+    "icon_view": true,
+    "summary": "지속 피해",
+    "effect": "1초 간격으로 지속 피해"
+  },
+  "162200012": {
+    "name": "저주의 구름",
+    "type": "DeBuff",
+    "icon": "Skill/ICON_EL_SKILL_022",
+    "icon_view": true,
+    "summary": "지속 피해, 최대 행동력 감소",
+    "effect": "1초 간격으로 지속 피해\n최대 행동력 {abe:1622000022:value02:divide100abs} 감소"
+  },
+  "167300013": {
+    "name": "정령 강림",
+    "type": "Buff",
+    "icon": "Skill/ICON_EL_SKILL_Passive_003",
+    "icon_view": true,
+    "summary": "소환 시 모든 속성 피해 증폭 증가",
+    "effect": "정령 소환 시 모든 속성 피해 증폭 {abe:1673000131:value02:divide100}% 증가"
+  },
+  "167300014": {
+    "name": "정령 강림",
+    "type": "Buff",
+    "icon": "Skill/ICON_EL_SKILL_Passive_003",
+    "icon_view": true,
+    "summary": "소환 시 모든 속성 피해 증폭 증가",
+    "effect": "정령 소환 시 모든 속성 피해 증폭 {abe:1673000131:value02:divide100}% 증가"
   }
 }

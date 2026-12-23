@@ -68,6 +68,9 @@ public sealed class ShippedBuffValuesSignTests
         Assert.Equal(0.15, OnBoss(catalog, 170700401), 9); // 고통의 연쇄: PVE 피해 내성 15% 감소
         // 위축: 공격력 20% 감소(보스 자신의 딜이라 0) + PVE 피해 내성 10% 감소
         Assert.Equal(0.10, OnBoss(catalog, 121200501), 9);
+        // 타박상(격노 폭발 4·5특화): 클라 141 에서 PVE 피해 내성 10% 감소가 붙었다
+        Assert.Equal(0.10, OnBoss(catalog, 113900401), 9);
+        Assert.Equal(0.10, OnBoss(catalog, 113900501), 9);
     }
 
     [Fact]

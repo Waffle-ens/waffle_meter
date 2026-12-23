@@ -2494,16 +2494,33 @@
    "v": -20
   }
  ],
+ "113900401": [
+  {
+   "s": "DamageRatio",
+   "c": "offense_atk",
+   "v": -20
+  },
+  {
+   "s": "PvEDecreaseDamage",
+   "c": "mitigation",
+   "v": -10
+  },
+  {
+   "s": "PvPDecreaseDamage",
+   "c": "mitigation",
+   "v": -5
+  }
+ ],
  "113900481": [
   {
    "s": "PvEAmplifyDamage",
    "c": "offense_amp",
-   "v": 20
+   "v": 10
   },
   {
    "s": "PvPAmplifyDamage",
    "c": "offense_amp_pvp",
-   "v": 10
+   "v": 5
   }
  ],
  "113900501": [
@@ -2511,6 +2528,16 @@
    "s": "DamageRatio",
    "c": "offense_atk",
    "v": -20
+  },
+  {
+   "s": "PvEDecreaseDamage",
+   "c": "mitigation",
+   "v": -10
+  },
+  {
+   "s": "PvPDecreaseDamage",
+   "c": "mitigation",
+   "v": -5
   }
  ],
  "114000001": [

@@ -41827,5 +41827,590 @@
     "code": 2921798,
     "name": "심연 포식자",
     "boss": false
+  },
+  {
+    "code": 2200255,
+    "name": "폐허 뉴트",
+    "boss": false
+  },
+  {
+    "code": 2200256,
+    "name": "폐허 줄무늬 벌",
+    "boss": false
+  },
+  {
+    "code": 2200257,
+    "name": "힘의 파편",
+    "boss": false
+  },
+  {
+    "code": 2200258,
+    "name": "아리엘 힘의 편린",
+    "boss": false
+  },
+  {
+    "code": 2200259,
+    "name": "마르쿠탄 힘의 편린",
+    "boss": false
+  },
+  {
+    "code": 2200260,
+    "name": "유스티엘 힘의 편린",
+    "boss": false
+  },
+  {
+    "code": 2200261,
+    "name": "데바니온의 정수",
+    "boss": false
+  },
+  {
+    "code": 2200262,
+    "name": "융화되지 않은 잔념",
+    "boss": false
+  },
+  {
+    "code": 2200263,
+    "name": "융화되지 않은 잔념",
+    "boss": false
+  },
+  {
+    "code": 2300292,
+    "name": "공허의 창",
+    "boss": false
+  },
+  {
+    "code": 2300293,
+    "name": "공허의 창",
+    "boss": false
+  },
+  {
+    "code": 2300369,
+    "name": "풀려난 아르모닉스",
+    "boss": true
+  },
+  {
+    "code": 2300373,
+    "name": "잠식된 휘드렐",
+    "boss": true
+  },
+  {
+    "code": 2300374,
+    "name": "잠식된 푸에기온",
+    "boss": true
+  },
+  {
+    "code": 2300375,
+    "name": "운명의 아칸 치유성",
+    "boss": false
+  },
+  {
+    "code": 2300377,
+    "name": "운명의 아칸 호법성",
+    "boss": false
+  },
+  {
+    "code": 2300380,
+    "name": "운명의 아칸 정예병",
+    "boss": false
+  },
+  {
+    "code": 2300381,
+    "name": "운명의 아칸 주시자",
+    "boss": false
+  },
+  {
+    "code": 2300382,
+    "name": "운명의 아칸 감시자",
+    "boss": false
+  },
+  {
+    "code": 2300384,
+    "name": "운명의 아칸 처형자",
+    "boss": false
+  },
+  {
+    "code": 2300387,
+    "name": "공허의 창",
+    "boss": false
+  },
+  {
+    "code": 2300472,
+    "name": "풀려난 아르모닉스",
+    "boss": true
+  },
+  {
+    "code": 2300490,
+    "name": "잠식된 휘드렐",
+    "boss": true
+  },
+  {
+    "code": 2300526,
+    "name": "잠식된 푸에기온",
+    "boss": true
+  },
+  {
+    "code": 2300543,
+    "name": "운명의 아칸 치유성",
+    "boss": false
+  },
+  {
+    "code": 2300591,
+    "name": "운명의 아칸 호법성",
+    "boss": false
+  },
+  {
+    "code": 2300592,
+    "name": "운명의 아칸 정예병",
+    "boss": false
+  },
+  {
+    "code": 2300593,
+    "name": "운명의 아칸 주시자",
+    "boss": false
+  },
+  {
+    "code": 2300594,
+    "name": "운명의 아칸 감시자",
+    "boss": false
+  },
+  {
+    "code": 2300596,
+    "name": "운명의 아칸 처형자",
+    "boss": false
+  },
+  {
+    "code": 2300597,
+    "name": "공허의 창",
+    "boss": false
+  },
+  {
+    "code": 2300668,
+    "name": "풀려난 아르모닉스",
+    "boss": false
+  },
+  {
+    "code": 2300670,
+    "name": "풀려난 아르모닉스",
+    "boss": false
+  },
+  {
+    "code": 2300710,
+    "name": "얼음눈의 키르카",
+    "boss": true
+  },
+  {
+    "code": 2300711,
+    "name": "몰락한 왕 카이락",
+    "boss": true
+  },
+  {
+    "code": 2300712,
+    "name": "광풍의 투르칸",
+    "boss": true
+  },
+  {
+    "code": 2300713,
+    "name": "빙하 토르바",
+    "boss": false
+  },
+  {
+    "code": 2300714,
+    "name": "빙하 플루피",
+    "boss": false
+  },
+  {
+    "code": 2300715,
+    "name": "빙하 칼크겔름",
+    "boss": false
+  },
+  {
+    "code": 2300716,
+    "name": "빙하 돌 정령",
+    "boss": false
+  },
+  {
+    "code": 2300717,
+    "name": "얼음발톱 라이칸 투사",
+    "boss": false
+  },
+  {
+    "code": 2300718,
+    "name": "얼음발톱 라이칸 치료사",
+    "boss": false
+  },
+  {
+    "code": 2300719,
+    "name": "얼음발톱 라이칸 경계병",
+    "boss": false
+  },
+  {
+    "code": 2300720,
+    "name": "얼음발톱 무무 전사",
+    "boss": false
+  },
+  {
+    "code": 2300721,
+    "name": "빙하 자이프",
+    "boss": false
+  },
+  {
+    "code": 2300724,
+    "name": "얼음눈의 키르카",
+    "boss": true
+  },
+  {
+    "code": 2300725,
+    "name": "몰락한 왕 카이락",
+    "boss": true
+  },
+  {
+    "code": 2300726,
+    "name": "광풍의 투르칸",
+    "boss": true
+  },
+  {
+    "code": 2300727,
+    "name": "빙하 토르바",
+    "boss": false
+  },
+  {
+    "code": 2300728,
+    "name": "빙하 플루피",
+    "boss": false
+  },
+  {
+    "code": 2300729,
+    "name": "빙하 칼크겔름",
+    "boss": false
+  },
+  {
+    "code": 2300730,
+    "name": "빙하 돌 정령",
+    "boss": false
+  },
+  {
+    "code": 2300731,
+    "name": "얼음발톱 라이칸 투사",
+    "boss": false
+  },
+  {
+    "code": 2300732,
+    "name": "얼음발톱 라이칸 치료사",
+    "boss": false
+  },
+  {
+    "code": 2300733,
+    "name": "얼음발톱 라이칸 경계병",
+    "boss": false
+  },
+  {
+    "code": 2300734,
+    "name": "얼음발톱 무무 전사",
+    "boss": false
+  },
+  {
+    "code": 2300735,
+    "name": "빙하 자이프",
+    "boss": false
+  },
+  {
+    "code": 2300738,
+    "name": "얼음눈의 키르카",
+    "boss": true
+  },
+  {
+    "code": 2300739,
+    "name": "몰락한 왕 카이락",
+    "boss": true
+  },
+  {
+    "code": 2300740,
+    "name": "광풍의 투르칸",
+    "boss": true
+  },
+  {
+    "code": 2300741,
+    "name": "빙하 토르바",
+    "boss": false
+  },
+  {
+    "code": 2300742,
+    "name": "빙하 플루피",
+    "boss": false
+  },
+  {
+    "code": 2300743,
+    "name": "빙하 칼크겔름",
+    "boss": false
+  },
+  {
+    "code": 2300744,
+    "name": "빙하 돌 정령",
+    "boss": false
+  },
+  {
+    "code": 2300745,
+    "name": "얼음발톱 라이칸 투사",
+    "boss": false
+  },
+  {
+    "code": 2300746,
+    "name": "얼음발톱 라이칸 치료사",
+    "boss": false
+  },
+  {
+    "code": 2300747,
+    "name": "얼음발톱 라이칸 경계병",
+    "boss": false
+  },
+  {
+    "code": 2300748,
+    "name": "얼음발톱 무무 전사",
+    "boss": false
+  },
+  {
+    "code": 2300749,
+    "name": "빙하 자이프",
+    "boss": false
+  },
+  {
+    "code": 2300993,
+    "name": "얼음눈의 키르카",
+    "boss": false
+  },
+  {
+    "code": 2300994,
+    "name": "얼음눈의 키르카",
+    "boss": false
+  },
+  {
+    "code": 2300995,
+    "name": "얼음눈의 키르카",
+    "boss": false
+  },
+  {
+    "code": 2301120,
+    "name": "서릿발",
+    "boss": false
+  },
+  {
+    "code": 2301121,
+    "name": "서릿발",
+    "boss": false
+  },
+  {
+    "code": 2500181,
+    "name": "동굴 이끼 거미",
+    "boss": false
+  },
+  {
+    "code": 2500182,
+    "name": "동굴 이끼 디오나에",
+    "boss": false
+  },
+  {
+    "code": 2500183,
+    "name": "힘의 파편",
+    "boss": false
+  },
+  {
+    "code": 2500184,
+    "name": "아리엘 힘의 편린",
+    "boss": false
+  },
+  {
+    "code": 2500185,
+    "name": "마르쿠탄 힘의 편린",
+    "boss": false
+  },
+  {
+    "code": 2500186,
+    "name": "유스티엘 힘의 편린",
+    "boss": false
+  },
+  {
+    "code": 2500187,
+    "name": "데바니온의 정수",
+    "boss": false
+  },
+  {
+    "code": 2500188,
+    "name": "융화되지 않은 잔념",
+    "boss": false
+  },
+  {
+    "code": 2500189,
+    "name": "융화되지 않은 잔념",
+    "boss": false
+  },
+  {
+    "code": 2921830,
+    "name": "얼음발톱의 깃발",
+    "boss": false
+  },
+  {
+    "code": 2921831,
+    "name": "얼음발톱 라이칸 투사",
+    "boss": false
+  },
+  {
+    "code": 2921832,
+    "name": "얼음발톱 라이칸 경계병",
+    "boss": false
+  },
+  {
+    "code": 2921849,
+    "name": "한빙 결정",
+    "boss": false
+  },
+  {
+    "code": 2980340,
+    "name": "수행관 후기논",
+    "boss": true
+  },
+  {
+    "code": 2980341,
+    "name": "수행관 후기논",
+    "boss": true
+  },
+  {
+    "code": 2980342,
+    "name": "수행관 후기논",
+    "boss": true
+  },
+  {
+    "code": 2980343,
+    "name": "수행관 후기논",
+    "boss": true
+  },
+  {
+    "code": 2980344,
+    "name": "수행관 후기논",
+    "boss": true
+  },
+  {
+    "code": 2980345,
+    "name": "수행관 후기논",
+    "boss": true
+  },
+  {
+    "code": 2980346,
+    "name": "수행관 후기논",
+    "boss": true
+  },
+  {
+    "code": 2980347,
+    "name": "수행관 후기논",
+    "boss": true
+  },
+  {
+    "code": 2980348,
+    "name": "수행관 후기논",
+    "boss": true
+  },
+  {
+    "code": 2980349,
+    "name": "수행관 후기논",
+    "boss": true
+  },
+  {
+    "code": 2980350,
+    "name": "심연의 클로리스",
+    "boss": true
+  },
+  {
+    "code": 2980351,
+    "name": "심연의 클로리스",
+    "boss": true
+  },
+  {
+    "code": 2980352,
+    "name": "심연의 클로리스",
+    "boss": true
+  },
+  {
+    "code": 2980353,
+    "name": "심연의 클로리스",
+    "boss": true
+  },
+  {
+    "code": 2980354,
+    "name": "심연의 클로리스",
+    "boss": true
+  },
+  {
+    "code": 2980355,
+    "name": "심연의 클로리스",
+    "boss": true
+  },
+  {
+    "code": 2980356,
+    "name": "심연의 클로리스",
+    "boss": true
+  },
+  {
+    "code": 2980357,
+    "name": "심연의 클로리스",
+    "boss": true
+  },
+  {
+    "code": 2980358,
+    "name": "심연의 클로리스",
+    "boss": true
+  },
+  {
+    "code": 2980359,
+    "name": "심연의 클로리스",
+    "boss": true
+  },
+  {
+    "code": 2980360,
+    "name": "잊힌 영광의 아르마엘",
+    "boss": true
+  },
+  {
+    "code": 2980361,
+    "name": "잊힌 영광의 아르마엘",
+    "boss": true
+  },
+  {
+    "code": 2980362,
+    "name": "잊힌 영광의 아르마엘",
+    "boss": true
+  },
+  {
+    "code": 2980363,
+    "name": "잊힌 영광의 아르마엘",
+    "boss": true
+  },
+  {
+    "code": 2980364,
+    "name": "잊힌 영광의 아르마엘",
+    "boss": true
+  },
+  {
+    "code": 2980365,
+    "name": "잊힌 영광의 아르마엘",
+    "boss": true
+  },
+  {
+    "code": 2980366,
+    "name": "잊힌 영광의 아르마엘",
+    "boss": true
+  },
+  {
+    "code": 2980367,
+    "name": "잊힌 영광의 아르마엘",
+    "boss": true
+  },
+  {
+    "code": 2980368,
+    "name": "잊힌 영광의 아르마엘",
+    "boss": true
+  },
+  {
+    "code": 2980369,
+    "name": "잊힌 영광의 아르마엘",
+    "boss": true
   }
 ]

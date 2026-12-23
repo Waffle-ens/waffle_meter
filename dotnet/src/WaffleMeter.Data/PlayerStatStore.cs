@@ -23,6 +23,17 @@ public sealed record PlayerStatSheet(
     /// <summary>A basis-point stat as a percentage (6613 → 66.13), or null when absent.</summary>
     public double? Percent(int statId) => Raw(statId) is { } v ? v / 100.0 : null;
 
+    /// <summary>한 방향으로 칠 때의 방향 피해 증폭(%) = 그 방향 증폭 + 전후방 통합 증폭. 둘 다 없으면 null.
+    /// <para>통합 스탯은 id 가 확정되기 전(<see cref="PlayerStatIds.FrontBackIdsConfirmed"/>)에는 더하지 않는다.
+    /// ⚠️ 합산식 자체도 추정이다 — 게임 데이터에 식이 없다.</para></summary>
+    public double? DirectionalAmplifyPercent(bool back) => SumDirectional(
+        Percent(back ? PlayerStatIds.BackDamageAmplifyPercent : PlayerStatIds.FrontDamageAmplifyPercent),
+        PlayerStatIds.FrontBackIdsConfirmed ? Percent(PlayerStatIds.FrontBackDamageAmplifyPercent) : null);
+
+    /// <summary>방향 증폭과 통합 증폭의 합. 한쪽만 있으면 그 값, 둘 다 없으면 null.</summary>
+    public static double? SumDirectional(double? directional, double? combined) =>
+        directional is null && combined is null ? null : (directional ?? 0.0) + (combined ?? 0.0);
+
     /// <summary>
     /// 인게임 스탯창의 <b>공격력</b>.
     /// <code>(기본 공격력 + 추가 공격력 + (무기 최소 + 무기 최대)/2) × (1 + 공격력 증가율)</code>
@@ -79,7 +90,7 @@ public sealed record PlayerStatSheet(
             ctx = ctx with { CritAmpPercent = critAmp };
         }
 
-        if (Percent(PlayerStatIds.FrontDamageAmplifyPercent) is { } frontAmp)
+        if (DirectionalAmplifyPercent(back: false) is { } frontAmp)
         {
             ctx = ctx with { FrontAmpPercent = frontAmp };
         }
