@@ -289,6 +289,64 @@ public sealed class ShippedEncounterCatalogTests
         Assert.Equal(boss, info.Value.BossName);
     }
 
+    /// <summary>2026-12-23 패치(클라 141)의 원정·초월. 서리바람 협곡은 주 보스 키르카가 <b>마지막</b>이고 코드 번호는
+    /// 가장 작다.</summary>
+    [Theory]
+    [InlineData(2300373, "공허의 아르카니스", "보통", "잠식된 휘드렐", 1, 600182)]
+    [InlineData(2300369, "공허의 아르카니스", "보통", "풀려난 아르모닉스", 2, 600182)]
+    [InlineData(2300490, "공허의 아르카니스", "어려움", "잠식된 휘드렐", 1, 600183)]
+    [InlineData(2300472, "공허의 아르카니스", "어려움", "풀려난 아르모닉스", 2, 600183)]
+    [InlineData(2300711, "서리바람 협곡", "1단계", "몰락한 왕 카이락", 1, 610090)]
+    [InlineData(2300712, "서리바람 협곡", "1단계", "광풍의 투르칸", 2, 610090)]
+    [InlineData(2300710, "서리바람 협곡", "1단계", "얼음눈의 키르카", 3, 610090)]
+    [InlineData(2300725, "서리바람 협곡", "2단계", "몰락한 왕 카이락", 1, 610091)]
+    [InlineData(2300726, "서리바람 협곡", "2단계", "광풍의 투르칸", 2, 610091)]
+    [InlineData(2300724, "서리바람 협곡", "2단계", "얼음눈의 키르카", 3, 610091)]
+    [InlineData(2300739, "서리바람 협곡", "3단계", "몰락한 왕 카이락", 1, 610092)]
+    [InlineData(2300740, "서리바람 협곡", "3단계", "광풍의 투르칸", 2, 610092)]
+    [InlineData(2300738, "서리바람 협곡", "3단계", "얼음눈의 키르카", 3, 610092)]
+    public void The_2026_12_23_dungeons_are_catalogued(
+        int mobCode, string dungeon, string variant, string boss, int bossIndex, int dungeonId)
+    {
+        EncounterInfo? info = Shipped().Lookup(mobCode);
+
+        Assert.NotNull(info);
+        Assert.Equal(dungeon, info!.Value.DungeonName);
+        Assert.Equal(variant, info.Value.VariantLabel);
+        Assert.Equal(boss, info.Value.BossName);
+        Assert.Equal(bossIndex, info.Value.BossIndex);
+        Assert.Equal(dungeonId, info.Value.DungeonId);
+        Assert.Equal(boss, ShippedMobs()[mobCode].Name);
+    }
+
+    /// <summary>같은 패치의 악몽 3종은 레벨마다 코드가 하나씩(10레벨)이다. 미터 표시용이라 업로드 대상은 아니다.</summary>
+    [Theory]
+    [InlineData(2980340, "수행관 후기논")]
+    [InlineData(2980350, "심연의 클로리스")]
+    [InlineData(2980360, "잊힌 영광의 아르마엘")]
+    public void The_2026_12_23_nightmares_are_named_but_not_uploaded(int firstCode, string name)
+    {
+        EncounterCatalog catalog = Shipped();
+        Dictionary<int, Mob> mobs = ShippedMobs();
+
+        for (int code = firstCode; code < firstCode + 10; code++)
+        {
+            Assert.Equal(name, mobs[code].Name);
+            Assert.True(mobs[code].Boss);
+            Assert.False(catalog.IsSupported(code));
+        }
+    }
+
+    /// <summary>보스와 이름이 같은 등장 연출용 정예. 보스로 표시되면 연출이 전투를 연다.</summary>
+    [Theory]
+    [InlineData(2300668)]
+    [InlineData(2300670)]
+    [InlineData(2300993)]
+    [InlineData(2300994)]
+    [InlineData(2300995)]
+    public void Cutscene_copies_of_the_2026_12_23_bosses_never_open_a_battle(int code) =>
+        Assert.False(ShippedMobs()[code].Boss);
+
     /// <summary>비탄의 설원 (2026-09-09 패치) — the 성역 raid added with client VersionInfo 107. Same sourcing as
     /// the 2026-08-12 pair: every code is a <c>NpcSubType::HeroMonster</c> out of the map's own
     /// <c>MapData.SpawnInfoList</c> (FrozenLament_03/02/01 = dungeonId 620027/620026/620025).

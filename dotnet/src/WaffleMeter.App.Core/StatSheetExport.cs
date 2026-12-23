@@ -188,10 +188,11 @@ public static class StatSheetExport
         bool preferBack = measured?.PreferBack
             ?? (sheet.Percent(PlayerStatIds.BackDamageAmplifyPercent) ?? 0)
                >= (sheet.Percent(PlayerStatIds.FrontDamageAmplifyPercent) ?? 0);
-        int directionalId = preferBack
-            ? PlayerStatIds.BackDamageAmplifyPercent
-            : PlayerStatIds.FrontDamageAmplifyPercent;
-        Pct("da", directionalId);
+        if (sheet.DirectionalAmplifyPercent(preferBack) is { } directional)
+        {
+            query.Add($"da={directional.ToString("0.##", Inv)}");
+        }
+
         query.Add(preferBack ? "di=b" : "di=f");
 
         if (measured is { } m)
@@ -287,6 +288,11 @@ public static class StatSheetExport
                 PlayerStatIds.AdditionalHitAccuracyPercent,
                 PlayerStatIds.FrontDamageAmplifyPercent, PlayerStatIds.BackDamageAmplifyPercent,
                 PlayerStatIds.Destruction, PlayerStatIds.Might),
+
+            // 전방·후방 줄은 위에 그대로 남는다 — 아르카나·날개·타이틀이 계속 그쪽을 쓴다. 증폭은 id 가 확정되면
+            // 위 두 방향에 더해져 넘어간다(PlayerStatSheet.DirectionalAmplifyPercent).
+            Group("전후방 통합 스탯",
+                PlayerStatIds.FrontBackDamageAmplifyPercent, PlayerStatIds.FrontBackDamageResistPercent),
 
             // 위 '공격력' 한 줄이 어떻게 나왔는지. 계산기가 최소/최대 공격력을 직접 받게 되면 이 항들도
             // 그대로 넘어간다(웹 핸드오프 §11-1).

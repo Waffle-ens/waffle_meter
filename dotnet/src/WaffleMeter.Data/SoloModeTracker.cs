@@ -24,13 +24,15 @@ public sealed class SoloModeTracker
     /// 않다(아티팩트 어보노멀은 로딩 0.3초 뒤에 왔다). 넉넉히 잡되, 한 런(수 분)보다는 짧게.</summary>
     public const long EntryToleranceMs = 60_000;
 
-    /// <summary>1인 모드가 허용된 dungeonId 15개 — 클라 134 Dungeon 표의 <c>New134_Dungeon_53</c> = True 행.
-    /// 원정 보통·어려움 11행 + 초월 가라앉은 생명의 신전 v2 1~4단계. 같은 던전의 쉬움·시련, 성역은 없다.
+    /// <summary>1인 모드가 허용된 dungeonId 20개 — 클라 141 Dungeon 표의 <c>New134_Dungeon_53</c> = True 행.
+    /// 원정 보통·어려움 13행 + 초월 가라앉은 생명의 신전 v2 1~4단계 + 노이란의 숨겨진 유산 1~3단계.
+    /// 같은 던전의 쉬움·시련, 성역, 서리바람 협곡은 없다.
     /// <para>⚠️ 패치로 대상이 늘면 여기 <b>추가</b>한다.</para></summary>
     public static readonly IReadOnlySet<int> EligibleDungeonIds = new HashSet<int>
     {
         600012, 600022, 600032, 600122, 600142, 600152, 600153, 600162, 600163, 600192, 600193,
         610014, 610015, 610016, 610017,
+        600182, 600183, 610030, 610032, 610033, // 2026-12-23 (클라 141)
     };
 
     private readonly object _gate = new();

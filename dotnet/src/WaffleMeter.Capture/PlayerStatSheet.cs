@@ -111,6 +111,19 @@ public static class PlayerStatIds
     public const int FrontDamageResistPercent = 590;         // 전방 피해 내성
     public const int FrontCriticalResist = 592;              // 전방 치명타 저항
 
+    // ---- 전후방 통합 (2026-12-23 패치) ----
+    // 종족 이해도·마석·영석의 전방/후방 증폭·내성이 이 두 스탯으로 합쳐졌다. 아르카나·날개·타이틀·버프는
+    // 여전히 전방/후방(589·102·590·103)을 쓰므로 네 줄은 그대로 둔다.
+    // ⚠️ <b>id 는 추정이다.</b> 1.0.50 usmap EStat 의 끝(602 = Max) 앞에 새 이름 4개가 차례로 붙었다고 본 값이고
+    // 라이브 패킷으로 확인하지 않았다. 확인 전에는 FrontBackIdsConfirmed 를 켜지 말 것.
+    public const int FrontBackDamageAmplifyPercent = 604;    // 전후방 피해 증폭 (추정)
+    public const int FrontBackDamageResistPercent = 605;     // 전후방 피해 내성 (추정)
+
+    /// <summary>위 두 id 를 인게임 스탯창과 대조해 확정했는가. false 인 동안은 '내 스탯'에 "(확인 필요)"를 달아
+    /// 보여 주기만 하고 계산(계산기 링크·버프 이득 기준선)에는 넣지 않는다 — id 가 틀렸다면 엉뚱한 스탯을
+    /// 방향 증폭으로 더하게 된다. 확정하면 true 로 바꾼다.</summary>
+    public static bool FrontBackIdsConfirmed => false;
+
     /// <summary>쿨타임 감소는 두 id의 합이고, 표시할 때 <b>부호를 뒤집는다</b> — 서버는 "감소량"을 양수로
     /// 싣지만 사람이 읽는 쪽에서는 −14% 가 자연스럽다.</summary>
     public const int CooldownBasePercent = 215;
@@ -186,6 +199,8 @@ public static class PlayerStatIds
         FrontDefense => "전방 방어력",
         FrontDamageResistPercent => "전방 피해 내성",
         FrontCriticalResist => "전방 치명타 저항",
+        FrontBackDamageAmplifyPercent => FrontBackIdsConfirmed ? "전후방 피해 증폭" : "전후방 피해 증폭 (확인 필요)",
+        FrontBackDamageResistPercent => FrontBackIdsConfirmed ? "전후방 피해 내성" : "전후방 피해 내성 (확인 필요)",
         _ => null,
     };
 
@@ -198,5 +213,6 @@ public static class PlayerStatIds
         or BackDamageAmplifyPercent or CooldownBasePercent or CooldownBonusPercent
         or CriticalDamageResistPercent or DamageResistPercent or WeaponDamageResistPercent
         or BackDamageResistPercent or AdditionalHitResistPercent or IronWallPercent
-        or IronWallPenetrationPercent or FrontDamageResistPercent or AttributeAmplifyAllPercent;
+        or IronWallPenetrationPercent or FrontDamageResistPercent or AttributeAmplifyAllPercent
+        or FrontBackDamageAmplifyPercent or FrontBackDamageResistPercent;
 }

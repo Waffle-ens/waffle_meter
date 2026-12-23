@@ -1090,6 +1090,57 @@
    ]
   },
   {
+   "key": "expedition-void-arkanis",
+   "category": "원정",
+   "categoryOrd": 1,
+   "name": "공허의 아르카니스",
+   "variantType": "difficulty",
+   "bosses": [
+    {
+     "index": 1,
+     "name": "잠식된 휘드렐"
+    },
+    {
+     "index": 2,
+     "name": "풀려난 아르모닉스"
+    }
+   ],
+   "variants": [
+    {
+     "label": "보통",
+     "dungeonId": 600182,
+     "difficulty": "보통",
+     "stage": null,
+     "mobs": [
+      [
+       2300373,
+       1
+      ],
+      [
+       2300369,
+       2
+      ]
+     ]
+    },
+    {
+     "label": "어려움",
+     "dungeonId": 600183,
+     "difficulty": "어려움",
+     "stage": null,
+     "mobs": [
+      [
+       2300490,
+       1
+      ],
+      [
+       2300472,
+       2
+      ]
+     ]
+    }
+   ]
+  },
+  {
    "key": "transcend-deus-research-base",
    "category": "초월",
    "categoryOrd": 2,
@@ -1736,6 +1787,89 @@
       ],
       [
        2300924,
+       3
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "transcend-frost-valley",
+   "category": "초월",
+   "categoryOrd": 2,
+   "name": "서리바람 협곡",
+   "variantType": "stage",
+   "bosses": [
+    {
+     "index": 1,
+     "name": "몰락한 왕 카이락"
+    },
+    {
+     "index": 2,
+     "name": "광풍의 투르칸"
+    },
+    {
+     "index": 3,
+     "name": "얼음눈의 키르카"
+    }
+   ],
+   "variants": [
+    {
+     "label": "1단계",
+     "dungeonId": 610090,
+     "difficulty": null,
+     "stage": "1",
+     "mobs": [
+      [
+       2300711,
+       1
+      ],
+      [
+       2300712,
+       2
+      ],
+      [
+       2300710,
+       3
+      ]
+     ]
+    },
+    {
+     "label": "2단계",
+     "dungeonId": 610091,
+     "difficulty": null,
+     "stage": "2",
+     "mobs": [
+      [
+       2300725,
+       1
+      ],
+      [
+       2300726,
+       2
+      ],
+      [
+       2300724,
+       3
+      ]
+     ]
+    },
+    {
+     "label": "3단계",
+     "dungeonId": 610092,
+     "difficulty": null,
+     "stage": "3",
+     "mobs": [
+      [
+       2300739,
+       1
+      ],
+      [
+       2300740,
+       2
+      ],
+      [
+       2300738,
        3
       ]
      ]

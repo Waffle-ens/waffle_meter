@@ -116,6 +116,6 @@ public sealed class SoloModeTrackerTests
     }
 
     [Fact]
-    public void All_fifteen_eligible_dungeons_are_listed() =>
-        Assert.Equal(15, SoloModeTracker.EligibleDungeonIds.Count);
+    public void All_twenty_eligible_dungeons_are_listed() =>
+        Assert.Equal(20, SoloModeTracker.EligibleDungeonIds.Count);
 }
