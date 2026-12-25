@@ -560,6 +560,8 @@
                                     </Border>
                                     <!-- MeterRowPanel은 이름·서버, 전투력, 티어, 피해·기여도 순으로 실제 폭을 잰다. -->
                                     <controls:MeterRowPanel Grid.Column="3" x:Name="Metrics" VerticalAlignment="Center" Margin="0,0,4,0"
+                                                            Row="{Binding}"
+                                                            RowLayout="{Binding DataContext.Layout, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                             TextElement.FontSize="{Binding DataContext.Layout.NameFontSize, RelativeSource={RelativeSource AncestorType=UserControl}}">
                                         <Grid x:Name="Identity" VerticalAlignment="Center" HorizontalAlignment="Left">
                                             <Grid.ColumnDefinitions>

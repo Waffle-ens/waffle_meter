@@ -10,8 +10,56 @@ public sealed class MeterRowPanel : Panel
 {
     private const double PowerGap = 11;
     private const double Gap = 4;
+    private const string GuaranteedName = "가나다라마바"; // 한글 여섯 글자까지는 스크롤 없이 보인다.
     private Rect _identity, _power, _tier, _values;
     private double _identityScale;
+    private (FontFamily Family, FontWeight Weight, double Size, double Width) _guaranteed;
+
+    // 행 컨테이너는 재사용된다. 앞사람의 좁은 폭으로 제약된 자식은 이름이 길어져도 DesiredSize가 그대로라
+    // 부모에 알리지 않는다. 그래서 행이나 레이아웃이 바뀌면 패널이 직접 자연 폭부터 다시 잰다.
+    public static readonly DependencyProperty RowProperty = DependencyProperty.Register(
+        nameof(Row), typeof(object), typeof(MeterRowPanel),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure, OnContentChanged));
+
+    public static readonly DependencyProperty RowLayoutProperty = DependencyProperty.Register(
+        nameof(RowLayout), typeof(object), typeof(MeterRowPanel),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure, OnContentChanged));
+
+    public object? Row
+    {
+        get => GetValue(RowProperty);
+        set => SetValue(RowProperty, value);
+    }
+
+    public object? RowLayout
+    {
+        get => GetValue(RowLayoutProperty);
+        set => SetValue(RowLayoutProperty, value);
+    }
+
+    private static void OnContentChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        // Viewbox는 내용을 늘 무한 폭으로 재므로, 안쪽 묶음을 직접 무효화해야 새 전투력 글자가 반영된다.
+        foreach (UIElement child in ((MeterRowPanel)d).InternalChildren)
+        {
+            if (child is Viewbox { Child: { } content }) content.InvalidateMeasure();
+        }
+    }
+
+    /// <summary>실제 닉네임 글꼴로 잰 한글 여섯 글자의 폭.</summary>
+    private double GuaranteedNameWidth(TextBlock name)
+    {
+        if (!Equals(_guaranteed.Family, name.FontFamily) || _guaranteed.Weight != name.FontWeight || _guaranteed.Size != name.FontSize)
+        {
+            var probe = new TextBlock
+            {
+                Text = GuaranteedName, FontFamily = name.FontFamily, FontWeight = name.FontWeight, FontSize = name.FontSize,
+            };
+            probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            _guaranteed = (name.FontFamily, name.FontWeight, name.FontSize, Math.Ceiling(probe.DesiredSize.Width));
+        }
+        return _guaranteed.Width;
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -39,10 +87,11 @@ public sealed class MeterRowPanel : Panel
             ? Math.Min(width - valuesWidth - badgeWidth - Gap, Math.Round(width * 0.515 - badgeWidth / 2))
             : width - valuesWidth;
         // 무대에서는 이름 크기는 고정이지만 서버와 전투력은 행 높이를 따른다.
-        // 문자열 길이와 무관하게 서버 옆에 최소 세 글자 분량이 있어야 한 줄을 쓴다.
+        // 문자열 길이와 무관하게 서버 옆에 한글 여섯 글자 폭이 있어야 한 줄을 쓴다.
         double fontSize = TextElement.GetFontSize(this);
-        double serverWidth = identity is Grid { Children.Count: 2 } group ? group.Children[1].DesiredSize.Width : 0;
-        double minIdentity = serverWidth + 3 * fontSize;
+        double minIdentity = identity is Grid { Children: [NicknameMarquee { Child: TextBlock name }, var server] }
+            ? Math.Ceiling(server.DesiredSize.Width) + GuaranteedNameWidth(name)
+            : 6 * fontSize;
         double minPowerWidth = Math.Ceiling(powerWidth * 0.9);
         double powerSpace = powerWidth > 0 ? minPowerWidth + Gap : 0;
         _identityScale = 1;
@@ -75,7 +124,7 @@ public sealed class MeterRowPanel : Panel
         // 아주 좁을 때는 배지도 다음 줄로 내려 이름에 한 줄 전체 폭을 준다.
         bool extraLine = badgeWidth > 0 && width < Math.Max(180, minIdentity + Gap + badgeWidth);
         double nameSpace = extraLine || badgeWidth == 0 ? width : Math.Max(0, width - badgeWidth - Gap);
-        // 최소 폭 분리창 + 최대 배율에서도 한 글자보다 작은 창으로 스크롤하지 않도록
+        // 최소 폭 분리창 + 최대 배율에서도 여섯 글자가 잘리지 않도록
         // 이 경우만 이름과 서버를 함께 축소한다. 축척은 이름 길이에 의존하지 않는다.
         double identityWidth = Math.Max(nameSpace, minIdentity);
         _identityScale = nameSpace / identityWidth;
