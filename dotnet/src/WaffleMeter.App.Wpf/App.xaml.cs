@@ -157,10 +157,9 @@ public partial class App : Application
     private int _lastConsentBackfillId; // executor uid whose name was last persisted into its consent record
     private string? _lastConsentSyncHash; // identity whose consent was last re-read from the server (once per character)
 
-    /// <summary>identityHash → career tier rank, as the server reported it. Written on the upload worker thread
-    /// (the receipt carries the uploader's tier) and read on the UI thread every report tick, hence concurrent.
-    /// A character absent here still gets a 이번 전투 등급 computed locally.</summary>
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _careerTiers = new(StringComparer.Ordinal);
+    /// <summary>(캐릭터, 던전, 난이도) → 서버가 매긴 이번 주 던전 등급. 업로드 워커 스레드가 쓰고(응답에 업로더의
+    /// 등급이 실려 온다) UI 스레드가 매 틱 읽는다. 푸터 칩 전용이다 — 미터 행은 언제나 이번 전투 등급을 그린다.</summary>
+    private readonly DungeonStandingStore _dungeonStandings = new();
     private UpdateToast? _updateToast;
     private UpdateToastViewModel? _updateToastVm;
     private AlarmToast? _alarmToast;
@@ -272,20 +271,22 @@ public partial class App : Application
         LoadPosition(services.Props, window);
         // The meter auto-sizes its HEIGHT to the row count (SizeToContent=Height) so no scrollbar appears;
         // only WIDTH is user-resizable + persisted.
-        // The upload receipt carries the uploader character's career tier — the only place a standing enters the
-        // meter, and it costs no extra request.
-        services.UploadQueue.TierReceived = (hash, tier) => _careerTiers[hash] = tier.TierRank;
+        // The upload receipt carries the uploader character's weekly standing in THAT battle's dungeon — the only
+        // place a standing enters the meter, and it costs no extra request.
+        // 🔑 scope(던전·난이도)까지 같이 기억한다. 등급만 캐릭터 단위로 들고 있으면 직전 던전의 등급이 다음
+        // 던전의 전투 위에 그대로 붙는다.
+        services.UploadQueue.TierReceived = (hash, tier) =>
+            _dungeonStandings.Record(hash, tier.Scope, tier.TierRank, tier.TopPercent, tier.Battles);
 
         // 던전 티어는 표시 중인 리포트에서 파생시킨다 — 라이브든 저장 전투든 같은 함수를 탄다. 순수 로컬 계산이라
         // (받아둔 분포에 그 전투의 dps를 대입할 뿐) 네트워크를 타지 않는다.
         //
-        // 저장 전투에는 커리어 티어를 얹지 않는다. 커리어 티어는 "지금 이 캐릭터의 성적"이라, 지난 전투 화면에
-        // 오늘의 등급을 섞으면 칩이 '실버 · 상위 12.3%'처럼 서로 다른 시점을 한 줄에 붙여 말하게 된다. 기록 화면은
-        // 전부 그 전투 기준이다.
+        // 저장 전투에는 주간 던전 등급을 얹지 않는다. 그건 "지금 이 캐릭터의 성적"이라 지난 전투 화면의 푸터에
+        // 오늘의 등급이 뜨게 된다. 기록 화면은 전부 그 전투 기준이다.
         viewModel.TierResolver = report => TierEvaluator.Evaluate(
             report,
             services.Tier.Artifact,
-            _viewingHistory ? null : _careerTiers,
+            _viewingHistory ? null : _dungeonStandings,
             u => StatsIdentity.CharacterIdentityHash(u.Server, u.Nickname),
             // 시련은 난이도가 mobCode에 안 실려서 아티팩트의 몹 맵으로는 좌표가 안 나온다. 어픽스로 읽은
             // 값을 넘겨주면 아티팩트의 trial gate가 "이 난이도가 맞을 때만" 좌표를 내준다.
@@ -1542,7 +1543,7 @@ public partial class App : Application
         string name = source.Contributors.FirstOrDefault(c => c.Id == uid)?.Nickname ?? uid.ToString();
 
         // 티어 줄은 미터가 쓰는 것과 **같은** resolver 로 뽑는다. 상세창이 자체 Evaluate 를 구성하면 인자가
-        // 갈라져(기록 재생에서 커리어 티어를 빼는 결정, 시련 어픽스 게이트) 미터와 다른 숫자를 낼 수 있다.
+        // 갈라져(기록 재생에서 주간 던전 등급을 빼는 결정, 시련 어픽스 게이트) 미터와 다른 숫자를 낼 수 있다.
         // 게이트는 마스터 두 개만 본다 — tier.showOthers 는 "미터 행", tier.showSelfChip 은 "미터 아래
         // 전투 시간 옆"을 문구가 명시적으로 지목하므로 상세창에 재사용하면 두 설명이 거짓이 된다.
         Func<DpsReport, TierDetailLine> tierLineOf = rep =>

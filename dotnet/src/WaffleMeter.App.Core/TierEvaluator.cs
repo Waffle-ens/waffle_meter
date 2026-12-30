@@ -3,28 +3,31 @@
 namespace WaffleMeter.App.Core;
 
 /// <summary>What the tier layer knows about one visible row.
-/// <para><paramref name="TierRank"/> 1..8. When <paramref name="IsCareer"/> is true it is the character's
-/// server-computed career tier; otherwise it is derived from THIS fight's percentile and must be worded as
-/// 이번 전투 등급, never as a standing.</para>
+/// <para><paramref name="TierRank"/> 1..8 is <b>이번 전투 등급</b> — always derived from
+/// <paramref name="BattleTopPercent"/>, so the badge colour and the number beside it can never disagree. 0 when
+/// this fight has no percentile; such a row is only present because <paramref name="Dungeon"/> is known.</para>
 /// <para><paramref name="BattleTopPercent"/> is this fight's locally computed percentile, null when the cohort
 /// shipped no distribution row (표본 부족) — the caller renders nothing rather than guessing.</para>
 /// <para><paramref name="ComparisonBasis"/> names the pool that percentile was measured against ("전체 전투력
 /// 기준" / "전투력 700k–750k 미만 기준"). It travels WITH the number because the two are meaningless apart:
 /// the same "상위 3%" means one thing against comparable gear and another against everyone, and nothing in the
-/// figure itself distinguishes them. Null exactly when there is no percentile to qualify.</para></summary>
+/// figure itself distinguishes them. Null exactly when there is no percentile to qualify.</para>
+/// <para><paramref name="Dungeon"/> is the character's server-computed weekly standing in THIS fight's dungeon
+/// and difficulty, when one has been received. It is a different measurement from the fight's percentile and is
+/// never folded into <paramref name="TierRank"/> — doing so is what printed "챌린저 · 상위 48.2%".</para></summary>
 public readonly record struct RowTier(
     int TierRank,
     double? BattleTopPercent,
     string? DungeonLabel = null,
-    bool IsCareer = false,
-    string? ComparisonBasis = null);
+    string? ComparisonBasis = null,
+    DungeonStanding? Dungeon = null);
 
 /// <summary>
 /// Turns a live/finished report into per-row tier state, entirely locally.
 /// <para>The live percentile for EVERY row — self and party members alike — is computed here from the
 /// downloaded distribution artifact: that row's dps against its own class cohort. It costs no request and
-/// discloses nothing beyond the combat packets the row already renders. Only the career tier (a standing over
-/// weeks) comes from the server, and only for characters that consented.</para>
+/// discloses nothing beyond the combat packets the row already renders. Only the dungeon standing (a weekly
+/// record in one dungeon) comes from the server, and only for characters that consented.</para>
 /// </summary>
 public static class TierEvaluator
 {
@@ -41,8 +44,9 @@ public static class TierEvaluator
     /// <summary>
     /// Build the uid → tier map for a report.
     /// </summary>
-    /// <param name="careerTiers">Server-supplied career tiers keyed by identity hash (self from the upload
-    /// response, others from a consent-gated batch lookup). Rows missing here still get a 이번 전투 등급.</param>
+    /// <param name="standings">Server-supplied weekly dungeon standings (the uploader's own, from upload
+    /// receipts). Looked up by THIS fight's dungeon and difficulty, so a standing earned elsewhere never lands
+    /// on this fight. Null for a saved battle — a record screen describes that battle only.</param>
     /// <param name="identityHashOf">Resolves a row's identity hash; returns null when the character is not
     /// identified yet (a bare mid-join actor), in which case only the local percentile applies.</param>
     /// <param name="trial">The 시련 affixes this run was observed at, if any. Only the trial needs them: its
@@ -52,7 +56,7 @@ public static class TierEvaluator
     public static Dictionary<int, RowTier> Evaluate(
         DpsReport report,
         TierArtifact? artifact,
-        IReadOnlyDictionary<string, int>? careerTiers = null,
+        DungeonStandingStore? standings = null,
         Func<User, string?>? identityHashOf = null,
         TrialDifficulty trial = default)
     {
@@ -116,19 +120,21 @@ public static class TierEvaluator
                 : null;
             double? battlePercent = evaluation?.TopPercent;
 
-            string? hash = identityHashOf?.Invoke(user);
-            bool hasCareer = hash != null && careerTiers != null && careerTiers.TryGetValue(hash, out int careerRank);
-            int rank = hasCareer
-                ? careerTiers![hash!]
-                : battlePercent is double bp ? TierLadder.TierRankOf(bp) : 0;
+            // 행의 등급은 언제나 이번 전투의 백분위에서 나온다. 서버의 던전 등급은 옆에 따로 실어 보낸다 —
+            // 그 등급으로 행을 칠하면 색은 주간 성적, 숫자는 이번 전투가 돼 둘이 어긋난다.
+            int rank = battlePercent is double bp ? TierLadder.TierRankOf(bp) : 0;
 
-            if (rank <= 0)
+            DungeonStanding? standing = standings != null && identityHashOf?.Invoke(user) is { } hash
+                ? standings.Find(hash, placement.DungeonOrd, placement.VariantOrd)
+                : null;
+
+            if (rank <= 0 && standing is null)
             {
-                continue; // neither a standing nor a measurable fight — render nothing
+                continue; // neither a measurable fight nor a standing in this dungeon — render nothing
             }
 
             result[user.Id] = new RowTier(
-                rank, battlePercent, dungeonLabel, hasCareer, evaluation?.ComparisonBasis);
+                rank, battlePercent, dungeonLabel, evaluation?.ComparisonBasis, standing);
         }
 
         return result;

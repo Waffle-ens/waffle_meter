@@ -3071,15 +3071,16 @@ internal static class Program
         const string whole = "전체 전투력 기준";
         return new Dictionary<int, RowTier>
         {
-            [1] = new RowTier(1, 0.7, dungeon, false, band),    // 챌린저
-            [2] = new RowTier(2, 3.2, dungeon, false, band),    // 마스터
-            [3] = new RowTier(3, 8.4, dungeon, false, whole),   // 다이아
-            [4] = new RowTier(4, 22.6, dungeon, false, whole),  // 플래티넘
-            [5] = new RowTier(5, 41.3, dungeon, false, whole),  // 골드
-            [6] = new RowTier(6, 63.8, dungeon, false, whole),  // 실버
-            [7] = new RowTier(7, 84.1, dungeon, false, whole),  // 브론즈
-            // Career tier known but THIS fight's cohort shipped no distribution row — the chip collapses
-            // rather than inventing a number, and carries no basis. Worth seeing in the preview.
+            [1] = new RowTier(1, 0.7, dungeon, band),    // 챌린저
+            [2] = new RowTier(2, 3.2, dungeon, band),    // 마스터
+            [3] = new RowTier(3, 8.4, dungeon, whole),   // 다이아
+            [4] = new RowTier(4, 22.6, dungeon, whole),  // 플래티넘
+            [5] = new RowTier(5, 41.3, dungeon, whole),  // 골드
+            [6] = new RowTier(6, 63.8, dungeon, whole),  // 실버
+            [7] = new RowTier(7, 84.1, dungeon, whole),  // 브론즈
+            // A rank with no percentile — the chip collapses rather than inventing a number, and carries no
+            // basis. The evaluator no longer produces this shape (a row's rank comes from its percentile), but
+            // the row template still has to survive it. Worth seeing in the preview.
             [8] = new RowTier(8, null, dungeon),  // 아이언, 표본 부족
         };
     }

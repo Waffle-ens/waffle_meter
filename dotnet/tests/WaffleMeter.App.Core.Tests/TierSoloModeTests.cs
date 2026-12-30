@@ -81,8 +81,10 @@ public sealed class TierSoloModeTests
     [Fact]
     public void A_solo_mode_run_gets_no_tier_at_all()
     {
-        var careers = new Dictionary<string, int> { ["hash"] = 3 };
+        // 이 던전의 주간 등급을 알고 있어도 마찬가지다 — 1인 모드 전투는 푸터 칩도 그리지 않는다.
+        var standings = new DungeonStandingStore();
+        standings.Record("hash", "d:11:3:5", tierRank: 3, topPercent: 8.4);
 
-        Assert.Empty(TierEvaluator.Evaluate(Report(soloMode: true), Artifact(), careers, _ => "hash"));
+        Assert.Empty(TierEvaluator.Evaluate(Report(soloMode: true), Artifact(), standings, _ => "hash"));
     }
 }
