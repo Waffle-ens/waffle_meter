@@ -786,6 +786,52 @@ public sealed class StatsConsentManager
         UploadConsentWithdrawn?.Invoke(identityHash);
     }
 
+    /// <summary>
+    /// 이 PC 의 기억에서만 캐릭터를 지운다. <b>서버에는 아무것도 보내지 않는다</b> — 그 캐릭터의 통계 동의와 공개
+    /// 설정은 그대로 남는다.
+    /// <para>왜 필요한가: 관리 목록에서 줄을 없애는 길이 <see cref="RevokeCharacter"/> 뿐이었다. 이 PC 에서 잠깐
+    /// 접속했던 <b>남의 캐릭터</b>도 목록에 남는데, 그걸 치우려면 그 사람의 동의를 철회(= 공개 해제 + 업로드 중단)
+    /// 해야 했다(오너 제보 2026-12-30).</para>
+    /// <para>지금 접속 중인 캐릭터는 지우지 않는다(false). 지우는 즉시 '미결정'이 되어 동의 창이 다시 뜨고, 다음
+    /// 동기화가 서버의 동의를 되받아 줄을 도로 만든다 — 지운 보람도 없이 그 사이의 전투만 업로드에서 빠진다.</para>
+    /// <para>지운 캐릭터가 이 PC 에서 다시 접속하면 접속 시 동기화(<see cref="SyncCurrentCharacter"/>)가 서버의
+    /// 동의를 되받아 목록에 다시 나타난다. 서버를 건드리지 않았으니 그게 맞는 결과다.</para>
+    /// <para>⚠ 보내려고 보관해 둔 그 캐릭터의 전투는 다음 재전송 때 버려진다(<see cref="SpoolDecisionFor"/> =
+    /// Drop: 이 설치가 모르는 캐릭터는 보내지 않는다).</para>
+    /// </summary>
+    /// <returns>레코드를 지웠으면 true.</returns>
+    public bool ForgetCharacter(string identityHash)
+    {
+        if (string.IsNullOrWhiteSpace(identityHash)
+            || string.Equals(identityHash, CurrentIdentityHash(), StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        Dictionary<string, CharConsent> map = LoadCharacters();
+        if (!map.Remove(identityHash))
+        {
+            return false;
+        }
+
+        _props.SetProperty(KeyCharacters, JsonSerializer.Serialize(map));
+
+        // 전역 키는 '마지막으로 저장한 캐릭터'의 것이다. 그게 방금 지운 캐릭터면 함께 비운다 — 남겨 두면 마이그레이션
+        // 폴백(LocalInfo 2번 분기 · SpoolDecisionFor)이 지운 캐릭터의 동의를 계속 되살린다. PurgeImpossibleCharacters
+        // 와 같은 처리다.
+        if (string.Equals(NonBlank(_props.GetProperty(KeyIdentityHash)), identityHash, StringComparison.Ordinal))
+        {
+            _props.SetProperty(KeyIdentityHash, string.Empty);
+            _props.SetProperty(KeyState, State.unknown.ToString());
+            _props.SetProperty(KeyUploadEnabled, BoolStr(false));
+            _props.SetProperty(KeyPublicCharacter, BoolStr(false));
+            _props.SetProperty(KeySyncStatus, "local");
+            _props.SetProperty(KeySyncError, string.Empty);
+        }
+
+        return true;
+    }
+
     private Info LocalInfo()
     {
         // Session-level sync metadata is always global (it describes the last sync op, not a character).

@@ -513,6 +513,17 @@ public partial class SettingsWindow : Window
         }
     }
 
+    /// <summary>목록에서만 지운다 — 서버로는 아무것도 나가지 않는다(동의·공개 그대로). 네트워크가 없어 UI 스레드에서
+    /// 바로 처리한다.</summary>
+    private void OnRemoveCharacter(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.DataContext is ConsentCharacterRow row)
+        {
+            _viewModel.RemoveConsentCharacter(row.IdentityHash);
+            _viewModel.RefreshConsentState();
+        }
+    }
+
     // Consent actions hit the backend (off the UI thread); the local-state re-read + list rebuild must run on
     // the UI thread (ObservableCollection mutation). RefreshConsentState also surfaces the rolled-back public
     // flag + the public_requires_ownership notice.
