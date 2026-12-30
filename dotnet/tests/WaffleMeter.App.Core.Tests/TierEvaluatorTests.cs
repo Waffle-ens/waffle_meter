@@ -61,23 +61,67 @@ public sealed class TierEvaluatorTests
     }
 
     [Fact]
-    public void Without_career_tiers_the_rank_comes_from_that_battle()
+    public void The_row_rank_always_comes_from_that_battle_even_when_a_standing_is_known()
     {
-        // How a saved battle is evaluated: careerTiers is null, so the badge states 이번 전투 등급 rather than
-        // today's standing — a record screen must not mix two points in time on one row.
+        // 제보: "상위 48.2%인데 챌린저로 표기된다". 행의 등급을 서버의 주간 등급으로 칠하고 숫자는 이번 전투
+        // 백분위를 쓰던 것이 원인이다. 등급은 언제나 그 전투의 백분위에서 나와야 색과 숫자가 어긋나지 않는다.
         TierArtifact artifact = BuildArtifact(Row(bossIndex: 1, cutFloor: 100_000));
-        DpsReport report = Report(FirstBoss, (7, "본인", 900_000));
+        DpsReport report = Report(FirstBoss, (7, "본인", 150_000));
 
-        RowTier battle = TierEvaluator.Evaluate(report, artifact, careerTiers: null)[7];
-        Assert.False(battle.IsCareer);
+        RowTier battle = TierEvaluator.Evaluate(report, artifact, standings: null)[7];
+        Assert.Null(battle.Dungeon);
+        Assert.True(battle.TierRank > 1);                          // 챌린저가 아닌 전투여야 아래 단정이 뜻을 가진다
         Assert.Equal(TierLadder.TierRankOf(battle.BattleTopPercent!.Value), battle.TierRank);
 
-        // With a career tier the rank is the standing, while the percentile still describes THIS fight.
-        RowTier career = TierEvaluator.Evaluate(
-            report, artifact, new Dictionary<string, int> { ["hash"] = 1 }, _ => "hash")[7];
-        Assert.True(career.IsCareer);
-        Assert.Equal(1, career.TierRank);
-        Assert.Equal(battle.BattleTopPercent, career.BattleTopPercent);
+        var standings = new DungeonStandingStore();
+        standings.Record("hash", "d:11:3:5", tierRank: 1, topPercent: 0.7, battles: 12); // FirstBoss 의 던전·난이도
+        RowTier withStanding = TierEvaluator.Evaluate(report, artifact, standings, _ => "hash")[7];
+
+        Assert.Equal(battle.TierRank, withStanding.TierRank);       // 챌린저(1)로 칠해지지 않는다
+        Assert.Equal(battle.BattleTopPercent, withStanding.BattleTopPercent);
+        Assert.Equal(new DungeonStanding(1, 0.7, 12), withStanding.Dungeon); // 주간 등급은 옆에 따로 실린다
+    }
+
+    [Fact]
+    public void A_standing_earned_in_another_dungeon_does_not_follow_into_this_one()
+    {
+        // 종전에는 등급을 캐릭터 단위로만 기억해서, 직전 던전의 업로드 응답으로 받은 등급이 다음 던전의 전투
+        // 위에 그대로 붙었다. 그 던전에 주간 등급이 아직 없으면 덮어쓸 응답도 오지 않아 세션 내내 남았다.
+        TierArtifact artifact = BuildArtifact(
+            Row(bossIndex: 1, cutFloor: 100_000),
+            Row(bossIndex: 2, cutFloor: 100_000));
+        var standings = new DungeonStandingStore();
+        standings.Record("hash", "d:11:3:5", tierRank: 1, topPercent: 0.7); // 타락한 데바의 성 · 어려움
+
+        RowTier same = TierEvaluator.Evaluate(Report(FirstBoss, (7, "본인", 150_000)), artifact, standings, _ => "hash")[7];
+        RowTier other = TierEvaluator.Evaluate(Report(SecondBoss, (7, "본인", 150_000)), artifact, standings, _ => "hash")[7];
+
+        Assert.NotNull(same.Dungeon);
+        Assert.Null(other.Dungeon);                                 // 데우스 연구기지 · 1단계 — 다른 좌표
+
+        // 같은 던전이라도 다른 캐릭터의 것은 붙지 않는다.
+        RowTier stranger = TierEvaluator.Evaluate(
+            Report(FirstBoss, (7, "남", 150_000)), artifact, standings, _ => "someone-else")[7];
+        Assert.Null(stranger.Dungeon);
+    }
+
+    [Fact]
+    public void A_standing_keeps_the_footer_alive_when_the_fight_itself_has_no_percentile()
+    {
+        // 이 보스의 분포 행이 없어도(표본 부족) 주간 던전 등급은 유효하다. 행은 등급 0으로 남아 배지를 그리지
+        // 않고, 푸터 칩만 던전 등급을 그린다.
+        TierArtifact artifact = BuildArtifact(Row(bossIndex: 2, cutFloor: 100_000)); // FirstBoss 의 행은 없다
+        var standings = new DungeonStandingStore();
+        standings.Record("hash", "d:11:3:5", tierRank: 3, topPercent: 8.4);
+        DpsReport report = Report(FirstBoss, (7, "본인", 150_000));
+
+        RowTier tier = TierEvaluator.Evaluate(report, artifact, standings, _ => "hash")[7];
+        Assert.Equal(0, tier.TierRank);
+        Assert.Null(tier.BattleTopPercent);
+        Assert.Equal(3, tier.Dungeon!.Value.TierRank);
+
+        // 주간 등급마저 없으면 그 행은 아예 없다.
+        Assert.Empty(TierEvaluator.Evaluate(report, artifact, new DungeonStandingStore(), _ => "hash"));
     }
 
     [Fact]
@@ -127,18 +171,21 @@ public sealed class TierEvaluatorTests
     [Fact]
     public void A_row_with_no_percentile_carries_no_basis()
     {
-        // A career tier keeps the row on screen; the fight itself has no distribution row at any rung.
+        // A dungeon standing keeps the row in the map; the fight itself has no distribution row at any rung.
         TierArtifact artifact = BuildArtifact(Row(bossIndex: 2, cutFloor: 100_000));
+        var standings = new DungeonStandingStore();
+        standings.Record("h", "d:11:3:5", tierRank: 1, topPercent: 0.7);
+        standings.Record("h", "d:12:1:5", tierRank: 1, topPercent: 0.7);
 
         RowTier tier = TierEvaluator.Evaluate(
-            Report(SecondBoss, (7, "본인", 900_000)), artifact, new Dictionary<string, int> { ["h"] = 1 }, _ => "h")[7];
+            Report(SecondBoss, (7, "본인", 900_000)), artifact, standings, _ => "h")[7];
 
         Assert.NotNull(tier.BattleTopPercent);
         Assert.Equal("전체 전투력 기준", tier.ComparisonBasis);
 
         // ...and the genuinely sampleless case: an artifact holding only the OTHER boss's rows.
         RowTier none = TierEvaluator.Evaluate(
-            Report(FirstBoss, (7, "본인", 900_000)), artifact, new Dictionary<string, int> { ["h"] = 1 }, _ => "h")[7];
+            Report(FirstBoss, (7, "본인", 900_000)), artifact, standings, _ => "h")[7];
 
         Assert.Null(none.BattleTopPercent);
         Assert.Null(none.ComparisonBasis);

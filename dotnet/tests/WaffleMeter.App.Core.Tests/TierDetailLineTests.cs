@@ -38,13 +38,16 @@ public sealed class TierDetailLineTests
     }
 
     [Fact]
-    public void A_career_tier_is_labelled_as_a_standing_not_as_this_fight()
+    public void A_known_dungeon_standing_does_not_relabel_the_tile()
     {
-        // 두 값은 서로 다른 시점을 말한다 — 이번 주 성적과 이번 전투 결과를 같은 말로 부르면 안 된다.
+        // 타일의 등급과 백분위는 둘 다 이번 전투 것이다. 주간 던전 등급을 알고 있어도 타일은 그 전투를 말한다 —
+        // 예전에는 이 자리에 주간 등급 이름과 이번 전투 백분위가 한 줄로 붙었다.
         TierDetailLine line = TierDetail.Build(
-            new RowTier(2, 1.2, IsCareer: true, ComparisonBasis: Whole), "마스터");
+            new RowTier(5, 48.2, ComparisonBasis: Whole, Dungeon: new DungeonStanding(1, 0.7, 12)), "골드");
 
-        Assert.Equal("이번 주 등급", line.Label);
+        Assert.Equal("이번 전투 등급", line.Label);
+        Assert.Equal("골드", line.Rank);
+        Assert.Equal("상위 48.2%", line.Percent);
     }
 
     [Fact]

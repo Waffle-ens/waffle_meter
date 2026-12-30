@@ -985,7 +985,6 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
         int animatedTierRows = 0;
         bool nameFxOn = _settings.NameFxMode != "off" && _nameFx.Count > 0;
         int animatedNameRows = 0;
-        TierBadge selfTier = TierBadge.None;
         RowTier selfRowTier = default;
 
         for (int i = 0; i < display.Count; i++)
@@ -1009,7 +1008,8 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
 
             string displayName = MeterFormat.DisplayName(e.User?.Nickname, nameMode, isUser);
 
-            // 티어 색은 등급, 배지 숫자는 이번 전투의 백분위다.
+            // 행의 티어는 색도 숫자도 이번 전투 것이다(RowTier.TierRank 는 이번 전투 백분위에서 나온다).
+            // 서버의 주간 던전 등급은 푸터 칩이 따로 그린다 — ApplySelfTierChip.
             TierBadge badge = TierBadge.None;
             TierRowInfo tierInfo = TierRowInfo.Empty;
             if (tierOn && _rowTiers.TryGetValue(e.Uid, out RowTier rt))
@@ -1027,7 +1027,6 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
 
                 if (isUser)
                 {
-                    selfTier = badge;
                     selfRowTier = rt;
                 }
             }
@@ -1142,7 +1141,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
                 _settings.NameFxMode == "animated" && !_settings.LowSpecMode,
                 _settings.NameFxSpeedPercent);
         }
-        ApplySelfTierChip(selfTier, selfRowTier);
+        ApplySelfTierChip(selfRowTier, isLightSkin);
 
         PlaceholderVisibility = Rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         // React TargetInfo/CombatTimer show when players>0; compact mode can hide each (with overrides).
@@ -1181,33 +1180,32 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
     private Brush _selfTierChipRing = Brushes.Transparent;
     public Brush SelfTierChipRing { get => _selfTierChipRing; private set => Set(ref _selfTierChipRing, value); }
 
-    /// <summary>Publish the footer chip: "챌린저 · 상위 0.7%" with the comparison basis on a second line. Hidden
-    /// when the feature is off, when the fight's cohort had no shipped distribution row (표본 부족 — we never
-    /// guess a number), or when the user turned the chip off. The tier NAME still shows on its own so a rank
-    /// without a live percentile is not a blank chip.
-    /// <para>The basis is rendered, not tucked into the ToolTip. Whether a percentile was measured against
-    /// comparable gear or against everyone changes what it claims, and the reader most affected is the one who
-    /// fell back to the whole cohort without asking to — they would never hover to find that out.</para></summary>
-    private void ApplySelfTierChip(TierBadge badge, RowTier tier)
+    /// <summary>Publish the footer chip: "챌린저 · 상위 0.7%" with one line beside it saying what that is.
+    /// <para>The chip is the character's <b>weekly standing in this dungeon</b> when the server has sent one
+    /// for it, and falls back to this fight's own tier otherwise (<see cref="TierFooter"/>). Either way the
+    /// name and the number come from the SAME measurement — the meter rows carry this fight's tier, so the
+    /// footer no longer has to borrow its percentile from them.</para>
+    /// <para>Hidden when the feature is off, when the user turned the chip off, or when there is neither a
+    /// standing nor a measurable fight (표본 부족 — we never guess a number).</para>
+    /// <para>The second line is rendered, not tucked into the ToolTip. Which measurement the chip shows, and
+    /// for a fight's percentile whether it was measured against comparable gear or against everyone, changes
+    /// what it claims — and the reader most affected would never hover to find that out.</para></summary>
+    private void ApplySelfTierChip(RowTier tier, bool isLightSkin)
     {
-        bool wanted = _settings.TierShow && _settings.TierShowSelfChip && !badge.IsNone;
-        string percent = tier.BattleTopPercent is double p ? TierLadder.FormatTopPercent(p) : string.Empty;
-        if (!wanted)
+        TierFooterChip chip = _settings.TierShow && _settings.TierShowSelfChip
+            ? TierFooter.Build(tier)
+            : TierFooterChip.None;
+        TierBadge badge = chip.HasValue ? TierPalette.For(chip.TierRank, isLightSkin) : TierBadge.None;
+        if (badge.IsNone)
         {
             SelfTierChipVisibility = Visibility.Collapsed;
             return;
         }
 
-        // No percentile, nothing to qualify — a lone "전체 전투력 기준" under a bare tier name would describe a
-        // measurement that was never made.
-        string basis = percent.Length > 0 ? tier.ComparisonBasis ?? string.Empty : string.Empty;
-
-        SelfTierChipText = percent.Length > 0 ? $"{badge.Name} · {percent}" : badge.Name;
-        SelfTierChipBasis = basis;
-        SelfTierChipBasisVisibility = basis.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SelfTierChipToolTip = tier.DungeonLabel is { Length: > 0 } label
-            ? $"{label} · {(percent.Length > 0 ? percent : "이번 전투 표본 부족")}"
-            : SelfTierChipText;
+        SelfTierChipText = chip.Text;
+        SelfTierChipBasis = chip.Caption;
+        SelfTierChipBasisVisibility = chip.Caption.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SelfTierChipToolTip = chip.ToolTip;
         SelfTierChipBg = badge.ChipBg;
         SelfTierChipFg = badge.ChipFg;
         SelfTierChipRing = badge.RankRing;
