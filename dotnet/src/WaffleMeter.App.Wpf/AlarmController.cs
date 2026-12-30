@@ -28,10 +28,9 @@ public sealed class AlarmController
     private readonly Action<int, DateTime>? _onKaira;
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private string _lastMinute = string.Empty;
-    // dedup: each (boss, respawn, lead) fires once. Value = the respawn target ms, so entries can be pruned
-    // once the respawn has passed — bounding the map without a blanket clear (which would re-fire other
-    // alerts still inside their lead window).
-    private readonly Dictionary<string, long> _shownFieldBoss = new();
+    // dedup: each (boss, respawn, lead) fires once, and a group that spawns together (수호신장 나흐마 ×5) fires
+    // once per spawn however many of its rows are ticked — see FieldBossAlarmLedger.
+    private readonly FieldBossAlarmLedger _shownFieldBoss = new();
 
     public AlarmController(
         MeterSettings settings,
@@ -111,20 +110,11 @@ public sealed class AlarmController
             return;
         }
 
-        // Prune entries whose respawn has passed: they can never be due again (DueAlerts skips remaining<=0),
-        // so dropping them bounds the map without ever clearing a still-active lead marker.
-        if (_shownFieldBoss.Count > 0)
-        {
-            foreach (string key in _shownFieldBoss.Where(kv => kv.Value <= nowMs).Select(kv => kv.Key).ToList())
-            {
-                _shownFieldBoss.Remove(key);
-            }
-        }
-
         // Suppress while recording an active combat, if enabled — skip WITHOUT marking the alert shown, so it
         // can still fire once the fight ends (as long as it's still inside its lead window).
         bool muteForCombat = _settings.FieldBossAlarmMuteInCombat && _combatActive?.Invoke() == true;
         HashSet<int> disabled = _settings.FieldBossDisabledCodes;
+        var wanted = new List<FieldBossAlarm.Due>();
 
         foreach (FieldBossAlarm.Due d in FieldBossAlarm.DueAlerts(_fieldBossTimers(), nowMs, _settings.FieldBossLeads))
         {
@@ -148,10 +138,13 @@ public sealed class AlarmController
                 continue; // don't fire mid-fight; also don't dedup so it can fire after the fight
             }
 
-            if (_shownFieldBoss.TryAdd(FieldBossAlarm.Key(d), d.TargetMs))
-            {
-                _onFieldBoss(d);
-            }
+            wanted.Add(d);
+        }
+
+        // The ledger runs every poll, even with nothing wanted — it is also what forgets passed respawns.
+        foreach (FieldBossAlarm.Due d in _shownFieldBoss.Admit(wanted, nowMs))
+        {
+            _onFieldBoss(d);
         }
     }
 }
