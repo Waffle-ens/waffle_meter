@@ -243,38 +243,50 @@ public sealed class StatsConsentManagerTests : IDisposable
         Assert.Equal("revoked", Manager(revoked).ListCharacters().Single(c => c.IdentityHash == aliceHash).State);
     }
 
-    // ---- 목록에서 제거 (ForgetCharacter) — 제보 2026-12-30: 이 PC 에서 잠깐 접속한 남의 캐릭터가 목록에 남는데,
+    // ---- 목록에서 제거 (HideCharacter) — 제보 2026-12-30: 이 PC 에서 잠깐 접속한 남의 캐릭터가 목록에 남는데,
     // 치우는 길이 동의 철회(= 그 사람의 공개 해제 + 업로드 중단)뿐이었다. ----
 
-    private string AliceAcceptedThenBobConnects(bool aliceIsPublic = true)
+    private string AliceAcceptedThenBobConnects()
     {
         _data.SaveNickname(1, "Alice", isExecutor: true, server: 3, jobByte: 0);
-        Manager(AcceptApi(aliceIsPublic)).Set("accepted", uploadEnabled: true, publicCharacter: aliceIsPublic);
+        Manager(AcceptApi(true)).Set("accepted", uploadEnabled: true, publicCharacter: true);
         _data.SaveNickname(2, "Bob", isExecutor: true, server: 3, jobByte: 0);
         return StatsIdentity.CharacterIdentityHash(3, "Alice")!;
     }
 
     [Fact]
-    public void ForgetCharacter_drops_the_row_and_sends_nothing_to_the_server()
+    public void HideCharacter_drops_the_row_and_sends_nothing_to_the_server()
     {
         string aliceHash = AliceAcceptedThenBobConnects();
         (StatsApiClient api, List<string?> bodies) = RecordingApi(_ => new StatsHttpResponse(500, "must_not_be_called"));
 
-        Assert.True(Manager(api).ForgetCharacter(aliceHash));
+        Assert.True(Manager(api).HideCharacter(aliceHash));
 
         Assert.Empty(bodies); // 철회도, 공개 변경도, 조회도 나가지 않는다 — 서버의 동의·공개는 그대로다
         Assert.DoesNotContain(Manager(api).ListCharacters(), c => c.IdentityHash == aliceHash);
-        Assert.DoesNotContain(aliceHash, Manager(api).ConsentedCharacterHashes());
+        Assert.False(Manager(api).HideCharacter(aliceHash)); // 이미 숨겼다
     }
 
     [Fact]
-    public void ForgetCharacter_leaves_the_other_characters_alone()
+    public void HideCharacter_leaves_the_consent_of_that_character_exactly_as_it_was()
+    {
+        // 숨김은 표시일 뿐이다. 보관해 둔 전투는 계속 나가야 하고(Send), 동의 목록에서도 빠지지 않는다.
+        string aliceHash = AliceAcceptedThenBobConnects();
+
+        Manager(ApiFailing()).HideCharacter(aliceHash);
+
+        Assert.Equal(StatsConsentManager.SpoolDecision.Send, Manager(ApiFailing()).SpoolDecisionFor(aliceHash));
+        Assert.Contains(aliceHash, Manager(ApiFailing()).ConsentedCharacterHashes());
+    }
+
+    [Fact]
+    public void HideCharacter_leaves_the_other_characters_alone()
     {
         string aliceHash = AliceAcceptedThenBobConnects();
         Manager(AcceptApi(false)).Set("accepted", uploadEnabled: true, publicCharacter: false); // Bob 도 동의
         string bobHash = StatsIdentity.CharacterIdentityHash(3, "Bob")!;
 
-        Assert.True(Manager(ApiFailing()).ForgetCharacter(aliceHash));
+        Assert.True(Manager(ApiFailing()).HideCharacter(aliceHash));
 
         StatsConsentManager.CharacterConsentInfo bob = Assert.Single(Manager(ApiFailing()).ListCharacters());
         Assert.Equal(bobHash, bob.IdentityHash);
@@ -283,65 +295,61 @@ public sealed class StatsConsentManagerTests : IDisposable
     }
 
     [Fact]
-    public void ForgetCharacter_refuses_the_character_that_is_connected_now()
+    public void HideCharacter_refuses_the_character_that_is_connected_now()
     {
-        // 지우는 즉시 '미결정'이 되어 동의 창이 다시 뜨고, 다음 동기화가 줄을 도로 만든다.
         GiveExecutor();
         Manager(AcceptApi(true)).Set("accepted", uploadEnabled: true, publicCharacter: true);
         string heroHash = StatsIdentity.CharacterIdentityHash(3, "Hero")!;
 
-        Assert.False(Manager(ApiFailing()).ForgetCharacter(heroHash));
+        Assert.False(Manager(ApiFailing()).HideCharacter(heroHash));
 
         Assert.Contains(Manager(ApiFailing()).ListCharacters(), c => c.IdentityHash == heroHash);
-        Assert.True(Manager(ApiFailing()).IsUploadAllowed());
     }
 
     [Fact]
-    public void ForgetCharacter_is_false_for_a_character_this_install_never_knew()
+    public void HideCharacter_is_false_for_a_character_this_install_never_knew()
     {
         GiveExecutor();
-        Assert.False(Manager(ApiFailing()).ForgetCharacter(StatsIdentity.CharacterIdentityHash(3, "Nobody")!));
-        Assert.False(Manager(ApiFailing()).ForgetCharacter(""));
+        Assert.False(Manager(ApiFailing()).HideCharacter(StatsIdentity.CharacterIdentityHash(3, "Nobody")!));
+        Assert.False(Manager(ApiFailing()).HideCharacter(""));
+        Assert.Empty(Manager(ApiFailing()).ListCharacters()); // 숨기려다 빈 레코드를 만들지 않는다
     }
 
     [Fact]
-    public void A_forgotten_character_is_not_revived_by_the_legacy_global_keys()
+    public void A_hidden_character_is_listed_again_once_it_reconnects_even_offline()
     {
-        // 전역 키는 마지막으로 저장한 캐릭터(= Alice)의 동의를 들고 있다. 같이 비우지 않으면 마이그레이션 폴백이
-        // 지운 캐릭터를 계속 '동의함'으로 읽는다 — 목록에는 없는데 업로드는 되는 상태.
-        // (서버는 실제 해시를 되돌려 준다. 다른 테스트의 "h" 로는 전역 키가 Alice 를 가리키지 않아 폴백이 안 탄다.)
-        string aliceHash = StatsIdentity.CharacterIdentityHash(3, "Alice")!;
-        _data.SaveNickname(1, "Alice", isExecutor: true, server: 3, jobByte: 0);
-        Manager(ApiReturning(
-            $$"""{"ok":true,"identityHash":"{{aliceHash}}","exists":true,"consentState":"accepted","public":true,"consentVersion":"2026-06-04","updatedAt":"2026-06-04T00:00:00Z"}"""))
-            .Set("accepted", uploadEnabled: true, publicCharacter: true);
-        _data.SaveNickname(2, "Bob", isExecutor: true, server: 3, jobByte: 0);
-        Assert.Equal(StatsConsentManager.SpoolDecision.Send, Manager(ApiFailing()).SpoolDecisionFor(aliceHash));
+        // 서버에 물어볼 필요가 없다 — 동의 기록이 그대로 있으므로 오프라인이어도 공개·업로드까지 그대로 돌아온다.
+        string aliceHash = AliceAcceptedThenBobConnects();
+        Manager(ApiFailing()).HideCharacter(aliceHash);
 
-        Manager(ApiFailing()).ForgetCharacter(aliceHash);
-
-        Assert.Equal(StatsConsentManager.SpoolDecision.Drop, Manager(ApiFailing()).SpoolDecisionFor(aliceHash));
-
-        _data.SaveNickname(1, "Alice", isExecutor: true, server: 3, jobByte: 0); // 그 캐릭터가 다시 접속
-        Assert.Equal("unknown", Manager(ApiFailing()).GetInfo().State);
-        Assert.False(Manager(ApiFailing()).IsUploadAllowed());
-    }
-
-    [Fact]
-    public void A_forgotten_character_comes_back_with_its_server_state_when_it_reconnects()
-    {
-        // 서버를 건드리지 않았으므로 동의도 공개도 그대로다. 다시 접속하면 접속 시 동기화가 그대로 되받는다.
-        string aliceHash = AliceAcceptedThenBobConnects(aliceIsPublic: true);
-        Manager(ApiFailing()).ForgetCharacter(aliceHash);
-
-        _data.SaveNickname(1, "Alice", isExecutor: true, server: 3, jobByte: 0);
-        Manager(AcceptApi(true)).SyncCurrentCharacter("test");
-
+        _data.SaveNickname(1, "Alice", isExecutor: true, server: 3, jobByte: 0); // 다시 접속
         StatsConsentManager.CharacterConsentInfo alice =
             Manager(ApiFailing()).ListCharacters().Single(c => c.IdentityHash == aliceHash);
+        Assert.True(alice.IsCurrent);
         Assert.Equal("accepted", alice.State);
         Assert.True(alice.PublicCharacter);
         Assert.True(Manager(ApiFailing()).IsUploadAllowed());
+
+        // 접속 시의 이름 보정이 숨김을 실제로 푼다 — 그 뒤 다른 캐릭터로 바꿔도 줄은 남는다.
+        Manager(ApiFailing()).BackfillCurrentCharacterIdentity();
+        _data.SaveNickname(2, "Bob", isExecutor: true, server: 3, jobByte: 0);
+        Assert.Contains(Manager(ApiFailing()).ListCharacters(), c => c.IdentityHash == aliceHash);
+    }
+
+    [Fact]
+    public void Hiding_a_revoked_character_does_not_let_the_server_revive_its_uploads()
+    {
+        // 컨텐츠 관리 패널의 ✕ 는 철회한 캐릭터의 줄에도 있다. 철회 전송이 실패해 서버에 accepted 가 남은 캐릭터를
+        // 거기서 지웠을 때, 로컬의 철회 기록까지 사라지면 다음 접속의 동기화가 업로드를 되살린다.
+        string aliceHash = AliceAcceptedThenBobConnects();
+        Manager(ApiFailing()).RevokeCharacter(aliceHash); // 전송 실패 — 서버에는 accepted 가 남는다
+
+        Manager(ApiFailing()).HideCharacter(aliceHash);
+
+        _data.SaveNickname(1, "Alice", isExecutor: true, server: 3, jobByte: 0);
+        Manager(AcceptApi(true)).SyncCurrentCharacter("test");
+        Assert.Equal("revoked", Manager(ApiFailing()).GetInfo().State);
+        Assert.False(Manager(ApiFailing()).IsUploadAllowed());
     }
 
     [Fact]

@@ -73,8 +73,8 @@ public sealed class ConsentCharacterRow
     public bool CanSetPublic { get; init; }
     public bool CanRevoke { get; init; }
 
-    /// <summary>목록에서 제거(동의·공개는 그대로)할 수 있는가. 지금 접속 중인 캐릭터만 안 된다 — 지우는 즉시 동의
-    /// 창이 다시 뜨고 다음 동기화가 줄을 도로 만든다.</summary>
+    /// <summary>목록에서 제거(동의·공개는 그대로)할 수 있는가. 지금 접속 중인 캐릭터만 안 된다 — 접속 중인 캐릭터는
+    /// 목록에 늘 보인다.</summary>
     public bool CanRemove { get; init; }
     public string RemoveTooltip { get; init; } = "";
     public string PublicToggleTooltip { get; init; } = "";
@@ -2415,7 +2415,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 CanRemove = !c.IsCurrent,
                 RemoveTooltip = c.IsCurrent
                     ? "지금 접속 중인 캐릭터는 목록에서 제거할 수 없어요."
-                    : "이 PC의 목록에서만 지웁니다. 통계 동의와 공개 설정은 그대로이고, 이 캐릭터로 다시 접속하면 목록에 다시 나타납니다.",
+                    : "이 PC의 목록에서만 지웁니다. 컨텐츠 관리·재화 관리에서도 함께 빠집니다. 통계 동의와 공개 설정은 그대로이고, 이 캐릭터로 다시 접속하면 다시 나타납니다.",
                 PublicToggleTooltip = tooltip,
                 CurrentBadgeVisibility = c.IsCurrent ? Visibility.Visible : Visibility.Collapsed,
                 AetherText = aetherText,
@@ -2435,10 +2435,20 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public void RevokeConsentCharacter(string identityHash)
         => _services.Consent.RevokeCharacter(identityHash, _services.Version);
 
-    /// <summary>Drop a character from this PC's list WITHOUT touching its consent or public flag on the server.
-    /// Local only (no network), so it is safe on the UI thread; refresh afterwards.</summary>
+    /// <summary>'목록에서 제거' 로 캐릭터가 빠졌다. App 이 그 캐릭터의 컨텐츠 관리·재화 관리 기록을 지운다 — 그
+    /// 저장소들과 패널은 App 이 들고 있다.</summary>
+    public Action<string>? CharacterRemoved { get; set; }
+
+    /// <summary>Drop a character from this PC's list WITHOUT touching its consent or public flag (it is hidden, not
+    /// revoked), and from 컨텐츠 관리 / 재화 관리 with it. Local only (no network), so it is safe on the UI thread;
+    /// refresh afterwards.</summary>
     public void RemoveConsentCharacter(string identityHash)
-        => _services.Consent.ForgetCharacter(identityHash);
+    {
+        if (_services.Consent.HideCharacter(identityHash))
+        {
+            CharacterRemoved?.Invoke(identityHash);
+        }
+    }
 
     public void RefreshCharacterStatus()
     {

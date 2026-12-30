@@ -603,6 +603,9 @@ public sealed class StatsConsentManager
         User? liveSelf = current != null ? _data.User(_data.ExecutorId()) : null;
         string? liveNick = NonBlank(liveSelf?.Nickname);
         return LoadCharacters()
+            // 사용자가 목록에서 제거한 캐릭터(HideCharacter). 접속 중이면 표시와 무관하게 보인다 — 표시를 실제로 푸는
+            // BackfillCurrentCharacterIdentity 가 아직 돌기 전이어도 접속 중인 캐릭터가 목록에 없으면 안 된다.
+            .Where(kv => !kv.Value.Hidden || kv.Key == current)
             .Select(kv =>
             {
                 CharConsent c = kv.Value;
@@ -659,12 +662,14 @@ public sealed class StatsConsentManager
         string? job = NonBlank(_ownCharacter().Job) ?? (u.Job is { } jc ? jc.ClassName() : null);
         bool changed = entry.Nickname != nickname
             || (u.Server > 0 && entry.Server != u.Server)
-            || (job != null && entry.Job != job);
+            || (job != null && entry.Job != job)
+            || entry.Hidden;
         if (!changed)
         {
             return;
         }
 
+        entry.Hidden = false; // 목록에서 제거했던 캐릭터가 다시 접속했다 — 다시 보인다 (HideCharacter)
         entry.Nickname = nickname;
         if (u.Server > 0) entry.Server = u.Server;
         if (job != null) entry.Job = job;
@@ -787,20 +792,21 @@ public sealed class StatsConsentManager
     }
 
     /// <summary>
-    /// 이 PC 의 기억에서만 캐릭터를 지운다. <b>서버에는 아무것도 보내지 않는다</b> — 그 캐릭터의 통계 동의와 공개
-    /// 설정은 그대로 남는다.
-    /// <para>왜 필요한가: 관리 목록에서 줄을 없애는 길이 <see cref="RevokeCharacter"/> 뿐이었다. 이 PC 에서 잠깐
+    /// 캐릭터를 이 PC 의 관리 목록에서 <b>숨긴다</b>. 동의 기록은 한 글자도 바꾸지 않고, 서버에는 아무것도 보내지
+    /// 않는다 — 그 캐릭터의 통계 동의·공개·업로드 설정은 서버에서도 이 PC 에서도 그대로다.
+    /// <para>왜 필요한가: 목록에서 줄을 없애는 길이 <see cref="RevokeCharacter"/> 뿐이었다. 이 PC 에서 잠깐
     /// 접속했던 <b>남의 캐릭터</b>도 목록에 남는데, 그걸 치우려면 그 사람의 동의를 철회(= 공개 해제 + 업로드 중단)
     /// 해야 했다(오너 제보 2026-12-30).</para>
-    /// <para>지금 접속 중인 캐릭터는 지우지 않는다(false). 지우는 즉시 '미결정'이 되어 동의 창이 다시 뜨고, 다음
-    /// 동기화가 서버의 동의를 되받아 줄을 도로 만든다 — 지운 보람도 없이 그 사이의 전투만 업로드에서 빠진다.</para>
-    /// <para>지운 캐릭터가 이 PC 에서 다시 접속하면 접속 시 동기화(<see cref="SyncCurrentCharacter"/>)가 서버의
-    /// 동의를 되받아 목록에 다시 나타난다. 서버를 건드리지 않았으니 그게 맞는 결과다.</para>
-    /// <para>⚠ 보내려고 보관해 둔 그 캐릭터의 전투는 다음 재전송 때 버려진다(<see cref="SpoolDecisionFor"/> =
-    /// Drop: 이 설치가 모르는 캐릭터는 보내지 않는다).</para>
+    /// <para>⚠ 레코드를 <b>지우지 않는다</b>. 처음에는 지웠는데(같은 날), 지우면 ① 보내려고 보관해 둔 그 캐릭터의
+    /// 전투가 버려지고(<see cref="SpoolDecisionFor"/> = Drop), ② 이 PC 에서 꺼 둔 업로드가 다음 접속의 서버 동기화로
+    /// 도로 켜지고, ③ 전송에 실패한 <b>철회</b> 기록까지 사라져 서버에 남은 accepted 가 그 캐릭터의 업로드를 되살린다
+    /// (<see cref="RefreshFromServer"/> 의 revoked 가드가 지키던 바로 그 사고). 컨텐츠 관리 패널의 ✕ 도 이 메서드를
+    /// 부르므로 ③은 가정이 아니다 — 그 패널에는 철회한 캐릭터의 줄도 있다.</para>
+    /// <para>지금 접속 중인 캐릭터는 숨기지 않는다(false). 그 캐릭터가 이 PC 에서 다시 접속하면 표시가 풀려
+    /// (<see cref="BackfillCurrentCharacterIdentity"/>) 목록에 다시 나타난다.</para>
     /// </summary>
-    /// <returns>레코드를 지웠으면 true.</returns>
-    public bool ForgetCharacter(string identityHash)
+    /// <returns>이 호출로 숨겼으면 true. 모르는 캐릭터·접속 중인 캐릭터·이미 숨긴 캐릭터는 false.</returns>
+    public bool HideCharacter(string identityHash)
     {
         if (string.IsNullOrWhiteSpace(identityHash)
             || string.Equals(identityHash, CurrentIdentityHash(), StringComparison.Ordinal))
@@ -809,26 +815,14 @@ public sealed class StatsConsentManager
         }
 
         Dictionary<string, CharConsent> map = LoadCharacters();
-        if (!map.Remove(identityHash))
+        if (!map.TryGetValue(identityHash, out CharConsent? entry) || entry.Hidden)
         {
             return false;
         }
 
+        entry.Hidden = true;
+        map[identityHash] = entry;
         _props.SetProperty(KeyCharacters, JsonSerializer.Serialize(map));
-
-        // 전역 키는 '마지막으로 저장한 캐릭터'의 것이다. 그게 방금 지운 캐릭터면 함께 비운다 — 남겨 두면 마이그레이션
-        // 폴백(LocalInfo 2번 분기 · SpoolDecisionFor)이 지운 캐릭터의 동의를 계속 되살린다. PurgeImpossibleCharacters
-        // 와 같은 처리다.
-        if (string.Equals(NonBlank(_props.GetProperty(KeyIdentityHash)), identityHash, StringComparison.Ordinal))
-        {
-            _props.SetProperty(KeyIdentityHash, string.Empty);
-            _props.SetProperty(KeyState, State.unknown.ToString());
-            _props.SetProperty(KeyUploadEnabled, BoolStr(false));
-            _props.SetProperty(KeyPublicCharacter, BoolStr(false));
-            _props.SetProperty(KeySyncStatus, "local");
-            _props.SetProperty(KeySyncError, string.Empty);
-        }
-
         return true;
     }
 
@@ -1137,6 +1131,10 @@ public sealed class StatsConsentManager
         // Cleared by the next attempt or by a revoke. Nothing retries it on its own — MarkGranted fires once
         // per grant — so the retry is the user's own toggle.
         [JsonPropertyName("publicApplyFailed")] public bool PublicApplyFailed { get; set; }
+
+        // 사용자가 관리 목록에서 제거했다(HideCharacter). 표시일 뿐이다 — 동의 상태·업로드·공개는 이 값과 무관하고,
+        // 그 캐릭터가 다시 접속하면 풀린다. 이 필드를 모르는 옛 빌드는 무시하고 다시 쓸 때 떨군다(줄이 도로 보일 뿐).
+        [JsonPropertyName("hidden")] public bool Hidden { get; set; }
 
         /// <summary>
         /// The user actually pressed a button for THIS character on THIS install (동의 / 거부 / 철회 / 토글).
