@@ -69,7 +69,7 @@ public sealed class StatsUploadQueueTests : IDisposable
         // "건너뜀 +30 · 최근: 보스 전투가 아님"으로 덮어 사용자가 쫓던 진짜 사유를 지운다.
         using StatsUploadQueue queue = NewQueue(AcceptingApi(), accept: true);
         queue.OfferIfEligible(BossLog(0, boss: false));       // 진짜 스킵 — 사유가 남아야 한다
-        string realReason = queue.Status().LastReason;
+        string? realReason = queue.Status().LastReason;
         int realSkips = queue.Status().Skipped;
 
         for (int i = 0; i < 5; i++)

@@ -253,7 +253,7 @@ public sealed class OverlayRowBuilderTests
 
         IReadOnlyList<OverlayRowBuilder.Row> rows = BuildWithSelf(report);
 
-        OverlayRowBuilder.Row self = Assert.Single(rows.Where(r => r.Uid == 4162));
+        OverlayRowBuilder.Row self = Assert.Single(rows, r => r.Uid == 4162);
         Assert.True(self.IsSelf);                       // self-colored
         Assert.Equal("하아앙", self.User!.Nickname);     // named from the known executor identity
         Assert.Equal(3, rows.Count);                    // recovered self + the two named, none hidden
@@ -341,7 +341,7 @@ public sealed class OverlayRowBuilderTests
 
         IReadOnlyList<OverlayRowBuilder.Row> rows = BuildWithSelfAndParty(report, party);
 
-        OverlayRowBuilder.Row self = Assert.Single(rows.Where(r => r.Uid == 4162));
+        OverlayRowBuilder.Row self = Assert.Single(rows, r => r.Uid == 4162);
         Assert.True(self.IsSelf);
         Assert.Equal("하아앙", self.User!.Nickname);
         Assert.Equal(3, rows.Count);
@@ -362,7 +362,7 @@ public sealed class OverlayRowBuilderTests
 
         IReadOnlyList<OverlayRowBuilder.Row> rows = BuildWithSelfAndParty(report, party);
 
-        OverlayRowBuilder.Row self = Assert.Single(rows.Where(r => r.Uid == 4162));
+        OverlayRowBuilder.Row self = Assert.Single(rows, r => r.Uid == 4162);
         Assert.True(self.IsSelf);
         Assert.Equal("하아앙", self.User!.Nickname); // relabeled to the known executor identity, not "틸놈틸"
     }

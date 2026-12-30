@@ -336,7 +336,7 @@ public sealed class ActiveCooldownsTests
         dm.SaveNickname(SharedUid, "본인", isExecutor: true, server: 3, jobByte: RangerJobByte);
 
         SkillCooldownView row = Assert.Single(
-            dm.ActiveCooldowns(t0 + 2_000).Where(r => r.GroupId == BlessedBow && !r.IsReady));
+            dm.ActiveCooldowns(t0 + 2_000), r => r.GroupId == BlessedBow && !r.IsReady);
         Assert.Equal(78_000, row.RemainingMs);
     }
 }
