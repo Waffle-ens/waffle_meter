@@ -513,8 +513,8 @@ public partial class SettingsWindow : Window
         }
     }
 
-    /// <summary>목록에서만 지운다 — 서버로는 아무것도 나가지 않는다(동의·공개 그대로). 네트워크가 없어 UI 스레드에서
-    /// 바로 처리한다.</summary>
+    /// <summary>목록에서만 지운다 — 서버로는 아무것도 나가지 않는다(동의·공개 그대로). 컨텐츠 관리·재화 관리의 그
+    /// 캐릭터 기록도 함께 지운다. 네트워크가 없어 UI 스레드에서 바로 처리한다.</summary>
     private void OnRemoveCharacter(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement fe && fe.DataContext is ConsentCharacterRow row)

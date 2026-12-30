@@ -618,6 +618,8 @@ public partial class App : Application
             svm.PlayReplayRequested = () => PlayReplayFromPicker(services, window);
             svm.DummyResetRequested = () => _engine?.RequestDummyReset(); // 허수아비 DPS 초기화 button (settings tab)
             svm.CooldownPickerRequested = () => ToggleCooldownPicker(services);
+            // '목록에서 제거' 는 컨텐츠 관리·재화 관리에서도 그 캐릭터를 지운다(패널 ✕ 와 같은 처리).
+            svm.CharacterRemoved = hash => ForgetCharacterContent(services, hash);
             // "미터 폭 490px (화면의 25.5%)" — 사용자가 불만을 말한 단위가 곧 화면 점유율이라, 권장값을
             // 지어내는 대신 지금 사실을 보고한다. 설정창은 미터 창을 모르므로 App 이 꽂아 준다.
             svm.SetMeterWidthProbe(() => _overlayWindow?.ActualWidth ?? 0);
@@ -1935,91 +1937,14 @@ public partial class App : Application
         // ✕ on a row forgets that character. The store's key is a hash of (server, nickname), so a rename
         // leaves the old character behind as a row that can never update — this is the only way to clear it.
         // Removing the character that's currently logged in is allowed; its next broadcast simply re-adds it.
+        // 설정 › 내 캐릭터 관리에서도 함께 빠진다(오너 요청 2026-12-30: 한쪽에서 지우면 양쪽에서 사라져야 한다).
+        // 동의는 건드리지 않는다 — 목록에서 숨길 뿐이고(StatsConsentManager.HideCharacter), 접속 중인 캐릭터는
+        // 숨기지 않으므로 그 줄은 설정에 그대로 남는다. 로스터가 이름을 동의 목록에서 읽으므로 숨김이 먼저다.
         _aetherViewModel.RemoveRequested += hash =>
         {
-            AetherPerCharacterStore store = AetherPerCharacterStore.Parse(
-                _settings!.AetherPerCharacter, _settings.AetherCharacterNames);
-            if (store.RemoveAll([hash]))
-            {
-                _settings.AetherPerCharacter = store.Serialize();
-                _settings.AetherCharacterNames = store.SerializeNames();
-            }
-
-            // The row is gone from the list, so its weekly-clear records must go too — otherwise a re-detected
-            // character would inherit the clears of the one the user just forgot.
-            WeeklyContentStore weekly = WeeklyContentStore.Parse(_settings.WeeklyContentClears);
-            if (weekly.RemoveAll([hash]))
-            {
-                _settings.WeeklyContentClears = weekly.Serialize();
-            }
-
-            EntryTicketStore tickets = EntryTicketStore.Parse(_settings.EntryTickets);
-            if (tickets.RemoveAll([hash]))
-            {
-                _settings.EntryTickets = tickets.Serialize();
-            }
-
-            // Same reasoning for the corridor clocks — a forgotten character must leave nothing behind in any
-            // store, or a re-detected one inherits records it never earned.
-            AbyssCorridorStore corridors = AbyssCorridorStore.Parse(_settings.AbyssCorridors);
-            if (corridors.RemoveAll([hash]))
-            {
-                _settings.AbyssCorridors = corridors.Serialize();
-            }
-
-            // The 점령 개수 reading is per character too, and it is what picks which side of the broadcast is
-            // ours — leaving one behind would let a forgotten character keep deciding that. The server-wide
-            // ownership rows stay: they describe the abyss, not this character.
-            AbyssArtifactStore artifacts = AbyssArtifactStore.Parse(_settings.AbyssArtifacts);
-            if (artifacts.RemoveAll([hash]))
-            {
-                _settings.AbyssArtifacts = artifacts.Serialize();
-            }
-
-            // The character's currency rows go with it. The 서버 창고 row stays — it is the account's on that
-            // server, not this character's.
-            CurrencyStore currencies = CurrencyStore.Parse(_settings.Currencies);
-            if (currencies.RemoveAll([hash]))
-            {
-                _settings.Currencies = currencies.Serialize();
-            }
-
-            // Its account membership goes too — a forgotten character must not keep an account of its own on the
-            // 총 키나 lines. The 서버 창고 reading it saw describes the ACCOUNT's warehouse, not this character, so it is
-            // handed to a character of the same account still on the panel (the newer reading wins) before it goes;
-            // left under the forgotten hash, nothing would read it and a re-created name could inherit it.
-            AccountGroupStore groups = AccountGroupStore.Parse(_settings.AccountGroups);
-            CurrencyStore observed = CurrencyStore.Parse(_settings.AccountObservations);
-            if (groups.GroupOf(hash) is { } membership)
-            {
-                var onPanel = new HashSet<string>(store.All().Select(kv => kv.Key), StringComparer.Ordinal);
-                if (groups.MembersOf(membership.GroupId).FirstOrDefault(h => h != hash && onPanel.Contains(h)) is { } heir)
-                {
-                    // The 슈고 열쇠 pools are the account's too, and travel together (one reading, one time).
-                    foreach (string slug in new[]
-                             {
-                                 CurrencyCatalog.ServerStorageKina, CurrencyCatalog.ShugoKeyBase, CurrencyCatalog.ShugoKeyBonus,
-                             })
-                    {
-                        if (observed.Character(hash, slug) is { } seen)
-                        {
-                            observed.UpsertCharacter(heir, slug, seen.Count, seen.ObservedAtMs);
-                        }
-                    }
-                }
-            }
-
-            if (observed.RemoveAll([hash]))
-            {
-                _settings.AccountObservations = observed.Serialize();
-            }
-
-            if (groups.RemoveAll([hash]))
-            {
-                _settings.AccountGroups = groups.Serialize();
-            }
-
-            RefreshAetherRoster(services);
+            services.Consent.HideCharacter(hash);
+            ForgetCharacterContent(services, hash);
+            (_settingsWindow?.DataContext as SettingsViewModel)?.RefreshConsentState(); // 열려 있으면 줄이 바로 빠진다
         };
 
         // A move from an unfolded 총 키나 line: the user puts a character in another account (or one of its own), or
@@ -2204,6 +2129,102 @@ public partial class App : Application
         _memoPanelShown = true;
         _memoPanel.Present(true);
         _memoPanel.ReassertTopmostIfBuried();
+    }
+
+    /// <summary>
+    /// 한 캐릭터의 컨텐츠 관리·재화 관리 기록을 전부 지우고 패널을 다시 그린다. 패널 줄의 ✕ 와 설정 › 내 캐릭터
+    /// 관리의 '목록에서 제거' 가 같이 쓴다 — 한쪽에서 지운 캐릭터가 다른 쪽에 남으면 안 된다.
+    /// </summary>
+    private void ForgetCharacterContent(MeterServices services, string hash)
+    {
+        if (_settings is null)
+        {
+            return;
+        }
+
+        AetherPerCharacterStore store = AetherPerCharacterStore.Parse(
+            _settings.AetherPerCharacter, _settings.AetherCharacterNames);
+        if (store.RemoveAll([hash]))
+        {
+            _settings.AetherPerCharacter = store.Serialize();
+            _settings.AetherCharacterNames = store.SerializeNames();
+        }
+
+        // The row is gone from the list, so its weekly-clear records must go too — otherwise a re-detected
+        // character would inherit the clears of the one the user just forgot.
+        WeeklyContentStore weekly = WeeklyContentStore.Parse(_settings.WeeklyContentClears);
+        if (weekly.RemoveAll([hash]))
+        {
+            _settings.WeeklyContentClears = weekly.Serialize();
+        }
+
+        EntryTicketStore tickets = EntryTicketStore.Parse(_settings.EntryTickets);
+        if (tickets.RemoveAll([hash]))
+        {
+            _settings.EntryTickets = tickets.Serialize();
+        }
+
+        // Same reasoning for the corridor clocks — a forgotten character must leave nothing behind in any
+        // store, or a re-detected one inherits records it never earned.
+        AbyssCorridorStore corridors = AbyssCorridorStore.Parse(_settings.AbyssCorridors);
+        if (corridors.RemoveAll([hash]))
+        {
+            _settings.AbyssCorridors = corridors.Serialize();
+        }
+
+        // The 점령 개수 reading is per character too, and it is what picks which side of the broadcast is
+        // ours — leaving one behind would let a forgotten character keep deciding that. The server-wide
+        // ownership rows stay: they describe the abyss, not this character.
+        AbyssArtifactStore artifacts = AbyssArtifactStore.Parse(_settings.AbyssArtifacts);
+        if (artifacts.RemoveAll([hash]))
+        {
+            _settings.AbyssArtifacts = artifacts.Serialize();
+        }
+
+        // The character's currency rows go with it. The 서버 창고 row stays — it is the account's on that
+        // server, not this character's.
+        CurrencyStore currencies = CurrencyStore.Parse(_settings.Currencies);
+        if (currencies.RemoveAll([hash]))
+        {
+            _settings.Currencies = currencies.Serialize();
+        }
+
+        // Its account membership goes too — a forgotten character must not keep an account of its own on the
+        // 총 키나 lines. The 서버 창고 reading it saw describes the ACCOUNT's warehouse, not this character, so it is
+        // handed to a character of the same account still on the panel (the newer reading wins) before it goes;
+        // left under the forgotten hash, nothing would read it and a re-created name could inherit it.
+        AccountGroupStore groups = AccountGroupStore.Parse(_settings.AccountGroups);
+        CurrencyStore observed = CurrencyStore.Parse(_settings.AccountObservations);
+        if (groups.GroupOf(hash) is { } membership)
+        {
+            var onPanel = new HashSet<string>(store.All().Select(kv => kv.Key), StringComparer.Ordinal);
+            if (groups.MembersOf(membership.GroupId).FirstOrDefault(h => h != hash && onPanel.Contains(h)) is { } heir)
+            {
+                // The 슈고 열쇠 pools are the account's too, and travel together (one reading, one time).
+                foreach (string slug in new[]
+                         {
+                             CurrencyCatalog.ServerStorageKina, CurrencyCatalog.ShugoKeyBase, CurrencyCatalog.ShugoKeyBonus,
+                         })
+                {
+                    if (observed.Character(hash, slug) is { } seen)
+                    {
+                        observed.UpsertCharacter(heir, slug, seen.Count, seen.ObservedAtMs);
+                    }
+                }
+            }
+        }
+
+        if (observed.RemoveAll([hash]))
+        {
+            _settings.AccountObservations = observed.Serialize();
+        }
+
+        if (groups.RemoveAll([hash]))
+        {
+            _settings.AccountGroups = groups.Serialize();
+        }
+
+        RefreshAetherRoster(services);
     }
 
     /// <summary>Rebuild the 컨텐츠 관리 rows from the persisted stores. Cheap (a few dozen records parsed from two
