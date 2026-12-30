@@ -249,7 +249,7 @@ public sealed class DataManagerPartySlotsFreezeTests
             new List<OperatingData>());
 
         Assert.Equal(7, log.Report.PartySlots[3]);   // party-2 slot kept -> isRaid stays detectable
-        Assert.True(log.Report.PartySlots.Values.Any(s => s > 4));
+        Assert.Contains(log.Report.PartySlots.Values, s => s > 4);
     }
 
     [Fact]

@@ -118,7 +118,7 @@ public class JoinRequestStoreTests
         store.Remove(3, admit: true);
 
         now += 500;
-        Assert.Empty(store.Snapshot().Where(r => r.Requester is 1 or 2));
+        Assert.DoesNotContain(store.Snapshot(), r => r.Requester is 1 or 2);
         Assert.Empty(store.Snapshot());
     }
 

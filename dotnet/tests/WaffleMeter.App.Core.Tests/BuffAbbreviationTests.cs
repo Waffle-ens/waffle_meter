@@ -45,8 +45,8 @@ public sealed class BuffAbbreviationTests
     {
         var names = ShippedVoicePackTests.BuffNames().ToHashSet(StringComparer.Ordinal);
 
-        Assert.Empty(BuffAbbreviation.Exempt.Where(e => !names.Contains(e)));
-        Assert.Empty(BuffAbbreviation.Exempt.Where(e => BuffAbbreviation.All.ContainsKey(e)));
+        Assert.DoesNotContain(BuffAbbreviation.Exempt, e => !names.Contains(e));
+        Assert.DoesNotContain(BuffAbbreviation.Exempt, e => BuffAbbreviation.All.ContainsKey(e));
     }
 
     /// <summary>공백·기호를 뺀 한글 4글자 이상인 이름은 표에 있거나, 오너가 줄이지 않기로 한 목록(Exempt)에
