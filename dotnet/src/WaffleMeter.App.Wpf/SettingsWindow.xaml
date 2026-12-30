@@ -2298,7 +2298,7 @@
 
                         <Border Style="{StaticResource SectionDivider}"/>
                         <TextBlock Text="내 캐릭터 관리" Style="{StaticResource SectionHeader}" Margin="0,0,0,6"/>
-                        <TextBlock Text="익명 통계에 동의한 내 캐릭터들의 공개 여부를 바꾸거나 동의를 철회할 수 있습니다. (철회하면 이후 업로드가 중단되고, 이 목록에서도 제거됩니다. 다시 동의하면 다시 나타납니다.)"
+                        <TextBlock Text="익명 통계에 동의한 내 캐릭터들의 공개 여부를 바꾸거나 동의를 철회할 수 있습니다. (철회하면 이후 업로드가 중단되고, 이 목록에서도 제거됩니다. 다시 동의하면 다시 나타납니다.) 이 PC에서 잠깐 접속한 다른 사람의 캐릭터는 '목록에서 제거'로 지우세요. 동의와 공개 설정은 그대로 둡니다."
                                    Style="{StaticResource SettingDesc}" Margin="0,0,0,8" TextWrapping="Wrap"/>
                         <ItemsControl ItemsSource="{Binding ConsentCharacters}">
                             <ItemsControl.ItemTemplate>
@@ -2306,16 +2306,18 @@
                                     <Border Background="{DynamicResource Skin.PanelBg}" BorderBrush="{DynamicResource Skin.Border}"
                                             BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,6">
                                         <Grid>
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding Label}" FontWeight="Bold"/>
-                                                    <Border Background="{DynamicResource Skin.AccentSoft}" CornerRadius="3" Padding="4,1" Margin="6,0,0,0"
+                                                <!-- WrapPanel: 버튼이 둘이 되면서 좁은 창에서 이름 줄이 모자란다. 넘치는 배지는
+                                                     잘리지 않고 다음 줄로 내려간다(간격을 오른쪽에 둬서 내려간 줄도 왼쪽이 맞는다). -->
+                                                <WrapPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Label}" FontWeight="Bold" Margin="0,0,6,0"/>
+                                                    <Border Background="{DynamicResource Skin.AccentSoft}" CornerRadius="3" Padding="4,1" Margin="0,0,6,0"
                                                             VerticalAlignment="Center" Visibility="{Binding CurrentBadgeVisibility}">
                                                         <TextBlock Text="현재 접속" FontSize="10" Foreground="{DynamicResource Skin.Accent}"/>
                                                     </Border>
                                                     <!-- 오드 chip — matches the meter footer badge; last-seen per character. -->
-                                                    <Border Background="{DynamicResource Skin.StatBg}" CornerRadius="4" Padding="5,1" Margin="6,0,0,0"
+                                                    <Border Background="{DynamicResource Skin.StatBg}" CornerRadius="4" Padding="5,1" Margin="0,0,6,0"
                                                             VerticalAlignment="Center" Visibility="{Binding AetherVisibility}" ToolTip="오드 (마지막으로 확인된 값)">
                                                         <StackPanel Orientation="Horizontal">
                                                             <Image Source="pack://application:,,,/WaffleMeter.App.Wpf;component/Icons/ode.png"
@@ -2324,7 +2326,7 @@
                                                             <TextBlock Text="{Binding AetherText}" Foreground="#7EE7FF" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                         </StackPanel>
                                                     </Border>
-                                                </StackPanel>
+                                                </WrapPanel>
                                                 <TextBlock Text="{Binding SubLabel}" Style="{StaticResource SettingDesc}"/>
                                                 <!-- 공개 자동 적용 실패: 서버는 비공개인데 사용자는 켠 적이 있는 상태.
                                                      재시도 버튼은 없다 — 옆의 공개 토글이 그대로 재시도 경로다. -->
@@ -2341,6 +2343,22 @@
                                             </StackPanel>
                                             <Button Grid.Column="2" Content="동의 철회" Click="OnRevokeCharacter" IsEnabled="{Binding CanRevoke}" VerticalAlignment="Center"
                                                     ToolTip="철회하면 이후 이 캐릭터의 통계 업로드가 중단되고, 이 목록에서 제거됩니다 (다시 동의하면 다시 나타납니다)."/>
+                                            <!-- 동의·공개는 건드리지 않고 이 PC 의 목록에서만 지운다 (StatsConsentManager.ForgetCharacter).
+                                                 공용 버튼 스타일에는 비활성 표시가 없어서, 접속 중인 캐릭터의 줄에서 눌리지 않는
+                                                 버튼이 눌릴 것처럼 보인다 — 여기서만 흐리게 한다(툴팁이 이유를 말한다). -->
+                                            <Button Grid.Column="3" Content="목록에서 제거" Click="OnRemoveCharacter" IsEnabled="{Binding CanRemove}" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                    ToolTip="{Binding RemoveTooltip}" ToolTipService.ShowOnDisabled="True">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsEnabled" Value="False">
+                                                                <Setter Property="Opacity" Value="0.45"/>
+                                                                <Setter Property="Cursor" Value="Arrow"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
