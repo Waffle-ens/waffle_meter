@@ -4,8 +4,9 @@ namespace WaffleMeter.App.Core;
 /// Pure schedule logic for the field-boss respawn reminder. Given the current timer table (boss code →
 /// target Unix-ms) and the configured lead minutes, it returns which (boss, lead) alerts are due right now:
 /// a lead L is due while the remaining time is in <c>(L-1, L]</c> minutes. WPF-free and side-effect-free;
-/// the caller (AlarmController) polls it each second and de-duplicates by (code, targetMs, lead) so each
-/// alert fires once. Mirrors the shape of <see cref="ShugoAlarm"/>.
+/// the caller (AlarmController) polls it each second and <see cref="FieldBossAlarmLedger"/> de-duplicates —
+/// by (code, targetMs, lead), or once per spawn for a group that spawns together — so each alert fires once.
+/// Mirrors the shape of <see cref="ShugoAlarm"/>.
 /// </summary>
 public static class FieldBossAlarm
 {

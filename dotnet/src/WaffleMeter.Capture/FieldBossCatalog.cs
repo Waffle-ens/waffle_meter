@@ -209,6 +209,30 @@ public static class FieldBossCatalog
     /// no alarm.</summary>
     public static bool IsRemovedFromGame(int code) => RemovedFromGameCodes.Contains(code);
 
+    /// <summary>수호신장 나흐마 묶음의 번호(<see cref="AlarmGroup"/>).</summary>
+    public const int NahmaAlarmGroup = 1;
+
+    /// <summary>수호신장 나흐마(하층 ×3)와 분노한 수호신장 나흐마(중층 ×2) — 같은 시각에 여러 슬롯으로 한꺼번에 뜬다.
+    /// <para>코드를 적지 않고 <b>이름에서</b> 뽑는다. 이 슬롯들은 패치마다 번호가 다시 매겨졌고(2026-10-07·11-11),
+    /// 손으로 적은 목록은 그때마다 한 줄씩 어긋난다.</para></summary>
+    private static readonly HashSet<int> NahmaCodes =
+        Bosses.Where(b => b.Name.EndsWith("수호신장 나흐마", StringComparison.Ordinal)).Select(b => b.Code).ToHashSet();
+
+    /// <summary>
+    /// 리젠 알림을 <b>한 번으로 묶는</b> 보스 묶음의 번호, 묶음이 없으면 0.
+    /// <para>나흐마는 하층에 셋, 중층에 둘이 같은 시각에 뜬다. 피커에는 슬롯마다 줄이 있어 여러 개를 켤 수 있는데,
+    /// 켠 만큼 알림이 같은 순간에 겹쳐 울렸다(오너 제보 2026-12-30). 한 번의 출현은 알림도 한 번이다 —
+    /// 접는 일은 App.Core <c>FieldBossAlarmLedger</c> 가 한다.</para>
+    /// </summary>
+    public static int AlarmGroup(int code) => NahmaCodes.Contains(code) ? NahmaAlarmGroup : 0;
+
+    /// <summary>표에 적힌 순서(= 피커에 보이는 순서). 모르는 코드는 맨 뒤.</summary>
+    public static int DisplayOrder(int code)
+    {
+        int index = Array.FindIndex(Bosses, b => b.Code == code);
+        return index >= 0 ? index : int.MaxValue;
+    }
+
     /// <summary>Wire codes the boss table does not list directly, kept so a record that still carries the old
     /// value resolves. 2101349는 옛 표가 쓰던 "맹목적인 니호그" 코드인데 현행 데이터마인엔 보스가 아니고,
     /// 같은 이름의 실보스는 2101343이라 그쪽을 정본으로 삼되 옛 코드도 받아 준다.</summary>
