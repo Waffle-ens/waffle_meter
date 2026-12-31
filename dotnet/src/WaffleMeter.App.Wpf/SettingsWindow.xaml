@@ -309,13 +309,86 @@
         </Grid.RowDefinitions>
 
         <!-- body: nav rail + content -->
-        <Grid Grid.Row="0" Margin="10,14,10,0">
+        <Grid Grid.Row="0" Margin="10,10,10,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="148"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Grid Grid.Column="0">
+            <!-- 검색칸의 Padding 은 화면에서 두 번 먹는다(공용 TextBox 템플릿이 안쪽 여백으로도 쓴다). 보이는 여백의 절반을 적는다.
+                 설정 찾기: 어느 탭에서나 보인다. 결과는 바로 아래로 펼쳐져 내용 위에 겹친다(SettingsWindow.Search.cs). -->
+            <Grid x:Name="SearchBar" Grid.Row="0" Grid.ColumnSpan="2" Margin="6,0,12,12">
+                <TextBox x:Name="SearchBox" Height="34" FontSize="13" Padding="16,5,40,5" MaxLength="40"
+                         AutomationProperties.Name="설정 찾기" TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"
+                         GotKeyboardFocus="OnSearchFocused" LostKeyboardFocus="OnSearchBlurred"/>
+                <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="12,0,0,0" IsHitTestVisible="False"
+                           HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{DynamicResource Skin.MutedFg}"/>
+                <DockPanel x:Name="SearchHint" IsHitTestVisible="False" Margin="34,0,12,0">
+                    <TextBlock DockPanel.Dock="Right" Text="Ctrl+K" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource Skin.MutedFg}"/>
+                    <TextBlock Text="설정 찾기" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Skin.MutedFg}"/>
+                </DockPanel>
+                <Button x:Name="SearchClear" Style="{StaticResource InlineResetButton}" Content="지우기" Margin="0,0,8,0" Focusable="False"
+                        HorizontalAlignment="Right" Click="OnSearchClear" Visibility="Collapsed"/>
+            </Grid>
+
+            <Grid x:Name="SearchDrop" Grid.Row="1" Grid.ColumnSpan="2" Panel.ZIndex="10" Margin="6,-8,12,8" MaxHeight="400"
+                  VerticalAlignment="Top" Visibility="Collapsed">
+                <Border CornerRadius="8" Background="{DynamicResource Skin.WindowBg}">
+                    <Border.Effect><DropShadowEffect BlurRadius="18" ShadowDepth="4" Direction="270" Opacity="0.35"/></Border.Effect>
+                </Border>
+                <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Skin.Border}" Padding="5">
+                    <Grid>
+                        <TextBlock x:Name="SearchEmpty" FontSize="12.5" Margin="12,12" TextWrapping="Wrap" Foreground="{DynamicResource Skin.MutedFg}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                        <ListBox x:Name="SearchResults" Background="Transparent" BorderThickness="0" Focusable="False"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="설정 검색 결과">
+                            <ListBox.Template>
+                                <ControlTemplate TargetType="ListBox">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><ItemsPresenter/></ScrollViewer>
+                                </ControlTemplate>
+                            </ListBox.Template>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Focusable" Value="False"/>
+                                    <Setter Property="Cursor" Value="Hand"/>
+                                    <EventSetter Event="PreviewMouseLeftButtonUp" Handler="OnSearchResultClick"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="b" CornerRadius="6" Padding="12,7" Background="Transparent"><ContentPresenter/></Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.RowHover}"/></Trigger>
+                                                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.AccentSoft}"/></Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Place}" FontSize="11" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Skin.MutedFg}"/>
+                                            <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource Skin.Fg}"/>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Description}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource Skin.MutedFg}" Visibility="{Binding DescriptionVisibility}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Grid Grid.Row="1" Grid.Column="0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
@@ -413,8 +486,9 @@
             </Button>
             </Grid>
 
-            <ScrollViewer x:Name="ContentScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="16,0,12,0">
-                <Grid>
+            <!-- 좌우 여백은 Padding 이 아니라 안쪽 Margin 이다. Padding 바깥은 잘려서, 검색으로 찾아간 줄의 테두리가 끊긴다. -->
+            <ScrollViewer x:Name="ContentScroll" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <Grid Margin="16,0,12,0">
                     <!-- ===== 미터 화면 ===== -->
                     <StackPanel Visibility="{Binding SelectedNav, Converter={StaticResource NavVis}, ConverterParameter=display}">
                         <TextBlock Text="표시 설정" Style="{StaticResource SectionHeader}"/>

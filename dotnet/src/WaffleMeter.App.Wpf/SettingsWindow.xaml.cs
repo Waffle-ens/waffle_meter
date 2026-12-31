@@ -59,6 +59,7 @@ public partial class SettingsWindow : Window
         _viewModel.RefreshMyNameFx();
         Closed += (_, _) => { _statusTimer.Stop(); _viewModel.DisposeBuffPicker(); _viewModel.StopNameFxPreview(); _viewModel.DetachCharacterMemos(); };
 
+        InitSearch();
         VerifyNavContract();
     }
 
