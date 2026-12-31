@@ -531,6 +531,8 @@ public sealed partial class DetailsViewModel : INotifyPropertyChanged
         }
 
         RefreshGraph(report, series, buffsChanged);
+        _grantedBy = grantedBy;
+        RefreshRange(report);
 
         // 스킬 타임라인. 그래프와 같은 스냅샷-vs-라이브 분기다: 저장된 전투는 얼려 둔 목록을 쓴다
         // (시전 저장소는 저장 직후 잘리므로 다시 계산하면 기록 재생에서 탭이 통째로 빈다).

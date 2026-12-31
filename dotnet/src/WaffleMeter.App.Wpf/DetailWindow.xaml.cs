@@ -55,6 +55,8 @@ public partial class DetailWindow : Window, IReassertableOverlay
         GraphCanvas.MouseLeftButtonDown += OnGraphClick;
         UptimeCanvas.SizeChanged += (_, _) => DrawUptime();
         UptimeCompareCanvas.SizeChanged += (_, _) => DrawUptimeCompare();
+        RangeCanvas.SizeChanged += (_, _) => DrawRangeGraph();
+        Tabs.SelectionChanged += OnTabChanged;
         DataContextChanged += OnDataContextChanged;
     }
 

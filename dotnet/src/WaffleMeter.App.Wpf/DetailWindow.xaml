@@ -423,7 +423,8 @@
 
             <!-- Stat tiles: label above value. 7 per row since nDPS/rDPS joined — 13 tiles in 6 columns would
                  spill a single tile onto a third row. -->
-            <UniformGrid DockPanel.Dock="Top" Columns="7" Margin="0,0,0,10">
+            <StackPanel x:Name="SummaryArea" DockPanel.Dock="Top">
+            <UniformGrid Columns="7" Margin="0,0,0,10">
                 <Border Style="{StaticResource SumTile}"><StackPanel><TextBlock Text="총 피해" Style="{StaticResource SumLabel}"/><TextBlock Text="{Binding TotalDamageText}" Style="{StaticResource SumValue}" Foreground="{Binding AmountBrush}"/></StackPanel></Border>
                 <Border Style="{StaticResource SumTile}"><StackPanel><TextBlock Text="DPS" Style="{StaticResource SumLabel}"/><TextBlock Text="{Binding DpsText}" Style="{StaticResource SumValue}" Foreground="{StaticResource ValueCyan}"/></StackPanel></Border>
                 <!-- nDPS/rDPS: 계산이 안 된 전투에서는 값이 "-" 로 떨어진다(0을 그리면 "버프를 하나도 못 받았다"로
@@ -467,13 +468,13 @@
             </UniformGrid>
 
             <!-- 버프 주고받은 몫 한 줄 요약. rDPS 타일이 "얼마"라면 이 줄은 "어디서 왔나"다. -->
-            <TextBlock DockPanel.Dock="Top" Text="{Binding BuffContributionText}" Visibility="{Binding BuffContributionVisibility}"
+            <TextBlock Text="{Binding BuffContributionText}" Visibility="{Binding BuffContributionVisibility}"
                        Foreground="{DynamicResource Skin.MutedFg}" FontSize="11.5" Margin="2,0,0,10" TextWrapping="Wrap"/>
 
             <!-- 공격 가동률: 보스를 치고 있던 시간의 비율. DPS 와 무관한 표시 전용 지표다.
                  막대는 전투 전체를 시간축으로 펼친 띠 — 청록 = 치는 중, 바탕 = 공백, 보라 = 보스 무적(분모에서 뺌).
                  띠는 GraphCanvas 와 같은 이유로 코드비하인드가 Canvas 에 그린다(DrawUptime). -->
-            <Border DockPanel.Dock="Top" Style="{StaticResource SumTile}" Margin="3,0,3,10" Padding="11,7"
+            <Border Style="{StaticResource SumTile}" Margin="3,0,3,10" Padding="11,7"
                     ToolTip="직접 타격 하나가 그 순간부터 3초를 덮습니다. 덮인 시간 ÷ (전투 시간 − 보스 무적 시간). 지속 피해·소환수 타격은 세지 않습니다. 막대: 청록 = 치는 중 · 바탕 = 공백 · 보라 = 보스 무적.">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
@@ -492,6 +493,7 @@
                     </Grid>
                 </DockPanel>
             </Border>
+            </StackPanel>
 
             <Grid>
                 <TextBlock Text="이 전투에는 표시할 데이터가 없어요." Visibility="{Binding NoDataVisibility}"
@@ -796,6 +798,172 @@
                         </DockPanel>
                     </TabItem>
 
+
+                    <!-- ══════════════ 구간 분석 ══════════════
+                         이 탭에서는 위쪽 요약(SummaryArea)을 접는다. 그래프는 코드비하인드가 그린다(DetailWindow.Range.cs). -->
+                    <TabItem x:Name="RangeTab" Style="{StaticResource Pill}">
+                        <TabItem.Header>구간 분석</TabItem.Header>
+                        <Grid>
+                            <TextBlock Text="이 전투에는 구간별 자료가 없어요. 구간 분석이 생기기 전에 저장된 전투는 나눠 볼 수 없어요."
+                                       FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Skin.MutedFg}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasRange}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding HasData}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <Grid Visibility="{Binding HasRange, Converter={StaticResource BoolToVis}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*" MinHeight="120"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock DockPanel.Dock="Right" Text="그래프를 끌면 구간을 골라요 · 점선은 보스 HP" FontSize="11.5"
+                                               Foreground="{DynamicResource Skin.MutedFg}" VerticalAlignment="Center" Margin="12,0,4,0"/>
+                                    <!-- 오른쪽 여백 210 은 뒤의 구간 글자 자리다. 단추가 많아 줄이 바뀌어도 글자가 밀려나지 않는다. -->
+                                    <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding RangePresets}" Margin="0,0,210,0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <RadioButton Style="{StaticResource MiniPill}" Content="{Binding Label}"
+                                                             IsChecked="{Binding IsSelected, Mode=OneWay}" Click="OnRangePresetClick"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding RangeText}" Margin="-200,0,0,0" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Skin.Fg}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                </DockPanel>
+                                <Border Grid.Row="1" Background="{DynamicResource Skin.StatBg}" CornerRadius="6"
+                                        BorderBrush="{DynamicResource Skin.SoftBorder}" BorderThickness="1">
+                                    <Grid x:Name="RangeSurface" Background="Transparent" ClipToBounds="True" Cursor="Cross"
+                                          MouseLeftButtonDown="OnRangeDown" MouseMove="OnRangeMove" MouseLeftButtonUp="OnRangeUp"
+                                          LostMouseCapture="OnRangeLost" MouseLeave="OnRangeLeave">
+                                        <Canvas x:Name="RangeCanvas" IsHitTestVisible="False"/>
+                                        <Canvas x:Name="RangeSelection" IsHitTestVisible="False"/>
+                                        <Border x:Name="RangeTip" Visibility="Collapsed" IsHitTestVisible="False" Background="#F20F172A"
+                                                CornerRadius="4" Padding="6,3" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                            <TextBlock x:Name="RangeTipText" Foreground="White" FontSize="11"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <Grid Grid.Row="2" Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <StackPanel>
+                                    <Border DockPanel.Dock="Top" Background="{DynamicResource Skin.TableHeadBg}" CornerRadius="5" Margin="0,0,0,4">
+                                        <Grid Margin="10,6">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/><ColumnDefinition Width="62"/><ColumnDefinition Width="62"/><ColumnDefinition Width="60"/><ColumnDefinition Width="60"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="캐릭터" Style="{StaticResource Head}" TextAlignment="Left"/>
+                                            <TextBlock Grid.Column="1" Text="기여도" Style="{StaticResource Head}"/>
+                                            <TextBlock Grid.Column="2" Text="피해량" Style="{StaticResource Head}"/>
+                                            <TextBlock Grid.Column="3" Text="DPS" Style="{StaticResource Head}"/>
+                                            <TextBlock Grid.Column="4" Text="분당 사용" Style="{StaticResource Head}" ToolTip="1분에 쓴 횟수로 바꾼 값. 이 전투에서 피해를 낸 스킬만 셉니다. 쿨타임이 있는 스킬은 쿨타임이 돈 횟수, 없는 스킬은 시전 방송 횟수입니다."/>
+                                            <TextBlock Grid.Column="5" Text="분당 타수" Style="{StaticResource Head}"/>
+                                        </Grid>
+                                    </Border>
+                                            <ItemsControl ItemsSource="{Binding RangePlayers}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Click="OnRangePlayerClick" Cursor="Hand" Focusable="False" ToolTip="누르면 이 사람의 스킬별 기록을 봅니다.">
+                                                            <Button.Template>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border x:Name="b" CornerRadius="5" Margin="0,1" Padding="9,5" BorderThickness="1"
+                                                                            Background="{DynamicResource Skin.RowBg}" BorderBrush="Transparent">
+                                                                        <ContentPresenter/>
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.RowHover}"/>
+                                                                        </Trigger>
+                                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                            <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>
+                                                                        </DataTrigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Button.Template>
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/><ColumnDefinition Width="62"/><ColumnDefinition Width="62"/><ColumnDefinition Width="60"/><ColumnDefinition Width="60"/></Grid.ColumnDefinitions>
+                                                                <DockPanel>
+                                                                    <Line DockPanel.Dock="Left" X1="0" X2="12" Y1="0" Y2="0" StrokeThickness="3" Stroke="{Binding Brush}"
+                                                                          StrokeDashArray="{Binding Dash}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource CellBold}" TextAlignment="Left" TextTrimming="CharacterEllipsis"/>
+                                                                </DockPanel>
+                                                                <TextBlock Grid.Column="1" Text="{Binding ShareText}" Style="{StaticResource Cell}"/>
+                                                                <TextBlock Grid.Column="2" Text="{Binding DamageText}" Style="{StaticResource Cell}"/>
+                                                                <TextBlock Grid.Column="3" Text="{Binding DpsText}" Style="{StaticResource Cell}"/>
+                                                                <TextBlock Grid.Column="4" Text="{Binding UsesText}" Style="{StaticResource Cell}"/>
+                                                                <TextBlock Grid.Column="5" Text="{Binding HitsText}" Style="{StaticResource Cell}"/>
+                                                            </Grid>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                    <ScrollViewer x:Name="RangeSkillScroll" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <StackPanel>
+                                    <Border DockPanel.Dock="Top" Background="{DynamicResource Skin.TableHeadBg}" CornerRadius="5" Margin="0,0,0,4">
+                                        <Grid Margin="10,6">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="42"/><ColumnDefinition Width="42"/><ColumnDefinition Width="60"/><ColumnDefinition Width="60"/><ColumnDefinition Width="62"/><ColumnDefinition Width="50"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding RangeSkillTitle}" Style="{StaticResource Head}" TextAlignment="Left" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1" Text="사용" Style="{StaticResource Head}" ToolTip="쿨타임이 있는 스킬은 쿨타임이 돈 횟수, 없는 스킬은 시전 방송 횟수입니다."/>
+                                            <TextBlock Grid.Column="2" Text="타수" Style="{StaticResource Head}"/>
+                                            <TextBlock Grid.Column="3" Text="분당 사용" Style="{StaticResource Head}" ToolTip="1분에 쓴 횟수로 바꾼 값. 쿨타임이 있는 스킬은 쿨타임이 돈 횟수, 없는 스킬은 시전 방송 횟수입니다."/>
+                                            <TextBlock Grid.Column="4" Text="분당 타수" Style="{StaticResource Head}"/>
+                                            <TextBlock Grid.Column="5" Text="피해량" Style="{StaticResource Head}"/>
+                                            <TextBlock Grid.Column="6" Text="비중" Style="{StaticResource Head}"/>
+                                        </Grid>
+                                    </Border>
+                                            <TextBlock Text="고른 구간에 넣은 피해가 없어요." FontSize="12" Margin="10,8" Foreground="{DynamicResource Skin.MutedFg}"
+                                                       Visibility="{Binding RangeIsEmpty, Converter={StaticResource BoolToVis}}"/>
+                                            <ItemsControl ItemsSource="{Binding RangeSkills}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border CornerRadius="5" Margin="0,1" Background="{DynamicResource Skin.RowBg}" ClipToBounds="True">
+                                                            <Grid>
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="{Binding Share, Converter={StaticResource RatioToStar}}"/>
+                                                                        <ColumnDefinition Width="{Binding Rest, Converter={StaticResource RatioToStar}}"/>
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <Border Background="{StaticResource ShareFill}"/>
+                                                                </Grid>
+                                                                <Grid Margin="10,6">
+                                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="42"/><ColumnDefinition Width="42"/><ColumnDefinition Width="60"/><ColumnDefinition Width="60"/><ColumnDefinition Width="62"/><ColumnDefinition Width="50"/></Grid.ColumnDefinitions>
+                                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource CellBold}" TextAlignment="Left" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                                                    <TextBlock Grid.Column="1" Text="{Binding UsesText}" Style="{StaticResource Cell}"/>
+                                                                    <TextBlock Grid.Column="2" Text="{Binding HitsText}" Style="{StaticResource Cell}"/>
+                                                                    <TextBlock Grid.Column="3" Text="{Binding UsesRateText}" Style="{StaticResource Cell}"/>
+                                                                    <TextBlock Grid.Column="4" Text="{Binding HitsRateText}" Style="{StaticResource Cell}"/>
+                                                                    <TextBlock Grid.Column="5" Text="{Binding DamageText}" Style="{StaticResource Cell}"/>
+                                                                    <TextBlock Grid.Column="6" Text="{Binding ShareText}" Style="{StaticResource Cell}"/>
+                                                                </Grid>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Grid>
+                        </Grid>
+                    </TabItem>
 
                     <!-- ══════════════ 스킬 타임라인 ══════════════ -->
                     <TabItem Style="{StaticResource Pill}" IsEnabled="{Binding HasTimeline}">

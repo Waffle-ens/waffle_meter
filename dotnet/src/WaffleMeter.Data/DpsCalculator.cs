@@ -49,6 +49,10 @@ public sealed class DpsCalculator
     /// 해석이 틀렸는지 판정하는 데만 쓴다(<see cref="AttackUptime.ExcludeContradicted"/>).</summary>
     private readonly List<long> _cachedDamageTimes = [];
 
+    /// <summary>「구간 분석」(<see cref="BattleTrace"/>)의 원료: uid → (스킬, 지속 피해인가) → 타격의 절대 시각과 피해.
+    /// <see cref="_cachedSkillDetails"/> 와 같은 타격을 세므로 전체 구간의 합이 스킬 표와 맞는다.</summary>
+    private readonly Dictionary<int, Dictionary<(int Code, bool Dot), List<(long At, int Damage)>>> _cachedHits = new();
+
     /// <summary><see cref="_cachedSkillDetails"/>·<see cref="_cachedDpsBuckets"/> 전용 게이트.
     /// <para><b>왜 필요한가.</b> 이 클래스는 캡처 소비자 스레드 전용이라는 계약(<c>MeterServices</c> 주석
     /// "the meter is not internally synchronized")으로 살아왔고, 리포트 틱은 블로킹
@@ -95,6 +99,7 @@ public sealed class DpsCalculator
             _cachedDpsBuckets.Clear();
             _cachedDirectHits.Clear();
             _cachedDamageTimes.Clear();
+            _cachedHits.Clear();
         }
 
         _cachedJudgment.Clear();
@@ -534,6 +539,18 @@ public sealed class DpsCalculator
 
                 long second = ts / 1000L;
                 buckets[second] = buckets.GetValueOrDefault(second) + packet.Damage;
+
+                if (!_cachedHits.TryGetValue(user.Id, out var bySkill))
+                {
+                    _cachedHits[user.Id] = bySkill = new();
+                }
+
+                if (!bySkill.TryGetValue((packet.SkillCode, packet.Dot), out var skillHits))
+                {
+                    bySkill[(packet.SkillCode, packet.Dot)] = skillHits = [];
+                }
+
+                skillHits.Add((ts, packet.Damage));
 
                 // 공격 가동률 원료. 피해 0(회피·막힘 등)은 "들어간 타격"이 아니라 뺀다.
                 if (packet.Damage > 0)
@@ -1119,6 +1136,7 @@ public sealed class DpsCalculator
             lock (_cacheGate)
             {
                 _cachedSkillDetails.Remove(u.Id);
+                _cachedHits.Remove(u.Id);
             }
         }
     }
@@ -1487,6 +1505,55 @@ public sealed class DpsCalculator
         return result;
     }
 
+    /// <summary>「구간 분석」의 원료. 저장 전투는 얼린 값, 진행 중 전투는 지금까지의 타격이다. UI 스레드에서도 들어온다.</summary>
+    public BattleTrace GetTrace(DpsReport report) => report.Trace ?? BuildTrace(report);
+
+    private BattleTrace BuildTrace(DpsReport data)
+    {
+        long start = data.BattleStart, duration = data.BattleEnd - start;
+        if (start <= 0 || duration < 1 || duration > AttackUptime.MaxDurationMs)
+        {
+            return BattleTrace.Empty;
+        }
+
+        var hits = new Dictionary<int, List<SkillHits>>();
+        IEnumerable<int> uids = data.Contributors.Select(u => u.Id)
+            .OrderByDescending(uid => uid == data.ExecutorId)
+            .ThenByDescending(uid => data.Information.GetValueOrDefault(uid)?.Amount ?? 0)
+            .Take(BattleTrace.MaxPlayers);
+        lock (_cacheGate)
+        {
+            foreach (int uid in uids)
+            {
+                if (!_cachedHits.TryGetValue(uid, out var bySkill))
+                {
+                    continue;
+                }
+
+                hits[uid] = bySkill.Select(kv =>
+                {
+                    var rows = new int[kv.Value.Count * 2];
+                    int i = 0, previous = 0;
+                    foreach ((long at, int damage) in kv.Value.OrderBy(h => h.At))
+                    {
+                        // 시작 직전의 선제 타격은 0초로 접는다. 버리면 전체 구간의 합이 총 피해와 어긋난다.
+                        int offset = (int)Math.Clamp(at - start, 0, duration);
+                        rows[i++] = offset - previous;
+                        rows[i++] = damage;
+                        previous = offset;
+                    }
+
+                    return new SkillHits(kv.Key.Code, kv.Key.Dot, rows);
+                }).ToList();
+            }
+        }
+
+        (int[] hp, List<GroggyWindow> groggy) = data.Target is { Mob.IsDummy: false } target
+            ? _dm.BossTrace(target, start, data.BattleEnd)
+            : ([], []);
+        return new BattleTrace(hits, hp, groggy);
+    }
+
     private Dictionary<int, long[]> BuildDpsSeries(DpsReport data)
     {
         var result = new Dictionary<int, long[]>();
@@ -1765,6 +1832,7 @@ public sealed class DpsCalculator
         _recentData.BuffIntervals = buffIntervals;
         _recentData.SkillCasts = skillCasts;
         _recentData.AttackUptime = attackUptime;
+        _recentData.Trace = BuildTrace(_recentData); // 타격 누적기도 다음 전투가 시작되면 비워진다
         // 판정 교차표도 같은 이유로 여기서 얼린다 — 저장 리포트는 Packets = null 이고 누적기는 다음 전투가
         // 시작될 때 비워지므로, 여기서 안 얼리면 업로드 시점에 만들 방법이 원리적으로 없다.
         _recentData.SelfJudgment = _cachedJudgment.Build(

@@ -393,6 +393,9 @@ public interface ICaptureGameData
     /// <para>⚠️ <paramref name="max"/>를 캐시하지 마라 — 보스·세션마다 다르고 도중에 바뀌기도 한다.
     /// 그리고 발신자가 보스 전용이 아니므로 어느 엔티티를 볼지는 받는 쪽이 고른다.</para></summary>
     void SaveGroggyGauge(int entityId, long max, long cur) { }
+
+    /// <summary>0xE005 의 상태 바이트. 그로기가 시작될 때 한 번, 끝나면 다음 게이지 방송에서 거짓으로 온다.</summary>
+    void SaveGroggyState(int entityId, bool groggy, long arrivedAt) { }
 }
 
 /// <summary>No catalog / empty runtime map; all writes no-op (default capture-only context).</summary>
