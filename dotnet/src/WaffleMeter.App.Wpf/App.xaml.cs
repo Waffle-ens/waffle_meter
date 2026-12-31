@@ -501,7 +501,11 @@ public partial class App : Application
                 {
                     s.MemoLocked = false;
                 }
-            });
+            },
+            openSettings: () => OpenSettingsFromTray(window),
+            resetPosition: () => RecoverMeterPosition(services, window));
+        WindowEdgeSnapper.Attach(window, () => _settings.SnapToEdges);
+        WireWindowBehavior(_controller, viewModel, _settings);
         window.PositionChanged += (left, top) => SavePosition(services.Props, left, top);
 
         // Single-instance: surface this (running) instance when a later launch signals us, so relaunching
@@ -738,6 +742,7 @@ public partial class App : Application
         _engine.ReportUpdated += report => Dispatcher.Invoke(() =>
         {
             _lastReport = report;
+            NoteLiveCombat(report);
             // Combat-active = recent damage; a few seconds of grace covers the gaps between hits in a fight.
             // Set from the LIVE report before any early-return (history replay) so the field-boss "mute in
             // combat" gate always reflects real combat, not the displayed (frozen) battle.
@@ -2109,7 +2114,7 @@ public partial class App : Application
             _settings.ShowMemo,
             _controller?.OverlayForegroundOk ?? true,
             _settings.MemoKeepWhenMeterHidden,
-            _controller?.IsVisible ?? true,
+            _controller?.MeterWanted ?? true,
             _memoPanel.IsEditing);
 
         if (!show)
@@ -4111,6 +4116,7 @@ public partial class App : Application
     {
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _controller?.Stop(); // unhook the foreground WinEvent + stop the poll
+        _idleLookTimer?.Stop();
         _alarms?.Stop();
         _buffPresets?.Dispose();
         _memoTimer?.Stop();
@@ -4148,6 +4154,7 @@ public partial class App : Application
             w.Show();
             w.Park(); // HWND + ex-style 만 세우고 숨긴 채 대기 — 모드가 켜질 때 폴이 Present 한다
             AttachScreenClamp(w);
+            WindowEdgeSnapper.Attach(w, () => _settings?.SnapToEdges ?? false);
         }
 
         // 표시 여부의 주인은 자동 숨김 폴이다. 여기서 직접 Show/Hide 하면 폴과 매 틱 싸운다 —

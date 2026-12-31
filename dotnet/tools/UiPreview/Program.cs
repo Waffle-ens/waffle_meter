@@ -42,6 +42,15 @@ internal static class Program
             Source = new Uri("pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/MeterChrome.xaml"),
         });
 
+        // 창 동작은 설정 검증과 독립이고 몇 초면 끝난다 — 먼저 갈라져 나간다.
+        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "windows")
+        {
+            WindowBehaviorPreview.Run(
+                new ResourceDictionary { Source = new Uri("pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.Dark.xaml") },
+                outDir, new MeterColorTheme(new PropertyHandler()));
+            return;
+        }
+
         VerifySettings();
 
         var props = new PropertyHandler();

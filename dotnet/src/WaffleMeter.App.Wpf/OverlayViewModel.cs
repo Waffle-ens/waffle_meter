@@ -716,6 +716,20 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
 
     /// <summary>Driven by the overlay window whenever click-through toggles (hotkey, or taskbar-mode reset
     /// clearing it) so the header lock badge always reflects the real pass-through state.</summary>
+    private double _dimOpacity = 1.0;
+    /// <summary>미터 전체의 진하기. 대기 중 자동 투명화가 낮춘다(<c>MeterRootChrome</c> 이 이어 그린다).</summary>
+    public double DimOpacity { get => _dimOpacity; private set => Set(ref _dimOpacity, value); }
+
+    private bool _headerButtonsShown = true;
+    /// <summary>헤더 버튼과 투명도 슬라이더를 지금 보일지. 숨겨도 자리는 그대로다.</summary>
+    public bool HeaderButtonsShown { get => _headerButtonsShown; private set => Set(ref _headerButtonsShown, value); }
+
+    public void SetIdleLook(double opacity, bool headerButtons)
+    {
+        DimOpacity = opacity;
+        HeaderButtonsShown = headerButtons;
+    }
+
     public void SetClickThroughIndicator(bool on) => ClickThroughVisibility = on ? Visibility.Visible : Visibility.Collapsed;
 
     private Visibility _updateReadyVisibility = Visibility.Collapsed;

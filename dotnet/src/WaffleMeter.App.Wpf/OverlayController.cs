@@ -72,6 +72,28 @@ public sealed class OverlayController
     /// 트레이 분기는 이 플래그로 그 인자를 만든다.</para></summary>
     public bool KeepOverlayWhenHidden { get; private set; }
 
+    /// <summary>미터를 띄워도 되는지 묻는 추가 조건(「전투 중에만 표시」). 트레이 숨김·게임 포그라운드와 <b>AND</b>
+    /// 다 — 사용자가 직접 숨긴 미터에는 묻지도 않는다. null 이면 조건 없음.</summary>
+    public Func<bool>? MeterGate { get; set; }
+
+    /// <summary><see cref="MeterGate"/> 가 미터를 내려 둔 상태인가. 폴이 갱신한다.</summary>
+    private bool _gated;
+
+    /// <summary>사용자나 자동 숨김이 내려 두지 않은 상태 — 게임 포그라운드는 섞지 않는다.</summary>
+    public bool MeterWanted => IsVisible && !_gated;
+
+    /// <summary>사용자가 단축키·트레이로 미터를 직접 띄웠다.</summary>
+    public event Action? ShownByUser;
+
+    /// <summary>자동으로 내려가 있던 미터를 다음 폴까지 기다리지 않고 다시 판단한다.</summary>
+    public void WakeIfGated()
+    {
+        if (_gated)
+        {
+            Poll();
+        }
+    }
+
     /// <summary>True while the meter is actually on screen (game foreground + not tray-hidden). Secondary
     /// overlays (e.g. the combat-assist buff overlay) mirror this so they hide when the game loses focus.</summary>
     public bool MeterShown { get; private set; } = true;
@@ -248,9 +270,9 @@ public sealed class OverlayController
     {
         try
         {
-            if (!IsVisible || DetectForeground() != Foreground.Aion)
+            if (!MeterWanted || DetectForeground() != Foreground.Aion)
             {
-                return; // tray-hidden, or something other than the game took focus
+                return; // tray-hidden, hidden outside combat, or something other than the game took focus
             }
 
             _parkPending = 0;
@@ -362,6 +384,8 @@ public sealed class OverlayController
             _aionEverFocused = false;
         }
 
+        _gated = false;
+        ShownByUser?.Invoke();
         PresentMeter();
         ParkAnimations(false);
     }
@@ -369,6 +393,8 @@ public sealed class OverlayController
     /// <summary>Tray "input recover": force the overlay back on top, interactive.</summary>
     public void Present()
     {
+        _gated = false;
+        ShownByUser?.Invoke();
         PresentMeter();
         ParkAnimations(false);
     }
@@ -385,7 +411,7 @@ public sealed class OverlayController
     {
         KeepOverlayWhenHidden = enabled;
         _props.SetProperty("keepOverlayWhenMeterHidden", enabled ? "true" : "false");
-        if (!IsVisible)
+        if (!MeterWanted)
         {
             SyncCompanion(enabled && (!IsAutoHide || DetectForeground() != Foreground.Other));
         }
@@ -397,8 +423,16 @@ public sealed class OverlayController
         LogDiag(fg); // de-duplicated foreground-state trace (logged before the IsVisible gate so a
                      // tray-hidden episode is captured too — distinguishes auto-hide-park from IsVisible=false)
 
-        if (!IsVisible)
+        _gated = IsVisible && MeterGate?.Invoke() == false;
+        if (!MeterWanted)
         {
+            if (_gated)
+            {
+                // 트레이로 숨길 때(HideToTray)와 같은 두 줄. 컴패니언은 아래에서 '미터를 숨겨도 오버레이 유지'를 탄다.
+                FadeMeter();
+                ParkAnimations(true);
+            }
+
             MeterShown = false;
             // Decoupled buff overlay: with "메터 숨겨도 오버레이 유지" on, the companion stays while the meter is
             // tray-hidden, but STILL follows the game foreground (park only when a DIFFERENT app is genuinely
@@ -584,10 +618,10 @@ public sealed class OverlayController
         {
             string line = string.Format(
                 CultureInfo.InvariantCulture,
-                "detect={0} isVisible={1} parked={2} topmost={3} autoHide={4} fgPid={5} fgExe={6} openProc={7} aionPidCache={8} reAcquireHit={9}",
+                "detect={0} isVisible={1} parked={2} topmost={3} autoHide={4} fgPid={5} fgExe={6} openProc={7} aionPidCache={8} reAcquireHit={9} gated={10}",
                 fg, IsVisible, _window.DiagParked, _window.DiagTopmost, IsAutoHide, _diagFgPid,
                 string.IsNullOrEmpty(_diagFgExe) ? "?" : _diagFgExe,
-                _diagOpenProcOk, _aionPid, _diagReacquireHit);
+                _diagOpenProcOk, _aionPid, _diagReacquireHit, _gated);
             if (line == _lastDiagLine)
             {
                 return; // unchanged since the last tick — keep the log small

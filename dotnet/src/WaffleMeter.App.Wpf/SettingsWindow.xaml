@@ -1272,6 +1272,23 @@
                             <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsAutoHide}"/>
                         </Grid>
 
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="전투 중에만 표시" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="전투가 시작되면 미터를 띄우고, 끝나면 잠시 뒤 숨깁니다. 직접 숨긴 미터(단축키·트레이)는 전투가 시작돼도 뜨지 않습니다. 설정·전투 기록·상세 창을 열어 둔 동안에는 숨기지 않습니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CombatOnly}"/>
+                        </Grid>
+                        <Grid Margin="16,0,0,14" Visibility="{Binding CombatOnly, Converter={StaticResource BoolToVis}}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="{Binding CombatOnlyDelaySec, StringFormat='전투가 끝나고 {0}초 뒤 숨기기'}" Style="{StaticResource SettingTitle}"/>
+                            </StackPanel>
+                            <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="3" Maximum="60" Value="{Binding CombatOnlyDelaySec}"
+                                    TickFrequency="1" IsSnapToTickEnabled="True"/>
+                        </Grid>
+
                         <Grid Margin="0,0,0,14" IsEnabled="{Binding TaskbarModeEnabled}">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,16,0">
@@ -1295,7 +1312,49 @@
                             <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding KeepOverlayWhenMeterHidden}"/>
                         </Grid>
                         <Border Style="{StaticResource SectionDivider}"/>
+                        <TextBlock Text="대기 중 모습" Style="{StaticResource SectionHeader}" Margin="0,0,0,10"/>
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="대기 중 자동 투명화" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="전투 중이 아니고 커서도 미터 위에 없으면 미터 전체를 흐리게 합니다. 전투가 시작되거나 커서를 올리면 바로 돌아옵니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IdleDim}"/>
+                        </Grid>
+                        <Grid Margin="16,0,0,14" Visibility="{Binding IdleDim, Converter={StaticResource BoolToVis}}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="{Binding IdleDimDelaySec, StringFormat='{}{0}초 뒤 흐리게'}" Style="{StaticResource SettingTitle}"/>
+                            </StackPanel>
+                            <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="1" Maximum="30" Value="{Binding IdleDimDelaySec}"
+                                    TickFrequency="1" IsSnapToTickEnabled="True"/>
+                        </Grid>
+                        <Grid Margin="16,0,0,14" Visibility="{Binding IdleDim, Converter={StaticResource BoolToVis}}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="{Binding IdleDimOpacity, StringFormat='흐려졌을 때 진하기 — {0}%'}" Style="{StaticResource SettingTitle}"/>
+                            </StackPanel>
+                            <Slider Grid.Column="1" VerticalAlignment="Center" Minimum="20" Maximum="90" Value="{Binding IdleDimOpacity}"
+                                    TickFrequency="5" IsSnapToTickEnabled="True"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="헤더 버튼 항상 표시" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="끄면 미터 위쪽 버튼과 투명도 막대가 커서를 올렸을 때만 나옵니다. 클릭 통과로 잠근 동안에는 나오지 않습니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding HeaderButtonsAlways}"/>
+                        </Grid>
+                        <Border Style="{StaticResource SectionDivider}"/>
                         <TextBlock Text="위치와 모니터" Style="{StaticResource SectionHeader}" Margin="0,0,0,10"/>
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="모니터 가장자리에 붙이기" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="미터를 끌어 화면 가장자리에 가까이 대면 붙습니다. 작업표시줄은 피하고, 옆 모니터와 이어진 쪽에는 붙지 않습니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding SnapToEdges}"/>
+                        </Grid>
                         <Grid Margin="0,0,0,4">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,16,0">

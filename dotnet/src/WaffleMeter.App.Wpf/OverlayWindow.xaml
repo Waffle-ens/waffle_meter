@@ -125,9 +125,11 @@
                             </Style>
                         </StackPanel.Style>
                         <TextBlock FontFamily="Segoe UI" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource Skin.MeterInk}">Waffle <Run FontWeight="Normal">Meter</Run></TextBlock>
-                        <Border Style="{StaticResource MeterDivider}" Margin="12,0"/>
+                        <Grid Style="{StaticResource HeaderButtonGroup}">
+                            <Border Style="{StaticResource MeterDivider}" Margin="12,0"/>
+                        </Grid>
                     </StackPanel>
-                    <Grid Grid.Column="2" HorizontalAlignment="Stretch" Margin="0,0,5,0">
+                    <Grid Grid.Column="2" HorizontalAlignment="Stretch" Margin="0,0,5,0" Style="{StaticResource HeaderButtonGroup}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*" MaxWidth="72"/>
@@ -152,7 +154,23 @@
                         </Slider>
                     </Grid>
                 </Grid>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- 버튼을 숨긴 동안의 잠금 표시. 버튼 옆 자물쇠는 버튼과 함께 숨으므로 오른쪽 끝에 따로 둔다. -->
+                <TextBlock Grid.Column="1" Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource Skin.MeterGold}"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" IsHitTestVisible="False"
+                           AutomationProperties.Name="클릭스루 잠금" Visibility="{Binding ClickThroughVisibility}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="local:SmoothOpacity.Target" Value="0"/>
+                            <Setter Property="Opacity" Value="0"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HeaderButtonsShown}" Value="False">
+                                    <Setter Property="local:SmoothOpacity.Target" Value="1"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Style="{StaticResource HeaderButtonGroup}">
                     <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource Skin.MeterGold}"
                                VerticalAlignment="Center" Margin="2,0,4,0" IsHitTestVisible="False"
                                AutomationProperties.Name="클릭스루 잠금" Visibility="{Binding ClickThroughVisibility}"/>
