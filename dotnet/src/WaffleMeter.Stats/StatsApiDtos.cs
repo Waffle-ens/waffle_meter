@@ -133,3 +133,18 @@ public sealed record TierLookupResult(
     int Battles = 0,
     int CohortSize = 0,
     string? Scope = null);
+
+/// <summary>내 대표 전투 조회. 표에 없는 필드를 보내면 서버가 400 으로 거절한다.</summary>
+/// <param name="Cursor">앞 응답의 <see cref="MyBattlesResponse.NextCursor"/> 그대로. 같은 캐릭터·기간에만 쓸 수 있다.</param>
+public sealed record MyBattlesRequest(string IdentityHash, int Days, int Limit, string? Cursor = null);
+
+public sealed record MyBattlesResponse(
+    bool Ok, string? GeneratedAt = null, IReadOnlyList<MyBattle>? Battles = null, string? NextCursor = null);
+
+/// <param name="ContributionPercent">보스 HP 기준 기여도. 1인 모드에서는 100 을 넘을 수 있다.</param>
+public sealed record MyBattle(
+    string ReportId, string ParticipantId, DateTimeOffset StartedAt, string BossName, string? DungeonName, string? VariantLabel,
+    int PartySize, bool SoloMode, int DurationMs, int Dps, double ContributionPercent, MyBattleTier? BattleTier = null);
+
+/// <summary>조회한 시점의 컷으로 매긴 등급이라 업로드 직후에 보인 값과 다를 수 있다.</summary>
+public sealed record MyBattleTier(int TierRank, string TierName, double TopPercent);

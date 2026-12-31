@@ -80,6 +80,7 @@ public sealed class StatsApiClient : ITierApi, INameFxApi
     private const string ConsentEventsEndpoint = BaseUrl + "/api/v1/consent/events";
     private const string TierManifestEndpoint = BaseUrl + "/api/v1/tiers/manifest";
     private const string TierLookupEndpoint = BaseUrl + "/api/v1/tiers/lookup";
+    private const string MyBattlesEndpoint = BaseUrl + "/api/v1/characters/my-battles";
     private const string NameFxManifestEndpoint = BaseUrl + "/api/v1/supporters/manifest";
     private const string NameFxChoiceEndpoint = BaseUrl + "/api/v1/supporters/effect";
 
@@ -179,6 +180,10 @@ public sealed class StatsApiClient : ITierApi, INameFxApi
     /// <summary>통계 웹서비스 첫 화면. 설정창 하단의 '통계 웹' 버튼이 연다 — 도메인을 UI 쪽에 또 적어두면
     /// 주소가 바뀔 때 한쪽만 고쳐지므로 여기서만 들고 있는다.</summary>
     public string WebHomeUrl => BaseUrl;
+
+    /// <summary>전투 하나의 웹 상세. <paramref name="participantId"/> 는 그 화면에서 처음 고른 사람이다.</summary>
+    public static string BattleReportUrl(string reportId, string participantId) =>
+        $"{BaseUrl}/characters/battles/{Uri.EscapeDataString(reportId)}?member={Uri.EscapeDataString(participantId)}";
 
     public ConsentStatusResponse GetConsentStatus(string identityHash)
     {
@@ -352,6 +357,19 @@ public sealed class StatsApiClient : ITierApi, INameFxApi
         }
 
         return parsed;
+    }
+
+    /// <summary>
+    /// 이 PC 에서 올린 적이 있는 캐릭터의 대표 전투(파티원 업로드를 합친 뒤 남는 행). SIGNED — 서명이 없으면 401.
+    /// <para>모든 입력은 본문에 둔다. 서명은 경로와 본문만 덮어서 쿼리로 보낸 값은 바꿔치기할 수 있다. 서버는 설치본당
+    /// 시간당 60번까지 받는다.</para>
+    /// </summary>
+    public MyBattlesResponse PostMyBattles(MyBattlesRequest request, string clientVersion, string? installId = null)
+    {
+        StatsHttpResponse response = Request(
+            "POST", MyBattlesEndpoint, StatsJson.Serialize(request), clientVersion, installId ?? _installIdProvider(), null, signed: true);
+        MyBattlesResponse parsed = StatsJson.Deserialize<MyBattlesResponse>(response.Body);
+        return parsed.Ok ? parsed : throw new StatsApiException("my_battles_not_ok", response.StatusCode, response.Body);
     }
 
     private StatsHttpResponse Request(
