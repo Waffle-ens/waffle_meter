@@ -22,6 +22,9 @@ public enum UpdateFailureKind
     Corrupted,
     Busy,
     NotInstalled,
+
+    /// <summary>내려받기는 끝났는데 재시작 뒤에도 옛 버전이다(<see cref="UpdateFailureRecord.CheckApplied"/>).</summary>
+    ApplyFailed,
 }
 
 /// <summary>업데이트 실패 한 건을 사용자에게 설명하는 문구.</summary>
@@ -32,6 +35,9 @@ public sealed record UpdateFailure(UpdateFailureKind Kind, string Cause, string 
 {
     /// <summary>원인과 조치를 한 줄로.</summary>
     public string Summary => Cause + " " + Action;
+
+    /// <summary>제보에 적을 짧은 분류 코드.</summary>
+    public string Code => UpdateFailureAdvice.CodeOf(Kind);
 }
 
 /// <summary>
@@ -56,6 +62,34 @@ public static class UpdateFailureAdvice
     private const int ErrorDiskFull = unchecked((int)0x80070070);
 
     private const string ManualInstall = "최신 설치 파일을 직접 받아 설치해 주세요.";
+
+    /// <summary>분류 코드 — N 네트워크, D 디스크·권한, V 무결성, X 그 밖. 제보에 남는 값이라 <b>번호를 다시 쓰지 않는다</b>.</summary>
+    public static string CodeOf(UpdateFailureKind kind) => kind switch
+    {
+        UpdateFailureKind.Network => "N1",
+        UpdateFailureKind.Timeout => "N2",
+        UpdateFailureKind.RateLimited => "N3",
+        UpdateFailureKind.NotFound => "N4",
+        UpdateFailureKind.ServerError => "N5",
+        UpdateFailureKind.SecureConnection => "N6",
+        UpdateFailureKind.Permission => "D1",
+        UpdateFailureKind.DiskFull => "D2",
+        UpdateFailureKind.FileInUse => "D3",
+        UpdateFailureKind.FileWrite => "D4",
+        UpdateFailureKind.Corrupted => "V1",
+        UpdateFailureKind.Busy => "X1",
+        UpdateFailureKind.NotInstalled => "X2",
+        UpdateFailureKind.ApplyFailed => "X3",
+        _ => "X0",
+    };
+
+    public static string GroupLabel(UpdateFailureKind kind) => CodeOf(kind)[0] switch
+    {
+        'N' => "네트워크",
+        'D' => "디스크·권한",
+        'V' => "파일 손상",
+        _ => kind == UpdateFailureKind.ApplyFailed ? "설치" : "기타",
+    };
 
     public static UpdateFailure Describe(Exception? exception)
     {

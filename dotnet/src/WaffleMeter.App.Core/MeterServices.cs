@@ -149,6 +149,7 @@ public sealed class MeterServices
     // capture.dedupeGameStreams=false leaves _primaryGameKey unset.
     private volatile string? _lastGameStreamKey;
     private long _primaryGameAt;
+    private long _lastGamePacketAtMs; // consumer thread writes, UI thread reads -> Interlocked
     private long _processed;
 
     // Passive server-latency (ping), matched to the primary game stream. Written by the pipe read thread,
@@ -156,6 +157,10 @@ public sealed class MeterServices
     private double _latestPingMs;
     private long _lastPingAtMs;
     private volatile bool _pingLoopback;
+
+    /// <summary>When a frame last arrived on a connection PROVEN to carry the game (0 = never). Any thread. For the
+    /// "is the meter receiving anything" guidance only — it takes no part in stream election.</summary>
+    public long LastGamePacketAtMs => Interlocked.Read(ref _lastGamePacketAtMs);
 
     /// <summary>Accept a passive RTT sample from the capture helper (any thread). Kept only when its inbound
     /// connection matches the primary game stream, so non-game connections' latency is ignored.</summary>
@@ -771,6 +776,11 @@ public sealed class MeterServices
                             _lastGameStreamKey = streamKey; // for the ping matcher (independent of the dedupe toggle)
                         }
                     }
+                }
+
+                if (created is not null && IsProtectedGameStream(created))
+                {
+                    Interlocked.Exchange(ref _lastGamePacketAtMs, at);
                 }
 
                 // Single-game-stream lock: claim primary for the first/live game stream; suppress a

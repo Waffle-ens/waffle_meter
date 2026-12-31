@@ -61,10 +61,10 @@ public sealed class UpdateToastViewModel : INotifyPropertyChanged
         RestartVisibility = Visibility.Collapsed;
     }
 
-    public void SetReady(string version)
+    public void SetReady(string current, string version)
     {
-        Title = "다운로드 완료";
-        Description = $"v{version} — 재시작 시 적용됩니다.";
+        Title = "새 버전 준비 완료";
+        Description = $"v{current} → v{version} · 다시 시작하면 적용됩니다.";
         IconGlyph = GlyphReady;
         IconBrush = Emerald;
         ProgressVisibility = Visibility.Collapsed;

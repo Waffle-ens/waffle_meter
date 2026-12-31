@@ -8,6 +8,28 @@
         SizeToContent="Height" Width="320" Left="40" Top="40" FontFamily="Segoe UI">
     <Window.Resources>
         <local:RatioToStarConverter x:Key="RatioToStar"/>
+        <Style x:Key="ToastButton" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource Skin.ControlBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.85"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
     <!-- x:Name/RenderTransform: 등장·퇴장 모션(ToastMotion)이 창이 아니라 이 카드를 움직인다. -->
     <Border x:Name="Card" CornerRadius="8" BorderThickness="1" Background="{DynamicResource Skin.PanelBg}" BorderBrush="{DynamicResource Skin.Border}">
@@ -62,8 +84,10 @@
 
             <!-- restart (ready) -->
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0" Visibility="{Binding RestartVisibility}">
-                <Button Content="지금 재시작" Click="OnRestart" Height="28" Padding="12,0" Cursor="Hand"
-                        Background="#FF0891B2" Foreground="White" BorderThickness="0" FontSize="12" FontWeight="SemiBold"/>
+                <Button Content="나중에" Click="OnCloseButton" Style="{StaticResource ToastButton}" Margin="0,0,8,0"
+                        ToolTip="이번 실행 동안 다시 알리지 않습니다. 미터 머리줄의 업데이트 버튼으로 언제든 적용할 수 있습니다."/>
+                <Button Content="지금 재시작" Click="OnRestart" Style="{StaticResource ToastButton}"
+                        Background="#FF0E7490" Foreground="White" FontWeight="SemiBold"/>
             </StackPanel>
         </StackPanel>
     </Border>

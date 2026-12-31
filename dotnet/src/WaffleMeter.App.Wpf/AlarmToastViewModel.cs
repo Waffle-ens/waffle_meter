@@ -13,6 +13,7 @@ namespace WaffleMeter.App.Wpf;
 public sealed class AlarmToastViewModel : INotifyPropertyChanged
 {
     private static readonly Brush Amber = Frozen(Color.FromRgb(0xFB, 0xBF, 0x24));
+    private static readonly Brush Cyan = Frozen(Color.FromRgb(0x2D, 0xD4, 0xBF));
     private static readonly string GlyphBell = ((char)0xEA8F).ToString(); // Ringer
 
     private string _title = string.Empty;
@@ -101,6 +102,30 @@ public sealed class AlarmToastViewModel : INotifyPropertyChanged
         IconGlyph = GlyphBell;
         IconBrush = Amber;
     }
+
+    /// <summary>캡처·인식 안내 카드. 소리도 음성도 없다. <paramref name="sticky"/> 면 상황이 풀리거나 ✕ 를 누를 때까지
+    /// 남는다.</summary>
+    public void SetGuide(string title, string body, bool sticky)
+    {
+        Title = title;
+        Description = body;
+        Lifetime = sticky ? null : TimeSpan.FromSeconds(20);
+        IconGlyph = ((char)0xE946).ToString(); // Info
+        IconBrush = Cyan;
+    }
+
+    /// <summary>카드 아래의 글자 버튼 하나. 누르면 실행하고 카드를 닫는다.</summary>
+    public void SetAction(string text, Action action)
+    {
+        ActionText = text;
+        Action = action;
+    }
+
+    /// <summary>카드가 떠 있는 시간. null = 닫을 때까지.</summary>
+    public TimeSpan? Lifetime { get; private set; } = TimeSpan.FromSeconds(9);
+
+    public string? ActionText { get; private set; }
+    public Action? Action { get; private set; }
 
     private static Brush Frozen(Color c)
     {

@@ -10,7 +10,7 @@
         알림 스택. 창 하나에 카드 여러 장을 쌓는다(AlarmToast.xaml.cs 의 설명 참고).
         창 크기는 카드가 들고 나는 동안 고정이다 — 그때 창을 늘이고 줄이면 SetWindowPos 와 레이아웃이 매 프레임
         끼어들어 카드가 떨린다. 높이는 스택이 비었다 찰 때 미터 옆 공간에 맞춰 한 번만 정한다(아래 Height 는
-        상한 = 예약 높이, ToastStackLayout). 창은 클릭 통과이고 카드의 ✕ 만 눌린다(AlarmToast.xaml.cs).
+        상한 = 예약 높이, ToastStackLayout). 창은 클릭 통과이고 카드의 ✕(와 있으면 글자 버튼)만 눌린다(AlarmToast.xaml.cs).
         카드 모양은 종전 단일 토스트와 한 픽셀도 다르지 않다.
     -->
     <local:OverlayPanelWindow.Resources>
@@ -33,6 +33,32 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Skin.Fg}" FontSize="13" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding Description}" Foreground="{DynamicResource Skin.MutedFg}" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                        <Button Content="{Binding ActionText}" Click="OnCardAction" HorizontalAlignment="Left" Margin="-6,4,0,-4"
+                                Cursor="Hand" FontSize="11" Foreground="{DynamicResource Skin.Accent}">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Bg" Background="Transparent" CornerRadius="4" Padding="6,4">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Skin.ControlBg}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ActionText}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                     </StackPanel>
                     <Button Grid.Column="2" Content="&#xE8BB;" Click="OnCardClose" Style="{StaticResource HeaderCloseButton}" VerticalAlignment="Top"/>
                 </Grid>

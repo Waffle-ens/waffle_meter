@@ -51,6 +51,9 @@ public sealed class UpdateService
     /// <summary>Raised whenever <see cref="LastStatus"/> changes. Fires off the UI thread.</summary>
     public event Action<CheckStatus>? StatusChanged;
 
+    /// <summary>Raised for every failed check or download, periodic ones included. Fires off the UI thread.</summary>
+    public event Action<UpdateFailure>? FailureOccurred;
+
     private int _checking;
 
     public UpdateService(bool prerelease)
@@ -102,6 +105,12 @@ public sealed class UpdateService
             }
 
             string version = update.TargetFullRelease.Version.ToString();
+            if (version == PendingVersion)
+            {
+                PublishReady(version); // 주기 확인이 이미 받아 둔 버전을 또 찾았다 — 다시 받지도 알리지도 않는다
+                return;
+            }
+
             status?.Invoke($"업데이트 다운로드 중… {version}");
             Publish(new CheckStatus(CheckState.Downloading, $"v{version} 내려받는 중… 0%"));
             StageChanged?.Invoke(UpdateStage.Downloading, version, 0);
@@ -112,7 +121,7 @@ public sealed class UpdateService
             }).ConfigureAwait(false);
             status?.Invoke($"업데이트 준비됨 — 재시작 시 적용 ({version})");
             _pending = update;
-            Publish(new CheckStatus(CheckState.Ready, $"v{version} 준비됨 — 미터 머리줄의 업데이트 버튼을 누르거나 다시 실행하면 적용됩니다."));
+            PublishReady(version);
             StageChanged?.Invoke(UpdateStage.Ready, version, 100);
         }
         catch (Exception ex)
@@ -120,6 +129,13 @@ public sealed class UpdateService
             // The raw exception text (usually English, often a bare status code) used to be all the user saw.
             // Say what happened and what to do instead; the raw line rides along as the detail for bug reports.
             UpdateFailure failure = UpdateFailureAdvice.Describe(ex);
+            FailureOccurred?.Invoke(failure);
+            if (PendingVersion is { } ready)
+            {
+                PublishReady(ready); // 받아 둔 버전은 그대로 쓸 수 있다 — 뒤따른 확인의 실패가 그것을 가리면 안 된다
+                return;
+            }
+
             status?.Invoke($"업데이트 실패 — {failure.Cause}");
             Publish(new CheckStatus(CheckState.Failed, failure.Summary, failure));
             StageChanged?.Invoke(UpdateStage.Failed, failure.Summary, 0);
@@ -130,7 +146,13 @@ public sealed class UpdateService
         }
     }
 
+    private void PublishReady(string version) => Publish(new CheckStatus(CheckState.Ready,
+        $"v{version} 준비됨 — 미터 머리줄의 업데이트 버튼을 누르거나 다시 실행하면 적용됩니다."));
+
     private UpdateInfo? _pending;
+
+    /// <summary>The downloaded version waiting for a restart, or null.</summary>
+    public string? PendingVersion => _pending?.TargetFullRelease.Version.ToString();
 
     /// <summary>Invoked synchronously immediately before the update is applied and the app restarts —
     /// e.g. to release the single-instance guard so the relaunched process never contends with this

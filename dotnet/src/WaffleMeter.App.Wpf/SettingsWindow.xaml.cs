@@ -334,6 +334,8 @@ public partial class SettingsWindow : Window
 
     private void OnShowPatchHistory(object sender, RoutedEventArgs e) => _viewModel.ShowPatchHistory();
 
+    private void OnCopyDiagnostics(object sender, RoutedEventArgs e) => _ = _viewModel.CopyDiagnosticsAsync();
+
     private void OnOpenManualDownload(object sender, RoutedEventArgs e) => OpenUrl(_viewModel.UpdateManualDownloadUrl);
 
     private void OnTestAlarmSound(object sender, RoutedEventArgs e) => _viewModel.TestAlarmSound();

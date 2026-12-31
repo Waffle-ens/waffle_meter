@@ -23,7 +23,7 @@ namespace WaffleMeter.App.Wpf;
 /// <para><b>Order.</b> The newest card sits at the edge nearest the meter (<see cref="ToastStackLayout"/>): stacking
 /// down under the meter, newest on top; stacking up above it, newest at the bottom. At most
 /// <see cref="ToastStackLayout.MaxVisible"/> cards are up; the rest queue (<see cref="ToastQueue{T}"/>) and enter as
-/// earlier ones leave. Each card keeps the old per-alert lifetime (9 s from when it actually appears).</para>
+/// earlier ones leave. Each card lives for its own <see cref="AlarmToastViewModel.Lifetime"/>, counted from when it actually appears.</para>
 ///
 /// <para><b>Motion.</b> Enter = fade + 8px slide from the meter side, 180 ms ease-out. Exit = fade, 160 ms. Reflow =
 /// the remaining cards glide to their new slots, 200 ms ease-out (FLIP: measure, change layout, animate the
@@ -31,14 +31,13 @@ namespace WaffleMeter.App.Wpf;
 ///
 /// <para><b>Clicks pass through the cards.</b> An alert is something to read, not something to operate — and a stack
 /// of up to four cards over the game would otherwise eat every click that lands on it for 9 s. So the window is
-/// click-through (WS_EX_TRANSPARENT) and only the ✕ of a card is clickable: while cards are up a 40 ms poll lifts
-/// the click-through for as long as the cursor is over a ✕ (<see cref="OverlayPanelWindow.SetHitTestPeek"/>, the
+/// click-through (WS_EX_TRANSPARENT) and only a card's buttons (✕, plus the text button of a guide card) are clickable:
+/// while cards are up a 40 ms poll lifts the click-through for as long as the cursor is over one of them (<see cref="OverlayPanelWindow.SetHitTestPeek"/>, the
 /// same device as the locked memo). A click-through window gets no mouse messages at all, hence a poll rather
 /// than an event; one tick is a GetCursorPos plus a rectangle test per card.</para>
 /// </summary>
 public partial class AlarmToast : OverlayPanelWindow
 {
-    private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(9);
     private static readonly TimeSpan PeekInterval = TimeSpan.FromMilliseconds(40);
 
     /// <summary>Room for <see cref="ToastStackLayout.MaxVisible"/> cards with wrapped descriptions — the most the
@@ -61,11 +60,14 @@ public partial class AlarmToast : OverlayPanelWindow
     {
         public required ContentControl Element { get; init; }
         public required TranslateTransform Shift { get; init; }
-        public required DispatcherTimer Timer { get; init; }
+        public required AlarmToastViewModel ViewModel { get; init; }
+
+        /// <summary>null = stays until dismissed.</summary>
+        public required DispatcherTimer? Timer { get; init; }
         public bool Leaving { get; set; }
 
-        /// <summary>The card's ✕, looked up once its template is applied (null until then).</summary>
-        public Button? Close { get; set; }
+        /// <summary>The card's ✕ and its optional text button, looked up once its template is applied.</summary>
+        public List<Button> Buttons { get; } = new();
     }
 
     public AlarmToast()
@@ -178,9 +180,14 @@ public partial class AlarmToast : OverlayPanelWindow
             Margin = down ? new Thickness(0, 0, 0, ToastStackLayout.Gap) : new Thickness(0, ToastStackLayout.Gap, 0, 0),
         };
 
-        var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = Lifetime };
-        var card = new Card { Element = element, Shift = shift, Timer = timer };
-        timer.Tick += (_, _) => Dismiss(card);
+        DispatcherTimer? timer = vm.Lifetime is { } life
+            ? new DispatcherTimer(DispatcherPriority.Background) { Interval = life }
+            : null;
+        var card = new Card { Element = element, Shift = shift, Timer = timer, ViewModel = vm };
+        if (timer != null)
+        {
+            timer.Tick += (_, _) => Dismiss(card);
+        }
 
         Dictionary<Card, double> before = SnapshotPositions();
         // Newest at the meter edge: index 0 when stacking down, last when stacking up.
@@ -199,7 +206,7 @@ public partial class AlarmToast : OverlayPanelWindow
         Reflow(before, except: card);
 
         ToastMotion.PlayEnter(element, shift, shift.Y);
-        timer.Start();
+        timer?.Start();
         if (!_peekTimer.IsEnabled)
         {
             _peekTimer.Start();
@@ -229,8 +236,8 @@ public partial class AlarmToast : OverlayPanelWindow
         }
     }
 
-    /// <summary>Lift the click-through only while the cursor is over a live card's ✕ — and keep it lifted while the
-    /// button that started there is still held, so a press that drifts off the ✕ still ends as a normal WPF
+    /// <summary>Lift the click-through only while the cursor is over a live card's button — and keep it lifted while the
+    /// button that started there is still held, so a press that drifts off it still ends as a normal WPF
     /// click/cancel instead of the release landing in the game.</summary>
     private void OnPeekTick(object? sender, EventArgs e)
     {
@@ -246,7 +253,7 @@ public partial class AlarmToast : OverlayPanelWindow
             return;
         }
 
-        bool overClose = false;
+        bool overButton = false;
         foreach (Card c in _cards)
         {
             if (c.Leaving)
@@ -254,15 +261,19 @@ public partial class AlarmToast : OverlayPanelWindow
                 continue;
             }
 
-            c.Close ??= FindClose(c.Element);
-            if (c.Close is { } b && IsOver(b, cursor))
+            if (c.Buttons.Count == 0)
             {
-                overClose = true;
+                FindButtons(c.Element, c.Buttons);
+            }
+
+            if (c.Buttons.Any(b => b.IsVisible && IsOver(b, cursor)))
+            {
+                overButton = true;
                 break;
             }
         }
 
-        bool peek = overClose || (_peeking && (GetAsyncKeyState(PrimaryButtonVk()) & 0x8000) != 0);
+        bool peek = overButton || (_peeking && (GetAsyncKeyState(PrimaryButtonVk()) & 0x8000) != 0);
         if (peek != _peeking)
         {
             _peeking = peek;
@@ -270,7 +281,7 @@ public partial class AlarmToast : OverlayPanelWindow
         }
     }
 
-    private static Button? FindClose(DependencyObject root)
+    private static void FindButtons(DependencyObject root, List<Button> into)
     {
         int n = VisualTreeHelper.GetChildrenCount(root);
         for (int i = 0; i < n; i++)
@@ -278,16 +289,13 @@ public partial class AlarmToast : OverlayPanelWindow
             DependencyObject child = VisualTreeHelper.GetChild(root, i);
             if (child is Button b)
             {
-                return b;
+                into.Add(b);
             }
-
-            if (FindClose(child) is { } found)
+            else
             {
-                return found;
+                FindButtons(child, into);
             }
         }
-
-        return null;
     }
 
     /// <summary>Cursor inside the element's on-screen rectangle (PerMonitorV2: GetCursorPos and PointToScreen are
@@ -340,7 +348,7 @@ public partial class AlarmToast : OverlayPanelWindow
         }
 
         card.Leaving = true;
-        card.Timer.Stop();
+        card.Timer?.Stop();
         card.Element.IsHitTestVisible = false; // a fading card must not eat a click meant for the one behind it
 
         var fade = new DoubleAnimation(card.Element.Opacity, 0, ToastMotion.Exit) { EasingFunction = ToastMotion.EaseOut };
@@ -405,23 +413,36 @@ public partial class AlarmToast : OverlayPanelWindow
         }
     }
 
+    /// <summary>Take a specific alert down early — its reason is gone. A queued one that has not appeared yet is left
+    /// alone (it will show and expire like any other).</summary>
+    public void Dismiss(AlarmToastViewModel vm)
+    {
+        if (_cards.Find(c => ReferenceEquals(c.ViewModel, vm)) is { } card)
+        {
+            Dismiss(card);
+        }
+    }
+
     /// <summary>The ✕ on a card dismisses just that card.</summary>
     private void OnCardClose(object sender, RoutedEventArgs e)
     {
-        if (sender is not DependencyObject d)
+        if (CardOf(sender) is { } card)
         {
-            return;
-        }
-
-        foreach (Card c in _cards)
-        {
-            if (IsDescendant(c.Element, d))
-            {
-                Dismiss(c);
-                return;
-            }
+            Dismiss(card);
         }
     }
+
+    private void OnCardAction(object sender, RoutedEventArgs e)
+    {
+        if (CardOf(sender) is { } card)
+        {
+            card.ViewModel.Action?.Invoke();
+            Dismiss(card);
+        }
+    }
+
+    private Card? CardOf(object sender) =>
+        sender is DependencyObject d ? _cards.Find(c => IsDescendant(c.Element, d)) : null;
 
     private static bool IsDescendant(DependencyObject ancestor, DependencyObject node)
     {

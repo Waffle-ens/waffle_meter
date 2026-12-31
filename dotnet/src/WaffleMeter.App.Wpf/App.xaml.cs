@@ -197,27 +197,36 @@ public partial class App : Application
         // diagnosable (and the app survives). Logs next to the exe too.
         DispatcherUnhandledException += (_, args) =>
         {
-            TryLogCrash(args.Exception);
-            System.Windows.MessageBox.Show(args.Exception.ToString(), "waffle_meter 오류", MessageBoxButton.OK, MessageBoxImage.Error);
+            string? logPath = TryLogCrash(args.Exception);
             args.Handled = true;
+            if (Program.StartupStage is { } stage)
+            {
+                OnStartupFailed(stage, args.Exception, logPath);
+                return;
+            }
+
+            System.Windows.MessageBox.Show(args.Exception.ToString(), "waffle_meter 오류", MessageBoxButton.OK, MessageBoxImage.Error);
         };
         AppDomain.CurrentDomain.UnhandledException += (_, args) => TryLogCrash(args.ExceptionObject as Exception);
     }
 
-    private static void TryLogCrash(Exception? ex)
+    /// <returns>The log file, or null when nothing was written.</returns>
+    private static string? TryLogCrash(Exception? ex)
     {
         if (ex == null)
         {
-            return;
+            return null;
         }
 
         try
         {
-            File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "crash.log"), $"{DateTime.Now:o}\n{ex}\n\n");
+            string path = Path.Combine(AppContext.BaseDirectory, "crash.log");
+            File.AppendAllText(path, $"{DateTime.Now:o}\n{ex}\n\n");
+            return path;
         }
         catch
         {
-            // best effort
+            return null; // best effort
         }
     }
 
@@ -226,6 +235,7 @@ public partial class App : Application
         // Velopack lifecycle hooks run earlier, in Program.Main (before this App is constructed).
         base.OnStartup(e);
 
+        Program.StartupStage = "설정 읽기";
         var props = new PropertyHandler();
         // Overlay render mode. Default = software (no GPU compositing): keeps the overlay off the game's
         // GPU path (with WS_EX_NOACTIVATE it also never steals foreground) AND is the friendliest to
@@ -266,6 +276,7 @@ public partial class App : Application
         var viewModel = new OverlayViewModel(
             services.Version, _settings, _theme, () => skinManager.IsLight, services.Data.Encounters);
         skinManager.Changed += viewModel.RefreshSkin; // re-theme stat colors on light/dark swap
+        Program.StartupStage = "미터 창 만들기";
         var window = new OverlayWindow { DataContext = viewModel };
         LoadPosition(services.Props, window);
         // The meter auto-sizes its HEIGHT to the row count (SizeToContent=Height) so no scrollbar appears;
@@ -606,7 +617,9 @@ public partial class App : Application
             // 전투가 도는 중에 70키를 밀면 전 행 리페인트 + 스킨 사전 교체 + 전역 핫키 재등록이 한꺼번에
             // 일어난다. 끝나고 하면 된다.
             svm.IsCombatActive = () => _combatActive;
-            svm.CheckUpdateRequested = () => _ = _updateService?.CheckAndDownloadAsync(msg => Dispatcher.Invoke(() => viewModel.Status = msg));
+            svm.CheckUpdateRequested = () => CheckForUpdates(msg => Dispatcher.Invoke(() => viewModel.Status = msg));
+            svm.CopyDiagnosticsRequested = () => CopyDiagnosticsAsync(services);
+            svm.LastUpdateFailure = () => UpdateFailureRecord.Load(services.Props, services.Version);
             // 설정 › 업데이트의 결과 줄: 지금까지의 상태(시작 시 자동 확인이 실패했다면 그 이유)로 채우고, 바뀔 때마다 따라간다.
             UpdateService? updates = _updateService;
             Action<UpdateService.CheckStatus> onUpdateStatus = status => Dispatcher.BeginInvoke(() => svm.ApplyUpdateStatus(status));
@@ -881,7 +894,11 @@ public partial class App : Application
 
             MaybePromptConsent(services, window);
         });
-        _engine.CaptureError += message => Dispatcher.Invoke(() => viewModel.Status = CaptureErrorMessage(message));
+        _engine.CaptureError += message => Dispatcher.Invoke(() =>
+        {
+            viewModel.Status = CaptureErrorMessage(message);
+            SetCaptureStage(CaptureStage.Failed, viewModel.Status, message);
+        });
         // A reset clears the data-layer party roster; also drop the UI-side recent-combat party tracker so a stale
         // party (e.g. after returning to town) doesn't re-preview on reset. Fires before the cleared report, so
         // there's no one-frame flash of the old party.
@@ -923,6 +940,7 @@ public partial class App : Application
             viewModel.Status = faultMessage;
         }
 
+        Program.StartupStage = "캡처 준비";
         viewModel.Status = "캡처 헬퍼 시작 중…";
         // Launch + connect entirely off the UI thread. EnsureServing registers/triggers the elevated helper
         // and WAITS for its pipe to actually appear: schtasks /run reports success when the task is merely
@@ -935,7 +953,11 @@ public partial class App : Application
             if (launch is CaptureHostLaunch.Declined or CaptureHostLaunch.NotFound
                 or CaptureHostLaunch.Failed or CaptureHostLaunch.Blocked)
             {
-                Dispatcher.Invoke(() => viewModel.Status = CaptureLaunchMessage(launch));
+                Dispatcher.Invoke(() =>
+                {
+                    viewModel.Status = CaptureLaunchMessage(launch);
+                    SetCaptureStage(CaptureStage.Failed, viewModel.Status, $"{launch}");
+                });
                 return;
             }
 
@@ -943,7 +965,14 @@ public partial class App : Application
             try
             {
                 _engine.Start();
-                Dispatcher.Invoke(() => viewModel.Status = "캡처 중");
+                Dispatcher.Invoke(() =>
+                {
+                    viewModel.Status = "캡처 중";
+                    if (_captureStage != CaptureStage.Failed) // 드라이버 오류가 연결 직후에 먼저 도착할 수 있다
+                    {
+                        SetCaptureStage(CaptureStage.Running);
+                    }
+                });
             }
             catch (Exception ex)
             {
@@ -956,7 +985,11 @@ public partial class App : Application
                 string status = occupiedByOther
                     ? "다른 waffle_meter가 이미 실행 중인 것 같아요. 트레이의 기존 창을 쓰거나 종료한 뒤 다시 시작해 주세요."
                     : $"캡처 시작 실패 ({ex.Message})";
-                Dispatcher.Invoke(() => viewModel.Status = status);
+                Dispatcher.Invoke(() =>
+                {
+                    viewModel.Status = status;
+                    SetCaptureStage(CaptureStage.Failed, status, ex.Message);
+                });
             }
         });
 
@@ -1175,6 +1208,7 @@ public partial class App : Application
         // 그 선택이 이미 파일에서 읽혀 있어야 한다.
         _cooldownPresets = new CooldownPresetManager(_settings, _cooldownVisibility);
 
+        UpdateFailureRecord.CheckApplied(services.Props, services.Version, DateTimeOffset.Now);
         _updateService = new UpdateService(prerelease: false);
         UpdateService updateService = _updateService;
         // Free the single-instance guard the instant an update-restart commits, so Velopack's relaunched
@@ -1188,32 +1222,39 @@ public partial class App : Application
             _memoViewModel?.Flush();
             // 차례를 기다리던 통계 업로드를 디스크에 내려 둔다(다음 실행에서 전송) — 이 경로도 OnExit 를 안 거친다.
             _engine?.Services.UploadQueue.FlushForExit();
+            if (updateService.PendingVersion is { } target)
+            {
+                UpdateFailureRecord.MarkApplying(services.Props, target);
+            }
+
             Program.ReleaseSingleInstance();
         };
         _updateToast.RestartRequested += () => updateService.ApplyAndRestart();
+        _updateService.FailureOccurred += failure => Dispatcher.BeginInvoke(() =>
+            new UpdateFailureRecord(DateTimeOffset.Now, services.Version, failure.Kind, failure.Detail).Save(services.Props));
         _updateService.StageChanged += (stage, info, percent) => Dispatcher.Invoke(() =>
         {
             switch (stage)
             {
                 case UpdateService.UpdateStage.Downloading: _updateToastVm.SetDownloading(info, percent); break;
-                case UpdateService.UpdateStage.Ready: _updateToastVm.SetReady(info); viewModel.SetUpdateReady(info); break;
+                case UpdateService.UpdateStage.Ready:
+                    _updateToastVm.SetReady(services.Version, info);
+                    viewModel.SetUpdateReady(info);
+                    _updateReminder.OnReady(info);
+                    break;
                 case UpdateService.UpdateStage.Failed: _updateToastVm.SetFailed(info); break;
             }
 
-            // No auto-popup: the download runs silently and surfaces as the header "업데이트" badge on the
-            // meter (UpdateReadyVisibility). The toast is shown only on demand when the user clicks the badge.
+            // The download runs silently. Once it is ready the header "업데이트" badge appears at once, and the toast
+            // comes up ONE time per version outside combat (UpdateReminder, TickUpdates); after that only on demand.
         });
 
         // User clicks the meter's update badge -> show the restart toast (bottom-right) so they apply when
         // they choose (the toast's 지금 재시작 -> UpdateService.ApplyAndRestart).
-        window.UpdateRequested += () =>
-        {
-            Rect wa = SystemParameters.WorkArea;
-            _updateToast.Left = wa.Right - _updateToast.Width - 16;
-            _updateToast.Top = wa.Bottom - 130;
-            _updateToast.Present(true);
-        };
-        _ = _updateService.CheckAndDownloadAsync(msg => Dispatcher.Invoke(() => viewModel.Status = msg));
+        window.UpdateRequested += ShowUpdateToast;
+        CheckForUpdates(msg => Dispatcher.Invoke(() => viewModel.Status = msg));
+        StartSystemGuidance(services, viewModel);
+        Program.StartupStage = null; // 여기까지 왔으면 기동은 끝났다
     }
 
     private static string CaptureLaunchMessage(CaptureHostLaunch launch) => launch switch
@@ -4124,6 +4165,7 @@ public partial class App : Application
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _controller?.Stop(); // unhook the foreground WinEvent + stop the poll
         _idleLookTimer?.Stop();
+        _guidanceTimer?.Stop();
         _alarms?.Stop();
         _buffPresets?.Dispose();
         _memoTimer?.Stop();

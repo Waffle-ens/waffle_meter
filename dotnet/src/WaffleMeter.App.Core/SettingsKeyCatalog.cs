@@ -378,6 +378,9 @@ public static class SettingsKeyCatalog
 
         // 세션·표시 이력.
         ["patchNotes.lastShownVersion"] = "패치노트 표시 이력",
+        ["captureGuide.recognitionHidden"] = "안내를 다시 보지 않기로 한 기록",
+        ["update.lastFailure"] = "이 PC 의 업데이트 실패 기록",
+        ["update.applying"] = "이 PC 의 업데이트 진행 기록",
 
         // 은퇴한 키. 파일에 고아로 남아 있지만 더 이상 읽지 않는다.
         ["gameOpt.includeAdvanced"] = "은퇴한 키",
