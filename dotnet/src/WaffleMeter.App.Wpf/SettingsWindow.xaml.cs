@@ -51,7 +51,7 @@ public partial class SettingsWindow : Window
         // 자격은 명단이 바뀌거나 캐릭터가 바뀌면 달라진다. 창을 열 때 한 번 읽고, 그 뒤엔 선택
         // 직후에만 다시 읽는다 — 2.5초 폴링에 얹으면 고르는 도중에 목록이 갈릴 수 있다.
         _viewModel.RefreshMyNameFx();
-        Closed += (_, _) => { _statusTimer.Stop(); _viewModel.DisposeBuffPicker(); _viewModel.StopNameFxPreview(); };
+        Closed += (_, _) => { _statusTimer.Stop(); _viewModel.DisposeBuffPicker(); _viewModel.StopNameFxPreview(); _viewModel.DetachCharacterMemos(); };
 
         VerifyNavContract();
     }
@@ -433,6 +433,16 @@ public partial class SettingsWindow : Window
     private void OnPreviewInvulnEdge(object sender, RoutedEventArgs e) => _viewModel.PreviewInvulnEdge();
 
     private void OnPreviewDirectionPanel(object sender, RoutedEventArgs e) => _viewModel.PreviewDirectionPanel();
+
+    private void OnDeleteCharacterMemo(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is CharacterMemoRow row)
+        {
+            _viewModel.DeleteCharacterMemo(row);
+        }
+    }
+
+    private void OnUndoDeleteCharacterMemo(object sender, RoutedEventArgs e) => _viewModel.UndoDeleteCharacterMemo();
 
     private bool _memoHotkeysSuspended;
 

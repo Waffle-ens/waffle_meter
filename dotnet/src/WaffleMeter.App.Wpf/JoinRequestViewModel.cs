@@ -21,14 +21,23 @@ public sealed record JoinSkillBadge(System.Windows.Media.ImageSource? Icon, stri
 public sealed class JoinRequestViewModel : INotifyPropertyChanged
 {
     private readonly TierService? _tier;
+    private readonly CharacterMemoStore? _memos;
+    private IReadOnlyList<JoinRequestUser> _latest = Array.Empty<JoinRequestUser>();
 
     /// <param name="tier">Career-tier source for applicants. Optional so the UI preview and unit tests can
     /// build a panel without a network stack; when absent the cards simply carry no tier.</param>
     public JoinRequestViewModel(
         MeterSettings settings,
         IEnumerable<int>? visibleCodes = null,
-        TierService? tier = null)
+        TierService? tier = null,
+        CharacterMemoStore? memos = null)
     {
+        _memos = memos;
+        if (memos is not null)
+        {
+            memos.Changed += RefreshMemos; // 설정의 관리 화면에서 지우거나 되살린 것도 떠 있는 카드에 바로 반영
+        }
+
         Settings = settings;
         _visibleCodes = visibleCodes != null ? new HashSet<int>(visibleCodes) : new HashSet<int>(SkillCatalog.DefaultVisibleCodes);
         _tier = tier;
@@ -66,8 +75,89 @@ public sealed class JoinRequestViewModel : INotifyPropertyChanged
     public void SetVisibleCodes(IEnumerable<int> codes)
     {
         _visibleCodes = new HashSet<int>(codes);
+        CommitMemo(); // 행을 통째로 비우기 전에 — 입력 중인 글자가 함께 사라진다
         Rows.Clear();
     }
+
+    // ---- 신청자 메모 ----
+    // 카드는 20초면 사라지고 수락·취소로는 더 일찍 사라진다. 메모를 쓰는 동안에는 그 카드 하나만 남겨 두고,
+    // 저장한 뒤에 밀린 처리(사라짐·정보 갱신)를 한다.
+
+    /// <summary>카드의 메모 입력이 끝났다(저장까지 마침). 창이 키보드 포커스를 게임에 돌려준다.</summary>
+    public event Action? MemoEditEnded;
+
+    /// <summary>지금 메모를 쓰고 있는 카드.</summary>
+    public JoinRequestRowViewModel? EditingRow { get; private set; }
+
+    public bool BeginMemo(JoinRequestRowViewModel row)
+    {
+        if (_memos is null || !row.CanMemo || !Rows.Contains(row))
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(EditingRow, row))
+        {
+            return true;
+        }
+
+        CommitMemo();
+        if (!Rows.Contains(row))
+        {
+            return false; // 앞 카드의 저장이 밀린 처리를 하면서 이 카드도 갈렸다
+        }
+
+        EditingRow = row;
+        row.BeginMemoEdit();
+        return true;
+    }
+
+    /// <summary>입력 중인 메모를 저장하고 닫는다(없으면 아무것도 안 한다). 비워 두고 저장하면 지운다.</summary>
+    public void CommitMemo()
+    {
+        if (EditingRow is not { } row)
+        {
+            return;
+        }
+
+        EditingRow = null;
+        bool saved = _memos!.Set(row.Server, row.RawNickname, row.MemoDraft);
+        row.EndMemoEdit(_memos.Find(row.Server, row.RawNickname), saved);
+        MemoEditEnded?.Invoke();
+
+        // 쓰는 동안 미뤄 둔 처리. Reconcile 을 다시 부르지 않는다 — 만료된 신청까지 '새 신청'으로 되살아나
+        // 방금 닫은 패널이 다시 열린다.
+        int index = Rows.IndexOf(row);
+        if (index < 0)
+        {
+            return;
+        }
+
+        JoinRequestUser? source = _latest.FirstOrDefault(u => u.Requester == row.Id);
+        if (source is null)
+        {
+            Rows.RemoveAt(index);
+        }
+        else if (row.SourceChanged(source))
+        {
+            Rows[index] = NewRow(source);
+        }
+
+        Tick();
+        _lastCount = Rows.Count;
+        UpdateCount();
+    }
+
+    private void RefreshMemos()
+    {
+        foreach (JoinRequestRowViewModel row in Rows)
+        {
+            row.ApplyMemo(_memos!.Find(row.Server, row.RawNickname));
+        }
+    }
+
+    private JoinRequestRowViewModel NewRow(JoinRequestUser u) =>
+        new(u, _visibleCodes, _memos is not null, _memos?.Find(u.Server, u.Nickname));
 
     public ObservableCollection<JoinRequestRowViewModel> Rows { get; } = new();
 
@@ -86,13 +176,14 @@ public sealed class JoinRequestViewModel : INotifyPropertyChanged
     /// in-flight countdown bars stay smooth.</summary>
     public void Reconcile(IReadOnlyList<JoinRequestUser> snapshot)
     {
+        _latest = snapshot;
         bool arrived = false; // 이번 Reconcile 에서 **처음 보는 신청자**가 들어왔는가
 
         // Drop rows no longer present.
         var present = new HashSet<int>(snapshot.Select(s => s.Requester));
         for (int i = Rows.Count - 1; i >= 0; i--)
         {
-            if (!present.Contains(Rows[i].Id))
+            if (!present.Contains(Rows[i].Id) && !Rows[i].IsEditingMemo)
             {
                 Rows.RemoveAt(i);
             }
@@ -105,7 +196,7 @@ public sealed class JoinRequestViewModel : INotifyPropertyChanged
             int existing = IndexOfId(u.Requester);
             if (existing < 0)
             {
-                Rows.Insert(i, new JoinRequestRowViewModel(u, _visibleCodes));
+                Rows.Insert(i, NewRow(u));
                 arrived = true; // 이 id 는 방금 전까지 Rows 에 없었다 = 새 신청자
                 continue;
             }
@@ -115,9 +206,9 @@ public sealed class JoinRequestViewModel : INotifyPropertyChanged
             // badges/power refresh — without this they stay EMPTY until something else forces a rebuild (the
             // reported "no badges until I toggle a skill" bug). ArrivedAt is carried across the re-Add, so the
             // rebuilt row's countdown stays continuous; an unchanged source just reorders (row object kept).
-            if (Rows[existing].SourceChanged(u))
+            if (Rows[existing].SourceChanged(u) && !Rows[existing].IsEditingMemo)
             {
-                Rows[existing] = new JoinRequestRowViewModel(u, _visibleCodes);
+                Rows[existing] = NewRow(u);
             }
 
             if (existing != i)
@@ -153,6 +244,8 @@ public sealed class JoinRequestViewModel : INotifyPropertyChanged
     /// <summary>Clear all rows (instance start / party exit).</summary>
     public void Clear()
     {
+        _latest = Array.Empty<JoinRequestUser>();
+        CommitMemo();
         Rows.Clear();
         _lastCount = 0;
         UpdateCount();
@@ -172,7 +265,7 @@ public sealed class JoinRequestViewModel : INotifyPropertyChanged
 
         for (int i = Rows.Count - 1; i >= 0; i--)
         {
-            if (Rows[i].UpdateTimer(effectiveNow) <= 0)
+            if (Rows[i].UpdateTimer(effectiveNow) <= 0 && !Rows[i].IsEditingMemo)
             {
                 Rows.RemoveAt(i);
             }
@@ -236,9 +329,11 @@ public sealed class JoinRequestRowViewModel : INotifyPropertyChanged
 
     private readonly JoinRequestUser _source;
 
-    public JoinRequestRowViewModel(JoinRequestUser u, ISet<int> visibleCodes)
+    public JoinRequestRowViewModel(JoinRequestUser u, ISet<int> visibleCodes, bool memosAvailable = false, string? memo = null)
     {
         _source = u;
+        CanMemo = memosAvailable && CharacterMemoStore.CanIdentify(u.Server, u.Nickname);
+        _memo = memo ?? string.Empty;
         Id = u.Requester;
         ArrivedAt = u.ArrivedAt;
 
@@ -264,6 +359,62 @@ public sealed class JoinRequestRowViewModel : INotifyPropertyChanged
         NormalBadgesVisibility = normal.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         StigmaBadgesVisibility = stigma.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PassiveBadgesVisibility = passive.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // ---- 메모 ----
+
+    public int Server => _source.Server;
+
+    /// <summary>서버 표기를 붙이지 않은 닉네임 — 메모의 키다.</summary>
+    public string RawNickname => _source.Nickname;
+
+    /// <summary>서버를 모르는 신청에는 메모를 달 수 없다(누구인지 특정되지 않는다).</summary>
+    public bool CanMemo { get; }
+
+    private string _memo;
+    public string Memo { get => _memo; private set => Set(ref _memo, value); }
+
+    private string _memoDraft = string.Empty;
+    public string MemoDraft { get => _memoDraft; set => Set(ref _memoDraft, value); }
+
+    private bool _memoSaveFailed;
+    public Visibility MemoFailedVisibility => Show(_memoSaveFailed);
+
+    public bool IsEditingMemo { get; private set; }
+
+    public Visibility MemoBandVisibility => Show(_memo.Length > 0 && !IsEditingMemo);
+    public Visibility MemoEditVisibility => Show(IsEditingMemo);
+    public Visibility MemoAddVisibility => Show(CanMemo && _memo.Length == 0 && !IsEditingMemo);
+
+    private static Visibility Show(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
+
+    internal void BeginMemoEdit()
+    {
+        MemoDraft = _memo;
+        IsEditingMemo = true;
+        RaiseMemoState();
+    }
+
+    internal void EndMemoEdit(string memo, bool saved)
+    {
+        IsEditingMemo = false;
+        _memoSaveFailed = !saved;
+        ApplyMemo(memo);
+        RaiseMemoState();
+    }
+
+    internal void ApplyMemo(string memo)
+    {
+        Memo = memo;
+        RaiseMemoState();
+    }
+
+    private void RaiseMemoState()
+    {
+        foreach (string name in new[] { nameof(MemoBandVisibility), nameof(MemoEditVisibility), nameof(MemoAddVisibility), nameof(MemoFailedVisibility) })
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        }
     }
 
     /// <summary>Anonymous stats identity for this applicant, or null when nickname/server are unusable.</summary>

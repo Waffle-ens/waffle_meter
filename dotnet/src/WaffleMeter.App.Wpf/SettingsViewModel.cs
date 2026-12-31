@@ -1487,6 +1487,69 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         set => Set(ref _memo, value);
     }
 
+    // ---- 신청자 메모 관리 ----
+
+    private CharacterMemo? _deletedCharacterMemo;
+    private bool _characterMemosHooked;
+
+    public IReadOnlyList<CharacterMemoRow> CharacterMemos
+    {
+        get
+        {
+            if (!_characterMemosHooked)
+            {
+                _characterMemosHooked = true;
+                _services.CharacterMemos.Changed += OnCharacterMemosChanged;
+            }
+
+            return _services.CharacterMemos.All().Select(m => new CharacterMemoRow(m)).ToArray();
+        }
+    }
+
+    public string CharacterMemoSummary => _services.CharacterMemos.Count == 0
+        ? "아직 남긴 메모가 없습니다. 파티 신청 카드의 '메모' 버튼으로 남길 수 있습니다."
+        : $"메모 {_services.CharacterMemos.Count}개 · 최근에 고친 순";
+
+    public string CharacterMemoNotice { get; private set; } = string.Empty;
+
+    public Visibility CharacterMemoUndoVisibility => _deletedCharacterMemo is null ? Visibility.Collapsed : Visibility.Visible;
+
+    public void DeleteCharacterMemo(CharacterMemoRow row)
+    {
+        bool saved = _services.CharacterMemos.Set(row.Memo.Server, row.Memo.Nickname, null);
+        _deletedCharacterMemo = row.Memo;
+        CharacterMemoNotice = saved
+            ? $"{row.Label} 메모를 지웠습니다."
+            : $"{row.Label} 메모를 파일에서 지우지 못했습니다. 미터를 다시 켜면 돌아옵니다.";
+        RaiseCharacterMemoNotice();
+    }
+
+    public void UndoDeleteCharacterMemo()
+    {
+        if (_deletedCharacterMemo is { } memo)
+        {
+            _deletedCharacterMemo = null;
+            CharacterMemoNotice = string.Empty;
+            _services.CharacterMemos.Restore(memo);
+            RaiseCharacterMemoNotice();
+        }
+    }
+
+    private void RaiseCharacterMemoNotice()
+    {
+        OnPropertyChanged(nameof(CharacterMemoNotice));
+        OnPropertyChanged(nameof(CharacterMemoUndoVisibility));
+    }
+
+    private void OnCharacterMemosChanged()
+    {
+        OnPropertyChanged(nameof(CharacterMemos));
+        OnPropertyChanged(nameof(CharacterMemoSummary));
+    }
+
+    /// <summary>설정창은 열 때마다 새 뷰모델을 만든다 — 닫힐 때 떼지 않으면 앱 수명의 저장소가 옛 것들을 붙든다.</summary>
+    public void DetachCharacterMemos() => _services.CharacterMemos.Changed -= OnCharacterMemosChanged;
+
     public void ResetMemoPosition() => ResetPositionRequested?.Invoke("memo");
 
     // ---- 전투 보조 ----
@@ -3147,4 +3210,19 @@ public sealed class StatGroupVM
     public string Title { get; }
 
     public IReadOnlyList<StatSheetRow> Rows { get; }
+}
+
+/// <summary>설정 › 메모의 신청자 메모 한 줄.</summary>
+public sealed class CharacterMemoRow(CharacterMemo memo)
+{
+    public CharacterMemo Memo { get; } = memo;
+
+    public string Label { get; } = ServerNames.GetServerLabel(memo.Server) is { Length: > 0 } server
+        ? $"{memo.Nickname}[{server}]"
+        : memo.Nickname;
+
+    public string Text => Memo.Text;
+
+    public string DateText { get; } =
+        DateTimeOffset.FromUnixTimeMilliseconds(memo.UpdatedAtMs).ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 }

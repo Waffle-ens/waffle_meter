@@ -1219,6 +1219,7 @@ public partial class App : Application
         updateService.BeforeRestart = () =>
         {
             _memoPanel?.CommitPendingEdit();
+            _joinPanel?.CommitPendingMemo();
             _memoViewModel?.Flush();
             // 차례를 기다리던 통계 업로드를 디스크에 내려 둔다(다음 실행에서 전송) — 이 경로도 OnExit 를 안 거친다.
             _engine?.Services.UploadQueue.FlushForExit();
@@ -1720,7 +1721,7 @@ public partial class App : Application
         _skillVisibility = new SkillVisibility(services.Props);
 
         _joinViewModel = new JoinRequestViewModel(
-            _settings!, _skillVisibility.Codes, services.Tier);
+            _settings!, _skillVisibility.Codes, services.Tier, services.CharacterMemos);
         _joinPanel = new JoinRequestPanel { DataContext = _joinViewModel };
         MigrateJoinPanelWidthForTierChip(services.Props);
         LoadWindowSize(services.Props, "joinPanelWidth", "joinPanelHeight", _joinPanel);
@@ -4170,6 +4171,7 @@ public partial class App : Application
         _memoTimer?.Stop();
         StopCombatAssist();
         _memoViewModel?.Flush(); // 디바운스 중인 메모 본문(마지막 0.7초)
+        _joinPanel?.CommitPendingMemo();
         _tray?.Dispose();
         _hotkeys?.Dispose();
         _engine?.Services.DebugLogger.Stop(); // finalize the gzip trailer if a packet-log session is running

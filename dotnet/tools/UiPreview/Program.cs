@@ -93,6 +93,12 @@ internal static class Program
             return;
         }
 
+        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "applicant")
+        {
+            ApplicantMemoPreview.Run(skins, outDir, settings, theme);
+            return;
+        }
+
         if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "detail")
         {
             DetailPreview.Run(skins, outDir, theme, SampleMeterReport(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
