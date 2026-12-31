@@ -713,13 +713,13 @@
                 </Canvas>
             </Border>
             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="캐릭터 인식 대기 중" Foreground="{DynamicResource Skin.MeterInk}"
+                <TextBlock Text="{Binding WaitTitle}" Foreground="{DynamicResource Skin.MeterInk}"
                            FontWeight="Bold" FontSize="14"/>
                 <!-- 좁을 때 줄바꿈은 **어절 덩어리 단위**로 한다. TextBlock 의 Wrap 은 한글을 아무 음절에서나 끊어
                      최소 폭에서 "인식됩 / 니다" 가 됐다. -->
                 <WrapPanel Margin="0,4,0,0" TextElement.Foreground="{DynamicResource Skin.MeterSecondary}" TextElement.FontSize="11">
-                    <TextBlock Text="접속하거나 지역을 이동하면" Margin="0,0,3,0"/>
-                    <TextBlock Text="자동으로 인식됩니다"/>
+                    <TextBlock Text="{Binding WaitHintA}" Margin="0,0,3,0"/>
+                    <TextBlock Text="{Binding WaitHintB}"/>
                 </WrapPanel>
             </StackPanel>
         </Grid>

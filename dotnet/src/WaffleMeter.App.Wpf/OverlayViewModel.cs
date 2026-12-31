@@ -655,6 +655,28 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
     /// </summary>
     public Visibility RecognitionWaitVisibility { get => _recognitionWaitVisibility; private set => Set(ref _recognitionWaitVisibility, value); }
 
+    private bool _receiving;
+
+    /// <summary>게임 통신이 들어오고 있나. 인식 전 화면의 문구를 가른다 — 아직이면 '접속 대기', 들어오는데 캐릭터를
+    /// 모르면 '캐릭터 인식 대기'다. 둘은 사용자가 할 일이 다르다.</summary>
+    public void SetReceiving(bool receiving)
+    {
+        if (_receiving == receiving)
+        {
+            return;
+        }
+
+        _receiving = receiving;
+        foreach (string name in new[] { nameof(WaitTitle), nameof(WaitHintA), nameof(WaitHintB) })
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        }
+    }
+
+    public string WaitTitle => _receiving ? "캐릭터 인식 대기 중" : "게임 접속 대기 중";
+    public string WaitHintA => _receiving ? "지역을 이동하거나 부활하면" : "게임에 접속하면";
+    public string WaitHintB => _receiving ? "자동으로 인식됩니다" : "자동으로 시작합니다";
+
     private GridLength _bossRowHeight = GridLength.Auto;
 
     /// <summary>

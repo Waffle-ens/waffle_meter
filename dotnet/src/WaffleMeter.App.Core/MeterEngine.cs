@@ -36,6 +36,9 @@ public sealed class MeterEngine : IDisposable
 
     public MeterServices Services => _services;
 
+    /// <summary>TCP segments the capture helper has handed over so far, game or not. Any thread.</summary>
+    public long SegmentsReceived => Interlocked.Read(ref _segWritten);
+
     /// <summary>How often (ms) the consumer recomputes + pushes the report. Settable live from settings;
     /// clamped to [100, 1000]. Larger = less CPU/UI churn during combat (frame-drop relief) at the cost of
     /// coarser live DPS. A reset still pushes immediately regardless of this.</summary>

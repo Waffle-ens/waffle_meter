@@ -1668,6 +1668,32 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         CheckUpdateRequested?.Invoke();
     }
 
+    /// <summary>Wired by App: put the diagnostic text on the clipboard; false = the clipboard was locked.</summary>
+    public Func<Task<bool>>? CopyDiagnosticsRequested { get; set; }
+
+    private string _diagnosticsButtonText = "진단 정보 복사";
+    public string DiagnosticsButtonText { get => _diagnosticsButtonText; private set => Set(ref _diagnosticsButtonText, value); }
+
+    public async Task CopyDiagnosticsAsync()
+    {
+        if (CopyDiagnosticsRequested is not { } copy)
+        {
+            return;
+        }
+
+        DiagnosticsButtonText = await copy() ? "복사했습니다" : "복사하지 못했습니다";
+        await Task.Delay(2000);
+        DiagnosticsButtonText = "진단 정보 복사";
+    }
+
+    /// <summary>Wired by App: the failure kept on disk from an earlier check (or run), if it still matters.</summary>
+    public Func<UpdateFailureRecord?>? LastUpdateFailure { get; set; }
+
+    private string _lastUpdateFailureText = string.Empty;
+
+    /// <summary>"지난 실패: 1월 1일 14:03 · 네트워크 N3 · …". 지금 실패가 떠 있으면 같은 말이라 비운다.</summary>
+    public string LastUpdateFailureText { get => _lastUpdateFailureText; private set => Set(ref _lastUpdateFailureText, value); }
+
     /// <summary>Wired by App: open the 업데이트 내역 window (every version's patch notes).</summary>
     public Action? PatchHistoryRequested { get; set; }
     public void ShowPatchHistory() => PatchHistoryRequested?.Invoke();
@@ -1723,7 +1749,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         bool show = status != null && state != UpdateService.CheckState.Idle && (!passive || _updateCheckPressed);
 
         UpdateStatusIsError = show && state == UpdateService.CheckState.Failed;
-        UpdateStatusDetail = show ? status!.Failure?.Detail ?? string.Empty : string.Empty;
+        UpdateStatusDetail = show && status!.Failure is { } f
+            ? $"{UpdateFailureAdvice.GroupLabel(f.Kind)} {f.Code} · {f.Detail}"
+            : string.Empty;
+        LastUpdateFailureText = !UpdateStatusIsError && LastUpdateFailure?.Invoke() is { } last
+            ? "지난 실패: " + last.Summary
+            : string.Empty;
         UpdateStatusText = show ? status!.Text : string.Empty;
 
         bool manual = show && state is UpdateService.CheckState.Failed or UpdateService.CheckState.NotInstalled;
