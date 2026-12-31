@@ -39,7 +39,7 @@ public static class SettingsDefaults
         "cooldownUi.hidden", "cooldownUi.order", "cooldownUi.presets", "joinSkills.hidden",
         "alarms.custom", "alarms.fieldBossDisabled",
         "hotkey", "hideHotkey", "clickThroughHotkey", "dummyToggleHotkey", "dummyResetHotkey", "splitUiHotkey",
-        "aetherListHotkey", "currencyTabHotkey", "memoShowHotkey", "memoLockHotkey",
+        "aetherListHotkey", "currencyTabHotkey", "memoShowHotkey", "memoLockHotkey", "overlayLayoutHotkey",
     };
 
     public static bool CanReset(string key) => !NotResettable.Contains(key);

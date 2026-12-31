@@ -437,6 +437,8 @@ public partial class SettingsWindow : Window
 
     private void OnResetAetherPosition(object sender, RoutedEventArgs e) => _viewModel.ResetAetherPosition();
 
+    private void OnOpenOverlayLayout(object sender, RoutedEventArgs e) => _viewModel.OverlayLayoutRequested?.Invoke();
+
     private void OnResetSchedulePosition(object sender, RoutedEventArgs e) => _viewModel.ResetSchedulePosition();
 
     private void OnResetMemoPosition(object sender, RoutedEventArgs e) => _viewModel.ResetMemoPosition();

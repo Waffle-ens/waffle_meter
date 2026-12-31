@@ -1294,6 +1294,14 @@
                         <Grid Margin="0,0,0,14">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="오버레이 배치" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="미터와 모든 오버레이를 한 화면에 견본으로 띄워 놓고 옮깁니다. 꺼 둔 오버레이와 클릭 통과로 잠근 오버레이도 옮길 수 있습니다. 단축키 탭에서 단축키를 정할 수 있습니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="배치 열기" Click="OnOpenOverlayLayout" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
                                 <TextBlock local:SettingRow.Keys="snapToEdges" Text="모니터 가장자리에 붙이기" Style="{StaticResource SettingTitle}"/>
                                 <TextBlock Text="미터를 끌어 화면 가장자리에 가까이 대면 붙습니다. 작업표시줄은 피하고, 옆 모니터와 이어진 쪽에는 붙지 않습니다." Style="{StaticResource SettingDesc}"/>
                             </StackPanel>
@@ -2281,6 +2289,20 @@
                                 <local:HotkeyCaptureBox x:Name="MemoShowHotkeyBox" Grid.Column="0" Combo="{Binding PendingMemoShow, Mode=TwoWay}"/>
                                 <Button Grid.Column="1" Style="{StaticResource HotkeyClearButton}"
                                         Click="OnClearHotkey" Tag="{Binding ElementName=MemoShowHotkeyBox}"/>
+                            </Grid>
+                        </Grid>
+                        <!-- 오버레이 배치. 역시 기본 미지정. -->
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="200"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock local:SettingRow.Keys="overlayLayoutHotkey" Text="오버레이 배치 열기" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Style="{StaticResource HotkeyWarning}" Text="{Binding OverlayLayoutHotkeyWarning}"/>
+                            </StackPanel>
+                            <Grid Grid.Column="1">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <local:HotkeyCaptureBox x:Name="OverlayLayoutHotkeyBox" Grid.Column="0" Combo="{Binding PendingOverlayLayout, Mode=TwoWay}"/>
+                                <Button Grid.Column="1" Style="{StaticResource HotkeyClearButton}"
+                                        Click="OnClearHotkey" Tag="{Binding ElementName=OverlayLayoutHotkeyBox}"/>
                             </Grid>
                         </Grid>
                         <!-- 메모 잠금/해제. 역시 기본 미지정 — 잠긴 메모를 키보드만으로 푸는 길이다. -->

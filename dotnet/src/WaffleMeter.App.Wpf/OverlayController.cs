@@ -213,9 +213,35 @@ public sealed class OverlayController
         Poll();
     }
 
+    /// <summary>오버레이 배치 화면이 떠 있는가. 그동안 실제 오버레이는 전부 숨어 있다 — 견본과 겹쳐 보이지 않고,
+    /// 최상위 창끼리 순서를 다툴 일도 없다.</summary>
+    public bool LayoutEditing { get; private set; }
+
+    public void SetLayoutEditing(bool editing)
+    {
+        LayoutEditing = editing;
+        if (editing)
+        {
+            FadeMeter();
+            ParkAnimations(true);
+            OverlayForegroundOk = false;
+            SyncCompanion(false);
+            return;
+        }
+
+        OverlayForegroundOk = true;
+        _parkPending = 0;
+        Poll();
+    }
+
     /// <summary>"미터를 화면에 올린다" 의 단일 창구. 분리모드면 본체 대신 두 창을 올린다.</summary>
     private void PresentMeter()
     {
+        if (LayoutEditing)
+        {
+            return;
+        }
+
         if (_splitEnabled?.Invoke() == true && _splitBoss is not null && _splitRows is not null)
         {
             _window.Fade(); // 본체는 분리모드 내내 투명·클릭 통과 (Hide 가 아니다 — 위 주석 참고)
@@ -273,7 +299,7 @@ public sealed class OverlayController
     {
         try
         {
-            if (!MeterWanted || DetectForeground() != Foreground.Aion)
+            if (LayoutEditing || !MeterWanted || DetectForeground() != Foreground.Aion)
             {
                 return; // tray-hidden, hidden outside combat, or something other than the game took focus
             }
@@ -424,6 +450,11 @@ public sealed class OverlayController
     {
         Foreground fg = DetectForeground();
         GameHasFocus = fg == Foreground.Aion;
+        if (LayoutEditing)
+        {
+            return;
+        }
+
         LogDiag(fg); // de-duplicated foreground-state trace (logged before the IsVisible gate so a
                      // tray-hidden episode is captured too — distinguishes auto-hide-park from IsVisible=false)
 

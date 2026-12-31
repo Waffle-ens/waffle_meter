@@ -1,6 +1,7 @@
 ﻿using WaffleMeter.App.Core;
 using WaffleMeter.Capture;
 using WaffleMeter.Data;
+using WaffleMeter.Services;
 
 namespace WaffleMeter.App.Wpf;
 
@@ -14,13 +15,30 @@ namespace WaffleMeter.App.Wpf;
 /// <para>남은 HP 도 0 이 아니어야 게이지와 '처치까지'가 나온다. 인원은 4명 — 순위 칩·직업 표시·티어 칩이
 /// 전부 한 화면에 들어가면서 미리보기 상자가 세로로 넘치지 않는 최소 수다.</para>
 /// </summary>
-internal static class LayoutPreviewSample
+public static class LayoutPreviewSample
 {
     /// <summary>미리보기에 쓰는 가상 닉네임. 실제 플레이어를 특정할 수 없어야 한다.</summary>
     public const string PreviewNickname = "와터기";
 
     /// <summary>1001 = 시엘. 서버 태그가 있는 레이아웃에서 "[시엘]" 로 그려진다.</summary>
     public const int PreviewServer = 1001;
+
+    /// <summary>표본 전투를 그리는 미터 뷰모델. 다 쓰면 <see cref="OverlayViewModel.Detach"/> 를 부른다.
+    /// <para>🔑 <c>preview: true</c> 가 핵심이다. 이 인스턴스가 공용 애니메이션 시계에 수요를 보고하면 본체 미터의
+    /// 수요를 <b>대입으로 덮어</b> 연출이 간헐 정지한다(<see cref="OverlayViewModel"/> 의 <c>_preview</c> 주석).</para></summary>
+    public static OverlayViewModel CreateViewModel(MeterServices services, MeterSettings settings, MeterColorTheme theme, Func<bool> isLight)
+    {
+        var vm = new OverlayViewModel(services.Version, settings, theme, isLight, services.Data.Encounters, preview: true)
+        {
+            TierResolver = _ => Tiers,
+        };
+        // 미리보기 전용 추정기에만 표본을 준다. 실제 기록을 열었을 때는 실시간 수치가 나오지 않는다.
+        vm.SetLiveFeed(true);
+        vm.SetRecognized(true, PreviewNickname, selfId: 1, server: PreviewServer, job: JobClass.SORCERER, power: 656_000);
+        vm.RefreshLayout();
+        vm.Update(Report(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+        return vm;
+    }
 
     /// <summary>표본 전투 한 판. 시각은 고정 오프셋이라 미리보기를 다시 그려도 숫자가 흔들리지 않는다.</summary>
     public static DpsReport Report(long now) => new()

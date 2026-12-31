@@ -1,0 +1,74 @@
+<Window x:Class="WaffleMeter.App.Wpf.OverlayLayoutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="오버레이 배치"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        Topmost="True" ShowActivated="False" UseLayoutRounding="True" FontFamily="Segoe UI" FontSize="12.5"
+        Foreground="{DynamicResource Skin.Fg}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.Controls.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <!-- 화면 전체를 덮어 입력을 다 받는다. 알파가 0 인 픽셀은 클릭이 게임으로 새므로 막이 반드시 칠해져 있어야 한다. -->
+    <Grid>
+        <Rectangle Fill="#73000000"/>
+        <Rectangle IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <DrawingBrush TileMode="Tile" Viewport="0,0,40,40" ViewportUnits="Absolute">
+                    <DrawingBrush.Drawing>
+                        <GeometryDrawing Geometry="M 0,0.5 L 40,0.5 M 0.5,0 L 0.5,40">
+                            <GeometryDrawing.Pen><Pen Brush="#14FFFFFF" Thickness="1"/></GeometryDrawing.Pen>
+                        </GeometryDrawing>
+                    </DrawingBrush.Drawing>
+                </DrawingBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <Canvas x:Name="Stage"/>
+        <Canvas IsHitTestVisible="False">
+            <Rectangle x:Name="GuideV" Width="1.5" Fill="#FFFF7AB6" Visibility="Collapsed"/>
+            <Rectangle x:Name="GuideH" Height="1.5" Fill="#FFFF7AB6" Visibility="Collapsed"/>
+        </Canvas>
+        <Canvas x:Name="Tags">
+            <!-- 고른 견본의 좌표와 되돌리기 -->
+            <Border x:Name="Info" CornerRadius="6" Padding="10,3" BorderThickness="1" Visibility="Collapsed"
+                    Background="{DynamicResource Skin.WindowBg}" BorderBrush="{DynamicResource Skin.Border}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="InfoText" VerticalAlignment="Center" Foreground="{DynamicResource Skin.MutedFg}"/>
+                    <Button x:Name="ResetOne" Content="기본 위치로" Focusable="False" Margin="10,0,0,0"
+                            Style="{StaticResource InlineResetButton}" Click="OnResetOne"/>
+                </StackPanel>
+            </Border>
+        </Canvas>
+        <Canvas>
+            <Border x:Name="Bar" CornerRadius="10" Padding="18,10" BorderThickness="1"
+                    Background="{DynamicResource Skin.WindowBg}" BorderBrush="{DynamicResource Skin.Border}">
+                <Grid>
+                    <StackPanel x:Name="Tools" Orientation="Horizontal">
+                        <TextBlock Text="오버레이 배치" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" Margin="22,0,0,0">
+                            <CheckBox x:Name="SnapSwitch" Style="{StaticResource ToggleSwitch}" IsChecked="True" Focusable="False"/>
+                            <TextBlock Text="가장자리에 붙이기" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        </StackPanel>
+                        <StackPanel Margin="22,0,26,0" VerticalAlignment="Center">
+                            <TextBlock Text="끌거나 방향키로 옮깁니다. Shift+방향키는 10px 씩 움직입니다." FontSize="12" Foreground="{DynamicResource Skin.MutedFg}"/>
+                            <TextBlock Text="Shift 를 누르고 끌면 붙지 않습니다. 겹친 창은 Tab 으로 고릅니다." FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource Skin.MutedFg}"/>
+                        </StackPanel>
+                        <Button Content="취소" MinWidth="72" Focusable="False" VerticalAlignment="Center" Click="OnCancel"/>
+                        <Button Content="적용" MinWidth="72" Focusable="False" VerticalAlignment="Center" Margin="8,0,0,0" Click="OnApply"
+                                Background="{DynamicResource Skin.Accent}" Foreground="{DynamicResource Skin.WindowBg}" FontWeight="Bold"/>
+                    </StackPanel>
+                    <StackPanel x:Name="Confirm" Orientation="Horizontal" Visibility="Collapsed" HorizontalAlignment="Center">
+                        <TextBlock Text="바꾼 배치를 버릴까요?" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,24,0"/>
+                        <Button Content="계속 편집" Focusable="False" Click="OnKeepEditing"/>
+                        <Button Content="배치 버리기" Focusable="False" Margin="8,0,0,0" Click="OnDiscard"/>
+                        <Button Content="적용" MinWidth="72" Focusable="False" Margin="8,0,0,0" Click="OnApply"
+                                Background="{DynamicResource Skin.Accent}" Foreground="{DynamicResource Skin.WindowBg}" FontWeight="Bold"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Canvas>
+    </Grid>
+</Window>

@@ -78,6 +78,7 @@ public sealed class SettingsKeyCatalogTests
         Assert.Contains("currencyTabHotkey", keys);
         Assert.Contains("memoLockHotkey", keys);
         Assert.Contains("memoShowHotkey", keys);
+        Assert.Contains("overlayLayoutHotkey", keys);
         Assert.True(keys.Length >= 10, $"단축키 키를 {keys.Length}개만 찾았습니다 — 상수 이름 규칙이 바뀌었나요?");
         Assert.All(keys, k =>
         {
