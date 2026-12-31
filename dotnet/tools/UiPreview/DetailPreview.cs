@@ -112,6 +112,12 @@ internal static class DetailPreview
         var tabs = (TabControl)w.FindName("Tabs");
 
         // 파티원 전환
+        string open = vm.Title;
+        settings.NameDisplay = "hidden";
+        vm.Refresh(raid);
+        Check($"아이디를 가리면 제목도 가린다 ({vm.Title})", vm.Title != open && vm.Title == vm.Members.Single(m => m.IsSelected).Name + " 상세내역" && vm.Title.Contains("***"));
+        settings.NameDisplay = "all";
+        vm.Refresh(raid);
         ScrollViewer skillScroll = Find<ScrollViewer>(tabs, s => s.ScrollableHeight > 0)!;
         skillScroll.ScrollToVerticalOffset(60);
         Drain(w);

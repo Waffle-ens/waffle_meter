@@ -17,6 +17,26 @@ public static class DetailRoster
     /// <summary>공대 최대 인원이자 그래프에 겹칠 수 있는 곡선 수.</summary>
     public const int MaxMembers = 10;
 
+    /// <summary>창 제목에 쓸 이름. 탭과 같은 사람을 같은 표기로 부른다.</summary>
+    /// <param name="members">지금 보이는 탭. 리포트에 이름이 없어도 미터가 알아낸 이름이 들어 있을 수 있다.</param>
+    /// <param name="fallback">창을 열 때 알던 이름(가리기 전). 이름 대신 번호일 수 있다.</param>
+    public static string TitleName(
+        DpsReport report, int uid, IReadOnlyList<DetailMember> members, string? fallback, NameDisplay nameMode)
+    {
+        string unknown = $"플레이어 {uid}";
+        DetailMember? member = members.FirstOrDefault(m => m.Uid == uid);
+        User? user = report.Contributors.FirstOrDefault(c => c.Id == uid);
+        if (string.IsNullOrWhiteSpace(user?.Nickname) && member != null && member.Name != unknown)
+        {
+            return member.Name;
+        }
+
+        string? name = !string.IsNullOrWhiteSpace(user?.Nickname) ? user.Nickname
+            : string.IsNullOrWhiteSpace(fallback) || int.TryParse(fallback, out _) ? null
+            : fallback;
+        return name is null ? unknown : MeterFormat.DisplayName(name, nameMode, member?.IsSelf ?? user?.IsExecutor ?? false);
+    }
+
     /// <param name="shown">미터에 보이는 행. 비어 있으면 리포트의 기여자 가운데 이름이 있는 사람으로 대신한다.</param>
     /// <param name="previousOrder">앞서 보여 준 순서. 진행 중인 전투에서는 순위가 뒤바뀌어도 탭 자리를 지킨다 —
     /// 누르려는 순간 다른 사람이 그 자리에 오지 않게. 전투가 끝나면 피해량 순으로 한 번 정리된다.</param>

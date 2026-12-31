@@ -116,7 +116,23 @@ internal static class ApplicantMemoPreview
         vm.BeginMemo(vm.Rows[1]);
         Render(new JoinRequestPanel { DataContext = vm, Height = 420 }, palette, Path.Combine(outDir, $"applicant_{skin}.png"));
         vm.CommitMemo();
-        Render(new JoinRequestPanel { DataContext = vm, Width = 240, Height = 460 }, palette, Path.Combine(outDir, $"applicant_w240_{skin}.png"));
+        foreach (double width in new double[] { 240, 280, 350, 520 })
+        {
+            var panel = new JoinRequestPanel { DataContext = vm, Width = width, Height = 460 };
+            string seen = string.Empty;
+            panel.ContentRendered += (_, _) =>
+            {
+                TextBlock name = Texts(panel).First(t => t.Text == vm.Rows[0].Nickname), chip = Texts(panel).First(t => t.Text == vm.Rows[0].TierText);
+                name.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                double wanted = name.DesiredSize.Width;
+                bool below = chip.TranslatePoint(default, panel).Y > name.TranslatePoint(default, panel).Y + 12;
+                seen = $"{name.ActualWidth:0.0}/{wanted:0.0} {(below ? "아래" : "옆")}";
+                Check($"폭 {width}: 등급이 있어도 닉네임이 다 보인다 ({seen})", name.ActualWidth >= wanted - 0.5);
+                Check($"폭 {width}: 넓으면 등급은 옆에 둔다 ({seen})", below == width < 300);
+            };
+            Render(panel, palette, Path.Combine(outDir, $"applicant_w{width}_{skin}.png"));
+            Check($"폭 {width} 을 쟀다", seen.Length > 0);
+        }
     }
 
     private static void Manage(ResourceDictionary palette, string skin, string outDir, string dir)
@@ -142,6 +158,23 @@ internal static class ApplicantMemoPreview
         Render(window, palette, Path.Combine(outDir, $"applicant_settings_{skin}.png"));
         svm.UndoDeleteCharacterMemo();
         Check($"되돌리면 돌아온다 ({skin})", svm.CharacterMemos.Count == 3 && svm.CharacterMemoUndoVisibility != Visibility.Visible);
+    }
+
+    private static IEnumerable<TextBlock> Texts(DependencyObject root)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(root, i);
+            if (child is TextBlock text)
+            {
+                yield return text;
+            }
+
+            foreach (TextBlock below in Texts(child))
+            {
+                yield return below;
+            }
+        }
     }
 
     private static void Render(Window window, ResourceDictionary palette, string path)
