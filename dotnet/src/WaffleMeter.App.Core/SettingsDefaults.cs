@@ -31,6 +31,19 @@ public static class SettingsDefaults
         "skin", "theme",
     };
 
+    /// <summary>줄 단위로 되돌리지 않는 키. 사용자가 하나씩 만든 목록은 한 번에 지우면 되살릴 수 없고, 단축키는 창을
+    /// 닫을 때 확정되는 데다 칸마다 지우기 버튼이 따로 있다.</summary>
+    private static readonly HashSet<string> NotResettable = new(StringComparer.Ordinal)
+    {
+        "buffUi.hidden", "buffUi.voice", "buffUi.pinned", "buffUi.presets", "buffUi.observed",
+        "cooldownUi.hidden", "cooldownUi.order", "cooldownUi.presets", "joinSkills.hidden",
+        "alarms.custom", "alarms.fieldBossDisabled",
+        "hotkey", "hideHotkey", "clickThroughHotkey", "dummyToggleHotkey", "dummyResetHotkey", "splitUiHotkey",
+        "aetherListHotkey", "currencyTabHotkey", "memoShowHotkey", "memoLockHotkey",
+    };
+
+    public static bool CanReset(string key) => !NotResettable.Contains(key);
+
     /// <summary>저장 표기의 기본값. 정해진 기본값이 없는 키(테마 JSON 등)는 null.</summary>
     public static string? For(MeterSettings settings, string key) =>
         settings.DefaultOf(key) ?? External.GetValueOrDefault(key);

@@ -14,6 +14,33 @@ using WaffleMeter.Stats;
 
 namespace WaffleMeter.App.Wpf;
 
+/// <summary>설정 코드 미리보기의 묶음 하나. 체크를 끄면 그 묶음은 적용하지 않는다.</summary>
+public sealed class ImportGroupViewModel(string name, IReadOnlyList<SettingsChange> changes, Action changed) : INotifyPropertyChanged
+{
+    private bool _isSelected = true;
+
+    public string Name { get; } = name;
+    public IReadOnlyList<SettingsChange> Changes { get; } = changes;
+    public string Title => $"{Name} ({Changes.Count})";
+    public double Opacity => IsSelected ? 1.0 : 0.45;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected != value)
+            {
+                _isSelected = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+                changed();
+            }
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
+
 /// <summary>A label/value choice for a settings ComboBox.</summary>
 public sealed record SettingOption(string Label, string Value);
 
@@ -2486,15 +2513,28 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     /// <summary>「표시·색상 초기화」를 누르면 바뀌는 항목의 이름. 비어 있으면 이미 전부 기본값이다.</summary>
     public IReadOnlyList<string> DisplayResetLabels() =>
-        SettingsDefaults.Modified(_services.Props, _settings, SettingsDefaults.DisplayResetKeys)
-            .Select(k => SettingsKeyCatalog.Find(k)?.Label ?? k)
-            .ToArray();
+        ModifiedLabels(SettingsDefaults.DisplayResetKeys);
 
     /// <summary>미터 표시 형식·크기·색을 기본값으로. 확인은 창이 먼저 받는다. 대상 키와 기본값은
     /// <see cref="SettingsDefaults"/> 에만 있다.</summary>
-    public void ResetDefaults() =>
-        Restore(SettingsDefaults.Modified(_services.Props, _settings, SettingsDefaults.DisplayResetKeys)
-            .ToDictionary(k => k, _ => (string?)null, StringComparer.Ordinal));
+    public void ResetDefaults() => ResetKeys(SettingsDefaults.DisplayResetKeys);
+
+    /// <summary>기본값과 다른 키만.</summary>
+    public IReadOnlyList<string> ModifiedKeys(IEnumerable<string> keys) => SettingsDefaults.Modified(_services.Props, _settings, keys);
+
+    public IReadOnlyList<string> ModifiedLabels(IEnumerable<string> keys) =>
+        ModifiedKeys(keys).Select(k => SettingsKeyCatalog.Find(k)?.Label ?? LocalLabels.GetValueOrDefault(k, k)).ToArray();
+
+    /// <summary>공유 카탈로그에 없는(이 PC 에만 남는) 설정의 이름.</summary>
+    private static readonly Dictionary<string, string> LocalLabels = new(StringComparer.Ordinal)
+    {
+        ["captureBackend"] = "패킷 캡처 백엔드 (다시 켠 뒤 적용)",
+        ["vrrCompatMode"] = "FreeSync / G-Sync 호환 모드 (다시 켠 뒤 적용)",
+    };
+
+    /// <summary>주어진 키 가운데 기본값과 다른 것을 기본값으로 되돌린다.</summary>
+    public void ResetKeys(IEnumerable<string> keys) =>
+        Restore(ModifiedKeys(keys).ToDictionary(k => k, _ => (string?)null, StringComparer.Ordinal));
 
     /// <summary>저장 값을 통째로 심고(<c>null</c> = 키 삭제) 이번 세션에 바로 먹게 한다.</summary>
     private void Restore(IReadOnlyDictionary<string, string?> values)
@@ -2781,10 +2821,25 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     private SettingsBundlePlan? _plan;
 
-    private IReadOnlyList<SettingsChange> _importChanges = Array.Empty<SettingsChange>();
+    private IReadOnlyList<ImportGroupViewModel> _importGroups = Array.Empty<ImportGroupViewModel>();
 
-    /// <summary>Exactly what would change, so the user agrees to a list rather than to the word "가져오기".</summary>
-    public IReadOnlyList<SettingsChange> ImportChanges { get => _importChanges; private set => Set(ref _importChanges, value); }
+    /// <summary>Exactly what would change, grouped so parts of a code can be left out. 처음에는 전부 골라져 있다.</summary>
+    public IReadOnlyList<ImportGroupViewModel> ImportGroups { get => _importGroups; private set => Set(ref _importGroups, value); }
+
+    private int SelectedImportCount => ImportGroups.Where(g => g.IsSelected).Sum(g => g.Changes.Count);
+
+    public string ApplyImportLabel => $"{SelectedImportCount}개 적용";
+
+    public string ToggleImportGroupsLabel => ImportGroups.All(g => g.IsSelected) ? "모두 해제" : "모두 선택";
+
+    public void ToggleImportGroups()
+    {
+        bool select = !ImportGroups.All(g => g.IsSelected);
+        foreach (ImportGroupViewModel group in ImportGroups)
+        {
+            group.IsSelected = select;
+        }
+    }
 
     private string _importSummary = string.Empty;
 
@@ -2794,7 +2849,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     /// <summary>Blocked mid-fight: applying repaints every row, swaps the skin dictionary and re-registers five
     /// global hotkeys at once.</summary>
-    public bool CanApplyImport => _plan is { HasWork: true } && IsCombatActive?.Invoke() != true;
+    public bool CanApplyImport => SelectedImportCount > 0 && IsCombatActive?.Invoke() != true;
 
     public string CombatBlockNotice =>
         IsCombatActive?.Invoke() == true ? "전투 중에는 적용할 수 없습니다. 전투가 끝난 뒤 눌러 주세요." : string.Empty;
@@ -2805,7 +2860,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private void ClearPreview()
     {
         _plan = null;
-        ImportChanges = Array.Empty<SettingsChange>();
+        ImportGroups = Array.Empty<ImportGroupViewModel>();
         ImportSummary = string.Empty;
         RaisePreviewState();
     }
@@ -2814,6 +2869,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     {
         OnPropertyChanged(nameof(ImportPreviewVisibility));
         OnPropertyChanged(nameof(CanApplyImport));
+        OnPropertyChanged(nameof(ApplyImportLabel));
+        OnPropertyChanged(nameof(ToggleImportGroupsLabel));
         OnPropertyChanged(nameof(CombatBlockNotice));
         OnPropertyChanged(nameof(CombatBlockVisibility));
     }
@@ -2824,14 +2881,15 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _plan = PreviewImport(ImportText, out string error);
         if (_plan is null)
         {
-            ImportChanges = Array.Empty<SettingsChange>();
+            ImportGroups = Array.Empty<ImportGroupViewModel>();
             ImportSummary = string.Empty;
             BundleStatus = error;
             RaisePreviewState();
             return;
         }
 
-        ImportChanges = _plan.Changes;
+        ImportGroups = _plan.Changes.GroupBy(c => c.Group)
+            .Select(g => new ImportGroupViewModel(g.Key, g.ToArray(), RaisePreviewState)).ToArray();
         var bits = new List<string> { $"바뀌는 설정 {_plan.Changes.Count}개" };
         if (_plan.UnchangedCount > 0) { bits.Add($"이미 같음 {_plan.UnchangedCount}개"); }
         if (_plan.UnknownCount > 0) { bits.Add($"이 버전이 모르는 항목 {_plan.UnknownCount}개(무시)"); }
@@ -2849,7 +2907,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             return;
         }
 
-        ApplyImport(_plan);
+        ApplyImport(_plan.Only(ImportGroups.Where(g => g.IsSelected).Select(g => g.Name).ToHashSet(StringComparer.Ordinal)));
         ImportText = string.Empty; // also clears the preview
     }
 

@@ -51,7 +51,7 @@ internal static class Program
             return;
         }
 
-        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") is "motion" or "applicant" or "namefx")
+        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") is "motion" or "applicant" or "namefx" or "rows")
         {
             var two = new[] { "Dark", "Light" }.ToDictionary(
                 s => s, s => new ResourceDictionary { Source = new Uri($"pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.{s}.xaml") });
@@ -63,6 +63,10 @@ internal static class Program
             else if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "namefx")
             {
                 NameFxPickerPreview.Run(two, outDir);
+            }
+            else if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "rows")
+            {
+                SettingRowsPreview.Run(two, outDir);
             }
             else
             {
@@ -1401,7 +1405,7 @@ internal static class Program
         vm.ImportText = fullCode;
         vm.PreviewPastedCode();
         Check("a code exported and re-read on the same machine changes nothing",
-            vm.ImportChanges.Count == 0 && !vm.CanApplyImport);
+            vm.ImportGroups.Count == 0 && !vm.CanApplyImport);
 
         // The real journey: settings drift, then the code puts them back — including through the live models,
         // which is what "안 바뀌는데요" would be about.
@@ -1409,7 +1413,7 @@ internal static class Program
         skin.Apply("dark");
         vm.ImportText = fullCode;
         vm.PreviewPastedCode();
-        Check($"drifted settings show up as changes ({vm.ImportChanges.Count})", vm.ImportChanges.Count >= 2);
+        Check($"drifted settings show up as changes ({vm.ImportGroups.Sum(g => g.Changes.Count)})", vm.ImportGroups.Sum(g => g.Changes.Count) >= 2);
         Check("preview writes nothing", settings.RowHeight == 60 && skin.Current == "dark");
 
         combat = true;
@@ -1430,6 +1434,20 @@ internal static class Program
 
         vm.UndoLastImport();
         Check("undo puts back what was there before the import", settings.RowHeight == 60 && skin.Current == "dark");
+
+        // 일부만 받기: 크기만 고르고 스킨은 끈다.
+        vm.ImportText = fullCode;
+        vm.PreviewPastedCode();
+        string sizeGroup = SettingsKeyCatalog.Find("rowHeight")!.Group;
+        Check("미리보기가 묶음별로 나뉘고 처음에는 전부 골라져 있다", vm.ImportGroups.Count >= 2 && vm.ImportGroups.All(g => g.IsSelected));
+        vm.ToggleImportGroups();
+        Check("모두 해제하면 적용할 수 없다", !vm.CanApplyImport && vm.ApplyImportLabel == "0개 적용" && vm.ToggleImportGroupsLabel == "모두 선택");
+        vm.ImportGroups.Single(g => g.Name == sizeGroup).IsSelected = true;
+        Check("한 묶음만 고르면 그만큼만 센다", vm.CanApplyImport && vm.ApplyImportLabel == $"{vm.ImportGroups.Single(g => g.Name == sizeGroup).Changes.Count}개 적용");
+        vm.ApplyPreviewedCode();
+        Check("고른 묶음만 바뀐다", settings.RowHeight == 41 && skin.Current == "dark");
+        vm.UndoLastImport();
+        Check("골라 받은 것도 되돌리기가 된다", settings.RowHeight == 60 && skin.Current == "dark");
 
         // A code handed over in chat arrives wrapped in whatever the sender typed around it.
         vm.ImportText = "이거 내 세팅이야 " + fullCode + " 한번 써봐";

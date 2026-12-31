@@ -1,0 +1,166 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using WaffleMeter.App.Core;
+using WaffleMeter.App.Wpf;
+using WaffleMeter.Services;
+
+namespace WaffleMeter.Tools.UiPreview;
+
+/// <summary>설정 줄의 변경 표시와 되돌리기(<c>WAFFLE_PREVIEW_ONLY=rows</c>).</summary>
+internal static class SettingRowsPreview
+{
+    private static int _passed, _failed;
+
+    private static void Check(string name, bool ok)
+    {
+        if (ok) { _passed++; } else { _failed++; Console.WriteLine($"  FAIL {name}"); }
+    }
+
+    public static void Run(Dictionary<string, ResourceDictionary> skins, string outDir)
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "waffle_rows_preview", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            foreach ((string skin, ResourceDictionary palette) in skins)
+            {
+                One(palette, skin, outDir, Path.Combine(dir, skin));
+            }
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+
+        Console.WriteLine($"  rows: {_passed} passed, {_failed} failed");
+    }
+
+    private static void One(ResourceDictionary palette, string skin, string outDir, string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var props = new PropertyHandler(dir);
+        var settings = new MeterSettings(props);
+        var services = new MeterServices(props);
+        var skinManager = new SkinManager(props);
+        var theme = new MeterColorTheme(props);
+        var overlay = new OverlayController(new OverlayWindow(), props);
+        var hotkeys = new HotkeyHandler(props);
+        var presets = new BuffPresetManager(settings, _ => { }, _ => { });
+        var svm = new SettingsViewModel(services, settings, theme, skinManager, overlay, hotkeys, presets, new GameOptimizerService());
+        svm.BundleApplier = new SettingsBundleApplier(services, settings, theme, skinManager, overlay, hotkeys, presets, new SkillVisibility(props));
+        SettingsWindow Open()
+        {
+            var w = new SettingsWindow(svm) { ShowActivated = false, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -12000, Top = -12000 };
+            w.Resources.MergedDictionaries.Add(palette);
+            w.Show();
+            Pump(300);
+            return w;
+        }
+
+        SettingsWindow window = Open();
+        SettingRowMarks marks = window.RowMarks;
+        Check($"새로 깐 상태에는 표시가 없다 ({skin}: {marks.ModifiedRowCount})", marks.ModifiedRowCount == 0);
+        Check($"되돌릴 수 있는 줄을 거의 다 찾는다 ({marks.RowCount})", marks.RowCount >= 80);
+
+        settings.RowHeight = 52;
+        settings.PinOwnRowToTop = !settings.PinOwnRowToTop;
+        settings.MeterOpacity = 0.55;
+        Pump(100);
+        Check($"바꾼 줄에만 표시가 뜬다 ({marks.ModifiedRowCount})", marks.ModifiedRowCount == 3);
+        svm.SelectedNav = "display";
+        Pump(200);
+        Check("가로로 넘치지 않는다", window.FindName("ContentScroll") is ScrollViewer { ScrollableWidth: 0 });
+        Save(window, palette, Path.Combine(outDir, $"rows_{skin}.png"));
+        Buttons(window).First(b => b.IsVisible && Equals(b.Content, "↺")).BringIntoView();
+        Pump(200);
+        Save(window, palette, Path.Combine(outDir, $"rows_scrolled_{skin}.png"));
+
+        Button undo = Buttons(window).First(b => b.IsVisible && Equals(b.Content, "↺"));
+        undo.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Pump(100);
+        Check($"↺ 는 그 줄만 되돌린다 ({marks.ModifiedRowCount})", marks.ModifiedRowCount == 2);
+        Button[] sections = Buttons(window).Where(b => b.IsVisible && b.Content is string s && s.StartsWith("섹션 초기화", StringComparison.Ordinal)).ToArray();
+        Check($"섹션 머리에 개수가 붙는다 ({string.Join(" | ", sections.Select(b => b.Content))})", sections.Length is 1 or 2 && sections.Sum(b => int.Parse(((string)b.Content).Split('(', ')')[1])) == 2);
+        svm.ResetKeys(["rowHeight", "pinOwnRowToTop", "meterOpacity"]);
+        Pump(100);
+        Check("전부 되돌리면 표시가 사라지고 저장 파일에서도 지워진다", marks.ModifiedRowCount == 0 && props.GetProperty("rowHeight") is null && settings.RowHeight != 52);
+
+        settings.RowHeight = 52;
+        settings.MeterOpacity = 0.55;
+        settings.MemoOpacity = 0.5;
+        svm.ExportFull();
+        svm.ResetKeys(["rowHeight", "meterOpacity", "memo.opacity"]);
+        svm.ImportText = svm.LastExportedCode;
+        svm.PreviewPastedCode();
+        svm.ImportGroups[^1].IsSelected = false;
+        svm.SelectedNav = "advanced";
+        Pump(300);
+        Check($"설정 코드가 묶음별로 나뉜다 ({string.Join(" | ", svm.ImportGroups.Select(g => g.Title))})", svm.ImportGroups.Count >= 2);
+        Buttons(window).First(b => b.IsVisible && b.Content is string s && s.EndsWith("개 적용", StringComparison.Ordinal)).BringIntoView();
+        Pump(200);
+        Save(window, palette, Path.Combine(outDir, $"rows_import_{skin}.png"));
+
+        theme.UserBarFrom = "#123456";
+        Pump(150);
+        Check($"테마 색을 바꾸면 섹션에 표시된다 ({skin})", svm.ModifiedLabels(["theme"]).Count == 1);
+        window.Close();
+
+        var dialog = new ResetDisplayDialog(["행 높이", "내 캐릭터 최상단 고정"], "크기와 글꼴");
+        dialog.Resources.MergedDictionaries.Add(palette);
+        dialog.ShowInTaskbar = dialog.ShowActivated = false;
+        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+        dialog.Left = dialog.Top = -12000;
+        dialog.Show();
+        Pump(200);
+        Save(dialog, palette, Path.Combine(outDir, $"rows_dialog_{skin}.png"));
+        dialog.Close();
+    }
+
+    private static IEnumerable<Button> Buttons(DependencyObject node)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(node, i);
+            if (child is Button b)
+            {
+                yield return b;
+            }
+
+            foreach (Button found in Buttons(child))
+            {
+                yield return found;
+            }
+        }
+    }
+
+    private static void Save(Window window, ResourceDictionary palette, string path)
+    {
+        var root = (FrameworkElement)VisualTreeHelper.GetChild(window, 0);
+        var bitmap = new RenderTargetBitmap((int)(root.ActualWidth * 1.5), (int)(root.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32);
+        var back = new DrawingVisual();
+        using (DrawingContext dc = back.RenderOpen())
+        {
+            dc.DrawRectangle((Brush)palette["Skin.PanelBg"], null, new Rect(root.RenderSize));
+        }
+
+        bitmap.Render(back);
+        bitmap.Render(root);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bitmap));
+        using FileStream file = File.Create(path);
+        png.Save(file);
+    }
+
+    private static void Pump(int ms)
+    {
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+        timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+        timer.Start();
+        Dispatcher.PushFrame(frame);
+    }
+}

@@ -389,6 +389,19 @@ public static class SettingsKeyCatalog
         ["gameOpt.includeAdvanced"] = "은퇴한 키",
     };
 
+    /// <summary>공유는 되지만 설정 창에 줄이 없는 키와 그 이유. 줄이 있는 키는 <c>SettingRow.Keys</c> 이름표를 단다.</summary>
+    public static readonly IReadOnlyDictionary<string, string> WithoutRow = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["overlayTheme"] = "화면에 더 이상 고르는 곳이 없다",
+        ["nameFx.showSelf"] = "내 행은 언제나 켜 둔다",
+        ["tier.show"] = "티어 표시 방식이 대신한다",
+        ["detail.showPartyBuffs"] = "전투 상세 창에서 바꾼다",
+        ["detail.timelineCooldownOnly"] = "전투 상세 창에서 바꾼다",
+        ["detail.graphMode"] = "전투 상세 창에서 바꾼다",
+        ["detail.graphOverlay"] = "전투 상세 창에서 바꾼다",
+        ["joinSkills.hidden"] = "표시할 스킬 고르기 창에서 바꾼다",
+    };
+
     private static readonly Dictionary<string, SettingsKey> ByKey =
         All.ToDictionary(k => k.Key, StringComparer.Ordinal);
 
