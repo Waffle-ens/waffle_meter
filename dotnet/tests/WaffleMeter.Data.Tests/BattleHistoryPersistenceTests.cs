@@ -93,6 +93,9 @@ public sealed class BattleHistoryPersistenceTests : IDisposable
             PartyIdentitiesSnapshot = [new RosterMember { Nickname = "버터", Server = 2003, Slot = 6 }],
             PartySnapshot = [new User(8, "버터", 2003, JobClass.CLERIC)],
             BattleFinished = true,
+            Trace = new BattleTrace(
+                new Dictionary<int, List<SkillHits>> { [7] = [new SkillHits(11_010_047, false, [1_000, 500, 250, 700])] },
+                [1000, 950], [new GroggyWindow(4_000, 9_150, true)]),
         };
 
         return new DpsLog
@@ -169,6 +172,42 @@ public sealed class BattleHistoryPersistenceTests : IDisposable
         Assert.Equal((1_000_100L, 1_000_900L), line.Spans[0]);
         Assert.Equal((1_001_500L, 1_060_000L), line.Spans[1]);
         Assert.Equal(5, line.Level);
+    }
+
+    [Fact]
+    public void The_hit_trace_comes_back_with_its_values()
+    {
+        Restarted().Save(Battle(10, 2_301_601, 1_000_000, 1_060_000));
+
+        BattleTrace t = Restarted().GetAll()[0].Report.Trace!;
+
+        Assert.Equal([(1_000, 500), (1_250, 700)], t.Hits[7][0].Hits());
+        Assert.Equal([1000, 950], t.BossHp);
+        Assert.Equal([new GroggyWindow(4_000, 9_150, true)], t.Groggy);
+    }
+
+    /// <summary>구간 분석이 생기기 전의 기록. 그대로 열리고, 자료가 없다는 것만 남아야 한다(null 이면 진행 중 전투로 읽힌다).</summary>
+    [Fact]
+    public void A_battle_saved_before_the_trace_existed_still_opens()
+    {
+        Restarted().Save(Battle(10, 2_301_601, 1_000_000, 1_060_000));
+        string path = Directory.GetFiles(_dir, "*.json.gz").Single();
+        System.Text.Json.Nodes.JsonNode root;
+        using (var gz = new System.IO.Compression.GZipStream(File.OpenRead(path), System.IO.Compression.CompressionMode.Decompress))
+        {
+            root = System.Text.Json.Nodes.JsonNode.Parse(gz)!;
+        }
+
+        Assert.True(root["Report"]!.AsObject().Remove("Trace"));
+        using (var gz = new System.IO.Compression.GZipStream(File.Create(path), System.IO.Compression.CompressionLevel.Fastest))
+        using (var w = new StreamWriter(gz))
+        {
+            w.Write(root.ToJsonString());
+        }
+
+        DpsReport r = Assert.Single(Restarted().GetAll()).Report;
+        Assert.Equal([100L, 200L, 300L], r.DpsSeries[7]);
+        Assert.False(r.Trace!.HasHits);
     }
 
     [Fact]

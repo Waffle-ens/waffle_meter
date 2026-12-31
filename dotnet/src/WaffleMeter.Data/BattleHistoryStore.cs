@@ -154,6 +154,7 @@ public sealed class BattleHistoryStore(string directory)
             // (DpsReport.AttackUptime 주석) 그대로 두면 상세창이 지금 진행 중인 전투의 타격으로 계산한다 — 빈 사전으로
             // 바꿔 "얼렸는데 값이 없다"(→ "—")로 읽히게 한다. 필드 추가는 옛 파일을 깨지 않으므로 SchemaVersion 은 그대로다.
             report.AttackUptime ??= new();
+            report.Trace ??= BattleTrace.Empty; // 같은 이유
 
             // DpsLog 의 세 딕셔너리는 저장 시점에 리포트의 동결 사본과 <b>같은 객체</b>다(DataManager.SaveBattleLog).
             // 그래서 파일에는 리포트만 싣고, 여기서 다시 묶어 준다 — 두 번 실으면 파일이 두 배가 된다.

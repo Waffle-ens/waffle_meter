@@ -79,6 +79,7 @@ public sealed partial class DetailsViewModel
             _curveSignature = long.MinValue;
             PinnedSlot = null;
             ShowWholeFight();
+            ResetRange();
         }
 
         _roster = DetailRoster.Build(
@@ -130,6 +131,7 @@ public sealed partial class DetailsViewModel
         HasUptimes = false;
         Gaps.Clear();
         GapSummaryText = string.Empty;
+        ClearRange();
     }
 
     // ── DPS 곡선 ──────────────────────────────────────────────────────────────────────────────────────────
@@ -500,6 +502,8 @@ public sealed record UptimeRow(int Uid, string Name, AttackUptime? Uptime, strin
 public abstract class DetailRowBase : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    protected void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
     protected void Set<T>(ref T field, T value, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {

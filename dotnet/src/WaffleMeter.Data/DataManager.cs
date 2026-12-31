@@ -74,6 +74,7 @@ public sealed class DataManager : ICaptureGameData
     private readonly UseBuffRepository _useBuffRepository = new();
     /// <summary>보스 무적 구간 — 상세창 「공격 가동률」 분모 전용. 버프 저장소와 일부러 분리했다(<see cref="BossImmunityLedger"/> 주석).</summary>
     private readonly BossImmunityLedger _bossImmunity = new();
+    private readonly BossTraceLedger _bossTrace = new();
     private readonly SkillCastRepository _skillCastRepository = new();
     private readonly BattleLogRepository _battleLogRepository = new();
     private readonly SkillRepository _skillRepository = new();
@@ -918,6 +919,7 @@ public sealed class DataManager : ICaptureGameData
             // HP 보고만으로도 "그 보스가 아직 우리 시야에 있다"는 증거다 — 파티가 딜을 멈춘 페이즈(칼드릭스)에도
             // 계속 오므로, 데미지만 신호로 삼으면 정상 페이즈를 유휴로 오판한다.
             _lastBossActivityMs = Clock();
+            _bossTrace.Hp(mobId, Clock(), mobHp);
         }
 
         // 이 전투에서 가장 많이 깎였던 지점을 따로 기억한다. 전투가 열려 있는 동안에만 갱신하고, 내려갈 때만
@@ -4456,6 +4458,13 @@ public sealed class DataManager : ICaptureGameData
         }
     }
 
+    /// <summary>0xE005 의 상태. 잡몹도 방송하지만 엔티티별로 적어 두고 읽을 때 그 전투의 보스 것만 고른다.</summary>
+    public void SaveGroggyState(int entityId, bool groggy, long arrivedAt) => _bossTrace.Groggy(entityId, groggy, arrivedAt);
+
+    /// <summary>[start, end] 전투에서 이 보스의 초당 HP(천분율)와 그로기 구간.</summary>
+    public (int[] Hp, List<GroggyWindow> Groggy) BossTrace(MobInfo target, long start, long end) =>
+        (_bossTrace.HpIn(target.Id, start, end, target.MaxHp), _bossTrace.GroggyIn(target.Id, start, end));
+
     /// <summary>전투가 끝나면 게이지 상태를 버린다 — 다음 전투가 남의 래치를 물려받으면 안 된다.</summary>
     private void ClearGroggyState()
     {
@@ -4960,6 +4969,7 @@ public sealed class DataManager : ICaptureGameData
             // 얼려 둔 공격 가동률. 호출자가 안 얼렸으면(null) 빈 사전으로 — 저장 리포트에 null 이 남으면 상세창이
             // 라이브 리포트로 오인해 지금 진행 중인 다른 전투의 타격으로 계산한다(DpsReport.AttackUptime 주석).
             AttackUptime = data.AttackUptime ?? new(),
+            Trace = data.Trace ?? BattleTrace.Empty, // 위와 같은 이유로 null 을 남기지 않는다
             DpsMetrics = data.DpsMetrics,        // frozen nDPS/rDPS — unrecomputable once the buff repo is pruned below
             SelfJudgment = data.SelfJudgment,    // frozen 판정 교차표 — 누적기는 다음 전투 시작 때 비워진다
             // frozen 시련 난이도. ⚠️ data 가 아니라 추적기에서 직접 읽는다 — 이 목록은 손으로 나열돼 있어
@@ -5036,6 +5046,7 @@ public sealed class DataManager : ICaptureGameData
         _summonRepository.Flush();
         _useBuffRepository.Flush();
         _bossImmunity.Flush();
+        _bossTrace.Flush();
         _skillCastRepository.Flush();
         _packetRepository.Flush();
         _recentlyEndedBattles.Clear();

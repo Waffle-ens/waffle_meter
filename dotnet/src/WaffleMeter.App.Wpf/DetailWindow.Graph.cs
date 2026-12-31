@@ -58,6 +58,8 @@ public partial class DetailWindow
         DrawGraph();
         DrawUptime();
         DrawUptimeCompare();
+        SyncRangeTab();
+        DrawRangeGraph();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -81,6 +83,16 @@ public partial class DetailWindow
         if (all || e.PropertyName is nameof(DetailsViewModel.UptimeRows) or nameof(DetailsViewModel.UptimeZoom))
         {
             DrawUptimeCompare();
+        }
+
+        if (all || e.PropertyName == nameof(DetailsViewModel.RangeGraph))
+        {
+            DrawRangeGraph();
+        }
+
+        if (e.PropertyName == nameof(DetailsViewModel.SelectedRanges))
+        {
+            DrawRangeSelection();
         }
     }
 
@@ -192,7 +204,7 @@ public partial class DetailWindow
         {
             bool strong = _emphasizedUid is { } e ? c.Uid == e : c.Uid == vm.Uid || curves.Count == 1;
             bool faded = _emphasizedUid is not null && !strong;
-            DrawCurve(lay, c, clip, strong ? 2.6 : 1.5, faded ? 0.22 : strong ? 1.0 : 0.72,
+            DrawCurve(GraphCanvas, lay, c, clip, strong ? 2.6 : 1.5, faded ? 0.22 : strong ? 1.0 : 0.72,
                 fill: strong && (c == selected || curves.Count == 1));
         }
 
@@ -228,7 +240,7 @@ public partial class DetailWindow
         DrawPin();
     }
 
-    private void DrawCurve(GraphLayout lay, DpsGraphCurve c, Geometry clip, double thickness, double opacity, bool fill)
+    private static void DrawCurve(Canvas canvas, GraphLayout lay, DpsGraphCurve c, Geometry clip, double thickness, double opacity, bool fill)
     {
         // 3초 평균은 피해가 없던 구간에서 선을 끊는다. 나머지 둘은 앞 시간을 끌고 오는 값이라 끊을 자리가 없다.
         bool broken = lay.Graph.Mode == DpsCurveMode.ThreeSeconds;
@@ -250,16 +262,16 @@ public partial class DetailWindow
 
             if (pts.Count == 1)
             {
-                AddDot(GraphCanvas.Children.Add, pts[0].X, pts[0].Y, 5, c.Brush, null, opacity);
+                AddDot(canvas.Children.Add, pts[0].X, pts[0].Y, 5, c.Brush, null, opacity);
                 continue;
             }
 
             if (fill)
             {
-                GraphCanvas.Children.Add(CurvePath(pts, broken, lay.PlotBottom, c, clip, 0, 0.16 * opacity));
+                canvas.Children.Add(CurvePath(pts, broken, lay.PlotBottom, c, clip, 0, 0.16 * opacity));
             }
 
-            GraphCanvas.Children.Add(CurvePath(pts, broken, null, c, clip, thickness, opacity));
+            canvas.Children.Add(CurvePath(pts, broken, null, c, clip, thickness, opacity));
         }
     }
 

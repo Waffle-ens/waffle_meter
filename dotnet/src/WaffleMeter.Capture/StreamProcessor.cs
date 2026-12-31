@@ -701,7 +701,7 @@ public sealed class StreamProcessor
                     ParseAbyssArtifacts(packet, opcodeOffset + 2, wholeAbyss: opcodeKey == AbyssArtifactAllKey);
                     break;
                 case GroggyKey:
-                    ParseGroggy(packet, opcodeOffset + 2);
+                    ParseGroggy(packet, opcodeOffset + 2, arrivedAt);
                     break;
                 case ItemDepotListKey:
                     ParseCurrencyItems(packet, opcodeOffset + 2, snapshot: true);
@@ -4033,13 +4033,13 @@ public sealed class StreamProcessor
     /// 따로 알아낸다.</para></summary>
     /// <summary>0xE005 UpdateGroggyInfo_NT — 보스 무력화(그로기) 게이지 갱신.
     /// <para>실측 907프레임 기준 본문은 두 모양뿐이다. 17바이트짜리만 수치를 싣고, 9바이트짜리는
-    /// <c>_state=0x03(Groggy)</c> 즉 발동 순간을 알릴 뿐 게이지가 없다(표본 0.3%) — 여기서는 조용히 무시한다.
+    /// <c>_state=0x03(Groggy)</c> 즉 발동 순간을 알릴 뿐 게이지가 없다(표본 0.3%). 상태만 넘긴다.
     /// 알림 래치는 리필로 풀리므로 발동 신호가 없어도 다음 사이클이 정상 동작한다.</para>
     /// <para>⚠️ 길이를 하드코딩하지 않는다 — mask/state 로 모양을 판정하고, 수치 필드가 들어갈 자리가
     /// 실제로 있을 때만 읽는다. 새 변종이 생기면 오독하는 대신 조용히 버리는 쪽이 맞다(fail-closed).</para>
     /// <para>⚠️ 발신자가 보스 전용이 아니다 — 잡몹·수정체·레이저 같은 코호트 밖 엔티티도 같은 방송을 낸다.
     /// 어느 엔티티를 볼지는 데이터 계층이 현재 타깃으로 고른다.</para></summary>
-    private void ParseGroggy(byte[] packet, int bodyStart)
+    private void ParseGroggy(byte[] packet, int bodyStart, long arrivedAt)
     {
         VarIntOutput entity = PacketPrimitives.ReadVarInt(packet, bodyStart);
         if (entity.Length <= 0 || entity.Value <= 0)
@@ -4052,6 +4052,8 @@ public sealed class StreamProcessor
         {
             return;
         }
+
+        _data.SaveGroggyState(entity.Value, packet[offset + 1] == 0x03, arrivedAt);
 
         // mask = 필드 존재 비트마스크, state = EGroggyState. 게이지가 실린 건 (0x03, 0x01) 하나뿐이다.
         if (packet[offset] != 0x03 || packet[offset + 1] != 0x01)

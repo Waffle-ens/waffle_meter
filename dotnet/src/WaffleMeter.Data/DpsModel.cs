@@ -398,6 +398,10 @@ public sealed class DpsReport
     /// 않으면 전투가 끝나는 순간 값이 사라진다(<see cref="DpsSeries"/> 와 같은 사유).</para></summary>
     public Dictionary<int, AttackUptime>? AttackUptime { get; set; }
 
+    /// <summary>「구간 분석」의 원료. <see cref="AttackUptime"/> 와 같은 규칙이다: null = 진행 중인 전투(계산기로 라이브
+    /// 조회), 빈 값 = 얼렸는데 자료가 없다(이 필드가 생기기 전의 기록).</summary>
+    public BattleTrace? Trace { get; set; }
+
     /// <summary>Frozen nDPS/rDPS per contributor, computed at save time from the frozen buff rates + skill
     /// snapshot (see <see cref="DpsCalculator.GetDpsMetrics"/>). Frozen for the same reason
     /// <see cref="BuffRates"/> is: the live buff repository is pruned right after a battle is saved, so a

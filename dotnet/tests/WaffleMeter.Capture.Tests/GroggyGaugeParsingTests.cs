@@ -23,7 +23,10 @@ public sealed class GroggyGaugeParsingTests
     {
         public readonly List<(int Entity, long Max, long Cur)> Gauges = [];
 
+        public readonly List<(int Entity, bool Groggy, long At)> States = [];
+
         public void SaveGroggyGauge(int entityId, long max, long cur) => Gauges.Add((entityId, max, cur));
+        public void SaveGroggyState(int entityId, bool groggy, long arrivedAt) => States.Add((entityId, groggy, arrivedAt));
 
         public Mob? GetMob(int code) => null;
         public int? GetMobId(int instanceId) => null;
@@ -129,6 +132,18 @@ public sealed class GroggyGaugeParsingTests
             Gauge(1000, 7500, 1500));
 
         Assert.Equal([2250L, 3000L, 6000L, 7500L], data.Gauges.Select(g => g.Max));
+    }
+
+    [Fact]
+    public void The_trigger_frame_and_the_refill_after_it_mark_the_groggy_window()
+    {
+        var data = new RecordingData();
+        var processor = new StreamProcessor(NullStreamProcessorSink.Instance, data);
+        processor.OnPacketReceived(Gauge(18307, 7500, 0), 1_000);
+        processor.OnPacketReceived(Triggered(18307), 1_050);
+        processor.OnPacketReceived(Gauge(18307, 7500, 7500), 6_200);
+
+        Assert.Equal([(18307, false, 1_000L), (18307, true, 1_050L), (18307, false, 6_200L)], data.States);
     }
 
     [Fact]
