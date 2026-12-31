@@ -66,6 +66,7 @@ internal static class SettingRowsPreview
         Check($"새로 깐 상태에는 표시가 없다 ({skin}: {marks.ModifiedRowCount})", marks.ModifiedRowCount == 0);
         Check($"되돌릴 수 있는 줄을 거의 다 찾는다 ({marks.RowCount})", marks.RowCount >= 80);
 
+        Search(window, svm, palette, skin, outDir);
         settings.RowHeight = 52;
         settings.PinOwnRowToTop = !settings.PinOwnRowToTop;
         settings.MeterOpacity = 0.55;
@@ -118,6 +119,87 @@ internal static class SettingRowsPreview
         Pump(200);
         Save(dialog, palette, Path.Combine(outDir, $"rows_dialog_{skin}.png"));
         dialog.Close();
+    }
+
+    private static void Search(SettingsWindow window, SettingsViewModel svm, ResourceDictionary palette, string skin, string outDir)
+    {
+        var box = (TextBox)window.FindName("SearchBox");
+        var results = (ListBox)window.FindName("SearchResults");
+        var scroll = (ScrollViewer)window.FindName("ContentScroll");
+        void Press(System.Windows.Input.Key key)
+        {
+            box.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(box)!, 0, key)
+            {
+                RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent,
+            });
+            Pump(60);
+        }
+
+        window.Activate();
+        box.Focus();
+        Pump(100);
+        if (!box.IsKeyboardFocusWithin)
+        {
+            Console.WriteLine("  검색: 이 PC 에서 창이 포커스를 못 받아 건너뜀");
+            _failed++;
+            return;
+        }
+
+        Check("빈 검색칸은 목록을 펼치지 않는다", !window.IsSearchOpen);
+        box.Text = "ㅌㅁㄷ";
+        Pump(100);
+        Check($"초성으로 펼쳐진다 ({results.Items.Count})", window.IsSearchOpen && results.Items.Count >= 2 && results.SelectedIndex == 0);
+        box.Text = "투명";
+        Pump(150);
+        Save(window, palette, Path.Combine(outDir, $"rows_search_{skin}.png"));
+        Press(System.Windows.Input.Key.Up);
+        Check("위로 누르면 맨 끝으로 돈다", results.SelectedIndex == results.Items.Count - 1);
+        Press(System.Windows.Input.Key.Down);
+        Check("아래로 누르면 처음으로 돈다", results.SelectedIndex == 0);
+        box.Text = "메모 투명";
+        Pump(100);
+        Press(System.Windows.Input.Key.Enter);
+        Pump(200);
+        Check("고르면 그 탭으로 가고 목록이 닫힌다", svm.SelectedNav == "memo" && !window.IsSearchOpen);
+        box.Text = "그로기";
+        Pump(100);
+        var target = (SettingsSearchResult)results.SelectedItem;
+        Press(System.Windows.Input.Key.Enter);
+        Pump(250);
+        double y = target.Hit.Title.TranslatePoint(default, scroll).Y;
+        Check($"그 줄이 화면에 보인다 ({y:0})", svm.SelectedNav == "alarms" && y >= 0 && y < scroll.ViewportHeight - 40);
+        Save(window, palette, Path.Combine(outDir, $"rows_search_go_{skin}.png"));
+        box.Text = "없는설정이름";
+        Pump(100);
+        Check("없으면 없다고 말한다", window.IsSearchOpen && results.Items.Count == 0);
+        Save(window, palette, Path.Combine(outDir, $"rows_search_none_{skin}.png"));
+        Press(System.Windows.Input.Key.Escape);
+        Check("Esc 는 목록만 닫는다", !window.IsSearchOpen && box.Text.Length > 0 && window.IsVisible);
+        Press(System.Windows.Input.Key.Escape);
+        Check("한 번 더 누르면 글자를 지운다", box.Text.Length == 0);
+
+        // 모든 결과가 실제로 갈 수 있는 자리인지.
+        int bad = 0;
+        foreach (string word in new[] { "알림", "표시", "단축", "버프", "색", "창", "dps", "통계", "초기화", "캡처" })
+        {
+            box.Text = word;
+            Pump(20);
+            foreach (SettingsSearchResult r in results.Items.OfType<SettingsSearchResult>().Take(4).ToArray())
+            {
+                box.Text = string.Empty;
+                box.Text = word;
+                Pump(10);
+                results.SelectedItem = results.Items.OfType<SettingsSearchResult>().First(x => ReferenceEquals(x.Hit.Title, r.Hit.Title));
+                Press(System.Windows.Input.Key.Enter);
+                double at = r.Hit.Title.TranslatePoint(default, scroll).Y;
+                if (svm.SelectedNav != r.Hit.Entry.Tab || !r.Hit.Title.IsVisible || at < -1 || at > scroll.ViewportHeight) { bad++; Console.WriteLine($"  못 감: {r} y={at:0}"); }
+            }
+        }
+
+        Check($"어느 결과로도 갈 수 있다 (못 간 것 {bad})", bad == 0);
+        box.Clear();
+        svm.SelectedNav = "display";
+        Pump(2700); // 테두리가 스스로 사라질 때까지
     }
 
     private static IEnumerable<Button> Buttons(DependencyObject node)
