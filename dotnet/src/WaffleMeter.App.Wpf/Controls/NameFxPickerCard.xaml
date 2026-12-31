@@ -1,0 +1,126 @@
+<UserControl x:Class="WaffleMeter.App.Wpf.Controls.NameFxPickerCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:WaffleMeter.App.Wpf.Controls">
+    <!-- 내 스킨 고르기. DataContext 는 NameFxPickerViewModel. 미리보기는 LayoutPreviewCard 와 같은 이유로 진짜 미터 행
+         컨트롤을 쓴다 — 따로 그린 그림은 미터를 손볼 때마다 실물과 어긋난다. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.Controls.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="SkinChip" TargetType="RadioButton">
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Margin" Value="0,0,6,6"/>
+                <Setter Property="Padding" Value="10,5"/>
+                <Setter Property="ToolTip" Value="{Binding Hint}"/>
+                <Setter Property="AutomationProperties.Name" Value="{Binding Hint}"/>
+                <Setter Property="IsChecked" Value="{Binding IsPicked, Mode=OneWay}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="b" CornerRadius="6" BorderThickness="1.5" Padding="{TemplateBinding Padding}"
+                                    Background="{DynamicResource Skin.RowBg}" BorderBrush="{DynamicResource Skin.SoftBorder}">
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Skin.MutedFg}"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="ApplyButton" TargetType="Button">
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="b" Background="#FF0E7490" CornerRadius="6" Padding="16,7">
+                                <TextBlock Text="{TemplateBinding Content}" Foreground="White" FontSize="12" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="b" Property="Opacity" Value="0.86"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="b" Property="Opacity" Value="0.4"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Border Padding="12,10" CornerRadius="6" BorderThickness="1"
+            Background="{DynamicResource Skin.StatBg}" BorderBrush="{DynamicResource Skin.SoftBorder}">
+        <StackPanel>
+            <TextBlock Text="내 스킨 고르기" Style="{StaticResource SettingTitle}" Margin="0,0,0,8"/>
+            <Grid IsHitTestVisible="False">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="대기 화면" Style="{StaticResource SettingDesc}" Margin="2,0,0,4"/>
+                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" DataContext="{Binding Idle}">
+                        <Border Width="360" Style="{DynamicResource MeterRootChrome}"><controls:MeterRowsView/></Border>
+                    </Viewbox>
+                    <TextBlock Text="'전투 전 파티원 표시'가 꺼져 있어 대기 화면에는 파티원이 나오지 않습니다." TextWrapping="Wrap"
+                               Style="{StaticResource SettingDesc}" Margin="2,0,0,0" Visibility="{Binding IdleHiddenVisibility}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="전투 화면" Style="{StaticResource SettingDesc}" Margin="2,0,0,4"/>
+                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" DataContext="{Binding Combat}">
+                        <Border Width="360" Style="{DynamicResource MeterRootChrome}"><controls:MeterRowsView/></Border>
+                    </Viewbox>
+                </StackPanel>
+            </Grid>
+            <TextBlock Text="{Binding DisplayNote}" Visibility="{Binding DisplayNoteVisibility}" TextWrapping="Wrap"
+                       Style="{StaticResource SettingDesc}" Margin="2,6,0,0"/>
+
+            <TextBlock Text="닉네임" Style="{StaticResource SettingDesc}" Margin="0,12,0,5"/>
+            <ItemsControl ItemsSource="{Binding Effects}" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <RadioButton Style="{StaticResource SkinChip}" Click="OnPickEffect">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Sample}" FontSize="13" FontWeight="SemiBold" Foreground="{Binding Fill}"/>
+                                <TextBlock Text="{Binding Tag}" Visibility="{Binding TagVisibility}" FontSize="10.5" Margin="6,0,0,0"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource Skin.MutedFg}"/>
+                            </StackPanel>
+                        </RadioButton>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="DPS 게이지" Style="{StaticResource SettingDesc}" Margin="0,6,0,5"/>
+            <ItemsControl ItemsSource="{Binding Gauges}" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <RadioButton Style="{StaticResource SkinChip}" Padding="7,6" Click="OnPickGauge">
+                            <Grid MinWidth="46" Height="16">
+                                <Border CornerRadius="3" Background="{Binding Fill}"/>
+                                <TextBlock Text="{Binding Sample}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Skin.MutedFg}"/>
+                            </Grid>
+                        </RadioButton>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <DockPanel Margin="0,8,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Button Content="되돌리기" Margin="0,0,8,0" IsEnabled="{Binding CanRevert}" Click="OnRevert"/>
+                    <Button Content="적용" Style="{StaticResource ApplyButton}" IsEnabled="{Binding CanApply}" Click="OnApply"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Note}" Style="{StaticResource SettingDesc}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -103,6 +103,14 @@ public sealed class NameFxRoster
         return new NameFxRoster(copy);
     }
 
+    /// <summary>한 사람만 담은 명단 — 설정창 미리보기가 고른 모습을 실물 경로로 그릴 때 쓴다. 자격을 만들지는 않는다
+    /// (서비스의 명단에 들어가지 않는다).</summary>
+    public static NameFxRoster Single(string identityHash, string effectId, string? gaugeId) =>
+        new(new Dictionary<string, NameFxEntry>(StringComparer.OrdinalIgnoreCase)
+        {
+            [identityHash] = new() { Hash = identityHash, EffectId = effectId, GaugeId = gaugeId },
+        });
+
     /// <summary>Path of the roster document. Public so the settings window can open the folder.</summary>
     public static string FilePath(string appDirectory) =>
         Path.Combine(appDirectory, "namefx", "supporters.json");

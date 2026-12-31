@@ -51,7 +51,7 @@ internal static class Program
             return;
         }
 
-        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") is "motion" or "applicant")
+        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") is "motion" or "applicant" or "namefx")
         {
             var two = new[] { "Dark", "Light" }.ToDictionary(
                 s => s, s => new ResourceDictionary { Source = new Uri($"pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.{s}.xaml") });
@@ -59,6 +59,10 @@ internal static class Program
             if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "motion")
             {
                 MeterMotionPreview.Run(two, outDir);
+            }
+            else if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "namefx")
+            {
+                NameFxPickerPreview.Run(two, outDir);
             }
             else
             {
@@ -1296,18 +1300,17 @@ internal static class Program
         vm.NameFxBrightnessPercent = 100; vm.CommitNameFxBrightness();
         Check("brightness round-trips", settings.NameFxBrightnessPercent == 100);
         vm.NameFxSpeedPercent = 200; Check("speed round-trips", settings.NameFxSpeedPercent == 200);
-        Check("preview strip covers the nickname catalogue", vm.NameFxSamples.Count == NameFxPalette.NameEffects.Length);
-        Check("gauge strip covers the gauge catalogue", vm.GaugeSkinSamples.Count == NameFxPalette.GaugeSkins.Length);
+        Check("picker covers the nickname catalogue", vm.NameFxPicker.Effects.Count == NameFxPalette.NameEffects.Length);
+        Check("picker covers the gauge catalogue (+없음)", vm.NameFxPicker.Gauges.Count == NameFxPalette.GaugeSkins.Length + 1);
         // 게이지 카탈로그는 두 계열이 다 차 있어야 한다. "랭커 전용"이던 시절의 단정을 그대로 두면 후원자
         // 게이지를 추가하는 순간 빨개지는데, 그게 이 검사가 원한 사실은 아니다 — 원한 건 '계열이 실제로
         // 갈린다'이지 '한쪽만 있다'가 아니다.
         Check("게이지 카탈로그에 두 계열이 다 있다",
             NameFxPalette.GaugeSkins.Any(e => e.Kind == NameFxPalette.NameFxKind.Supporter)
             && NameFxPalette.GaugeSkins.Any(e => e.Kind == NameFxPalette.NameFxKind.Ranker));
-        Check("게이지 견본에 계열 라벨이 붙는다",
-            vm.GaugeSkinSamples.All(s => s.Kind is "후원자" or "랭커")
-            && vm.GaugeSkinSamples.Any(s => s.Kind == "후원자")
-            && vm.GaugeSkinSamples.Any(s => s.Kind == "랭커"));
+        Check("자격 밖 게이지에 계열 꼬리표가 붙는다",
+            vm.NameFxPicker.Gauges.Any(s => s.Tag == "후원자 전용")
+            && vm.NameFxPicker.Gauges.Any(s => s.Tag == "랭커 전용"));
         Check("gauge and nickname catalogues do not overlap",
             !NameFxPalette.NameEffects.Any(n => NameFxPalette.GaugeSkins.Any(g => g.Id == n.Id)));
         Check("a nickname effect id is not a gauge brush", NameFxPalette.GaugeBrush("syrup", false) is null);
@@ -1484,9 +1487,10 @@ internal static class Program
         // 자격이 없어도 섹션은 남긴다 — 무엇이 있는지 보이지 않으면 "받으면 뭐가 생기는지" 를 알 수
         // 없다. 대신 고를 수 없게 하고, 왜 못 고르는지를 상태줄이 말한다.
         vm.RefreshMyNameFx();
-        Check("자격이 없으면 고를 수 없다(숨지는 않는다)",
-            vm.MyEffectChoices.Count == 0 && !vm.MyFxEnabled && vm.MyFxOpacity < 1.0);
-        Check($"왜 못 고르는지 말해 준다 ({vm.MyFxStatus})", vm.MyFxStatus.Length > 0);
+        vm.NameFxPicker.PickEffect("syrup");
+        Check("자격이 없으면 미리보기만 되고 적용은 막힌다", !vm.NameFxPicker.CanApply && vm.NameFxPicker.CanRevert);
+        Check($"왜 적용할 수 없는지 말해 준다 ({vm.NameFxPicker.Note})", vm.NameFxPicker.Note.Contains("미리보기", StringComparison.Ordinal));
+        vm.NameFxPicker.Revert();
 
         // 고를 수 없는 상태에서 보내면 로컬에서 막는다. 서버까지 보내 401/403 을 받아 오는 건
         // 사용자에게 아무 도움이 안 되고, 이 하네스에는 네트워크가 없어 그대로 두면 예외가 난다.
@@ -1501,7 +1505,7 @@ internal static class Program
             && SettingsViewModel.ErrorCodeOf("not json") == string.Empty
             && SettingsViewModel.ErrorCodeOf("{}") == string.Empty);
 
-        string refusal = vm.SubmitMyNameFx("syrup", null);
+        string refusal = vm.SubmitMyNameFx("syrup", null).Message;
         Check($"자격 없이 보내면 로컬에서 막는다 ({refusal})",
             refusal.Contains("자격", StringComparison.Ordinal) || refusal.Contains("인식", StringComparison.Ordinal));
 
