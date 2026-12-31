@@ -425,7 +425,8 @@ public partial class App : Application
         // Snap all windows back onto a monitor the moment multi-monitor movement is turned off.
         _settings.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MeterSettings.MultiMonitorMode) && !_settings.MultiMonitorMode)
+            if ((string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(MeterSettings.MultiMonitorMode))
+                && !_settings.MultiMonitorMode)
             {
                 Dispatcher.BeginInvoke(ClampAllWindows);
             }
@@ -623,7 +624,7 @@ public partial class App : Application
             // "미터 폭 490px (화면의 25.5%)" — 사용자가 불만을 말한 단위가 곧 화면 점유율이라, 권장값을
             // 지어내는 대신 지금 사실을 보고한다. 설정창은 미터 창을 모르므로 App 이 꽂아 준다.
             svm.SetMeterWidthProbe(() => _overlayWindow?.ActualWidth ?? 0);
-            var settingsWindow = new SettingsWindow(svm) { Owner = window };
+            var settingsWindow = new SettingsWindow(svm, SettingsViewState.Load(services.Props)) { Owner = window };
             svm.PatchHistoryRequested = () => ShowPatchHistory(settingsWindow, services.Version);
             LoadWindowSize(services.Props, "settingsWidth", "settingsHeight", settingsWindow);
             settingsWindow.SizeChanged += (_, _) =>
@@ -633,6 +634,7 @@ public partial class App : Application
             };
             settingsWindow.Closed += (_, _) =>
             {
+                settingsWindow.ViewState.Save(services.Props);
                 svm.Detach(); // 설정·스킨 이벤트에서 떼어낸다 — 창마다 새 VM 이라 안 떼면 세션 내내 쌓인다
                 if (updates != null)
                 {
@@ -3094,10 +3096,10 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// 미터를 끌어 배율을 확정했을 때, 열려 있는 설정창의 "취소" 기준선을 새 값으로 다시 잡는다.
-    /// <para>안 하면 설정창을 열어 둔 채 미터를 끈 사용자가 취소를 눌렀을 때 <b>자기 드래그가 되돌아간다</b>.
-    /// 반대로 스냅샷에 배율을 아예 안 넣으면 슬라이더로 바꾼 값이 취소로 안 돌아온다 — 둘 다 피하는 조합이
-    /// "스냅샷에 넣되 드래그 확정 시 기준선을 갱신"이다.</para>
+    /// 미터를 끌어 배율을 확정했을 때, 열려 있는 설정창의 되돌리기 기준선을 새 값으로 다시 잡는다.
+    /// <para>안 하면 설정창을 열어 둔 채 미터를 끈 사용자가 되돌리기를 눌렀을 때 <b>자기 드래그가 되돌아간다</b>.
+    /// 반대로 기준선에 배율을 아예 안 넣으면 슬라이더로 바꾼 값이 안 돌아온다 — 둘 다 피하는 조합이
+    /// "기준선에 넣되 드래그 확정 시 기준선을 갱신"이다.</para>
     /// </summary>
     private void SyncOpenSettingsScaleBaseline() =>
         (_settingsWindow?.DataContext as SettingsViewModel)?.RebaseMeterScale();

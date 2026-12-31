@@ -88,12 +88,16 @@ public sealed class SettingsBundleApplier
             // 언제나 첫 번째다(enum 값 0). 아래 동작들이 전부 갱신된 MeterSettings 를 읽는다.
             [SettingsCatchUp.Settings] = _ => _settings.Reload(),
             [SettingsCatchUp.Theme] = _ => _theme.Reload(),
-            [SettingsCatchUp.Skin] = _ => _skin.Apply(_services.Props.GetProperty("skin") ?? _skin.Current),
+            [SettingsCatchUp.Skin] = _ => _skin.Apply(_services.Props.GetProperty("skin") ?? SkinManager.DefaultSkin),
             [SettingsCatchUp.OverlayWindow] = _ =>
             {
                 PropertyHandler props = _services.Props;
                 _controller.SetAutoHide(props.GetProperty("isAutoHide") != "false");
                 _controller.SetKeepOverlayWhenHidden(props.GetProperty("keepOverlayWhenMeterHidden") == "true");
+                if (_controller.TaskbarMode != _settings.TaskbarMode)
+                {
+                    _controller.SetTaskbarMode(_settings.TaskbarMode);
+                }
             },
             [SettingsCatchUp.Hotkeys] = _ => _hotkeys.Reload(),
             [SettingsCatchUp.BuffSelection] = unwired =>
@@ -179,12 +183,47 @@ public sealed class SettingsBundleApplier
     /// silently doing nothing — "가져왔는데 안 바뀐다" is the complaint that produces.</summary>
     private static readonly string[] RestartOnly = { "captureBackend", "vrrCompatMode" };
 
+    // 무엇을 깨울지는 카탈로그가 정한다. 여기서 손으로 나열하지 않는 것이 이 클래스의 요점이다.
+    private List<string> WakeUp(IEnumerable<string> touched)
+    {
+        var unwired = new List<string>();
+        foreach (SettingsCatchUp step in SettingsCatchUpPlan.For(touched))
+        {
+            _catchUp[step](unwired);
+        }
+
+        return unwired;
+    }
+
+    /// <summary>이 PC 의 저장 값을 그대로 심는다(<c>null</c> = 키 삭제). 설정 창의 되돌리기와 초기화용이라
+    /// 백업을 남기지 않는다 — 공유 코드는 <see cref="Apply"/> 로만 들어온다.</summary>
+    public void Restore(IReadOnlyDictionary<string, string?> values)
+    {
+        PropertyHandler props = _services.Props;
+        props.RunBatched(() =>
+        {
+            foreach ((string key, string? value) in values)
+            {
+                if (value is null)
+                {
+                    props.RemoveProperty(key);
+                }
+                else
+                {
+                    props.SetProperty(key, value);
+                }
+            }
+        });
+
+        WakeUp(values.Keys);
+    }
+
     public SettingsImportResult Apply(SettingsBundlePlan plan, string appVersion, DateTimeOffset now)
     {
         PropertyHandler props = _services.Props;
 
-        // Before anything is written. The settings window's Cancel restores 19 values captured when the window
-        // opened, so it cannot undo this — the snapshot is the only way back.
+        // Before anything is written. The settings window re-bases its own rollback after an import, so this
+        // snapshot is the only way back.
         string? backup = SettingsBackupStore.Save(props, appVersion, now);
 
         int applied = 0, skipped = 0;
@@ -214,12 +253,7 @@ public sealed class SettingsBundleApplier
             }
         });
 
-        // 무엇을 깨울지는 카탈로그가 정한다. 여기서 손으로 나열하지 않는 것이 이 클래스의 요점이다.
-        var unwired = new List<string>();
-        foreach (SettingsCatchUp step in SettingsCatchUpPlan.For(touched))
-        {
-            _catchUp[step](unwired);
-        }
+        List<string> unwired = WakeUp(touched);
 
         bool restart = plan.Bundle.Data.Keys.Any(k => RestartOnly.Contains(k, StringComparer.Ordinal));
         return new SettingsImportResult(applied, backup, restart)

@@ -182,7 +182,7 @@ public static class SettingsKeyCatalog
 
         // ── 창 동작 ────────────────────────────────────────────────────────────────
         new("isAutoHide", F, "창 동작", "아이온 활성화 시 표시", WIN, External: true),
-        new("taskbarMode", F, "창 동작", "작업표시줄 / Alt+Tab 모드", S),
+        new("taskbarMode", F, "창 동작", "작업표시줄 / Alt+Tab 모드", WIN),
         new("keepOverlayWhenMeterHidden", F, "창 동작", "미터를 숨겨도 오버레이 유지", WIN, External: true),
         new("multiMonitorMode", F, "창 동작", "다중 모니터 이동", S),
         new("showJoinPanel", F, "창 동작", "파티 신청 패널 자동 표시", S),
@@ -336,6 +336,7 @@ public static class SettingsKeyCatalog
         ["uiX"] = "창 위치", ["uiY"] = "창 위치", ["windowX"] = "창 위치", ["windowY"] = "창 위치",
         ["meterWidth"] = "창 크기", ["meterHeight"] = "창 크기",
         ["settingsWidth"] = "창 크기", ["settingsHeight"] = "창 크기",
+        ["settingsTab"] = "설정 창에서 마지막에 보던 자리", ["settingsScroll"] = "설정 창에서 마지막에 보던 자리",
         ["detailWidth"] = "창 크기", ["detailHeight"] = "창 크기",
         ["joinPanelWidth"] = "창 크기", ["joinPanelHeight"] = "창 크기",
         ["joinPanelX"] = "창 위치", ["joinPanelY"] = "창 위치",

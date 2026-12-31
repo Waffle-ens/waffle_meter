@@ -1,0 +1,48 @@
+<Window x:Class="WaffleMeter.App.Wpf.ResetDisplayDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="표시 · 색상 초기화"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" SizeToContent="Height"
+        Width="440" WindowStartupLocation="CenterOwner" FontFamily="Segoe UI">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.Controls.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <Border CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource Skin.Border}"
+            Background="{DynamicResource Skin.WindowBg}">
+        <StackPanel Margin="20,18,20,16">
+            <TextBlock x:Name="Heading" FontSize="16" FontWeight="Bold" TextWrapping="Wrap"
+                       Foreground="{DynamicResource Skin.Fg}"/>
+
+            <StackPanel x:Name="ChangesPanel" Margin="0,14,0,0">
+                <TextBlock Text="기본값으로 바뀌는 항목" FontSize="11.5" Foreground="{DynamicResource Skin.MutedFg}" Margin="0,0,0,6"/>
+                <ItemsControl x:Name="Changes">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource Skin.StatBg}" BorderBrush="{DynamicResource Skin.SoftBorder}"
+                                    BorderThickness="1" CornerRadius="6" Padding="8,4" Margin="0,0,6,6">
+                                <TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource Skin.Fg}"/>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="그대로 두는 항목" FontSize="11.5" Foreground="{DynamicResource Skin.MutedFg}" Margin="0,10,0,4"/>
+                <TextBlock TextWrapping="Wrap" FontSize="12" LineHeight="18" Foreground="{DynamicResource Skin.Fg}"
+                           Text="레이아웃, 표시 인원, 티어·닉네임 효과, 창 동작과 위치, 버프·쿨타임, 메모, 알림, 단축키"/>
+            </StackPanel>
+
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button x:Name="CancelButton" Content="취소" MinWidth="80" IsCancel="True"/>
+                <Button x:Name="ConfirmButton" Margin="8,0,0,0" MinWidth="104" Click="OnConfirm"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

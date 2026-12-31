@@ -23,6 +23,9 @@ public sealed class SkinManager
         new SkinOption("light", "라이트"),
     };
 
+    /// <summary>한 번도 고른 적 없을 때의 스킨.</summary>
+    public const string DefaultSkin = "dark";
+
     private readonly PropertyHandler _props;
     private ResourceDictionary? _palette;
 

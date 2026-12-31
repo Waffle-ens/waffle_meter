@@ -56,6 +56,23 @@ public sealed class MeterColorTheme : INotifyPropertyChanged
         Load();
     }
 
+    /// <summary>저장 문자열만으로 팔레트를 만든다 — 비교 전용이라 파일에 쓰지 않는다.</summary>
+    private MeterColorTheme(string? raw)
+    {
+        _props = null!;
+        ResetFields();
+        Merge(raw);
+    }
+
+    /// <summary>
+    /// 저장된 테마 문자열이 기본 팔레트와 같은 화면을 내는가. 글자 그대로 비교하면 안 된다 — 색 항목이 늘기
+    /// 전에 저장된 JSON 은 짧지만, 빠진 색은 기본값으로 채워지므로 결과는 같다.
+    /// </summary>
+    public static bool IsDefaultPalette(string? raw) =>
+        string.IsNullOrWhiteSpace(raw)
+        || string.Equals(new MeterColorTheme(raw).Serialize(), new MeterColorTheme((string?)null).Serialize(),
+            StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Re-read the whole palette from the properties file. For the settings import, which writes the stored
     /// values directly and then has to make the live theme catch up. Deliberately does NOT persist — the file
@@ -166,9 +183,10 @@ public sealed class MeterColorTheme : INotifyPropertyChanged
         _jobBarFighter = DefaultJobBarFighter;
     }
 
-    private void Load()
+    private void Load() => Merge(_props.GetProperty("theme"));
+
+    private void Merge(string? raw)
     {
-        string? raw = _props.GetProperty("theme");
         if (string.IsNullOrWhiteSpace(raw))
         {
             return;
@@ -213,7 +231,9 @@ public sealed class MeterColorTheme : INotifyPropertyChanged
         }
     }
 
-    private void Persist()
+    private void Persist() => _props.SetProperty("theme", Serialize());
+
+    private string Serialize()
     {
         var dto = new ThemeDto
         {
@@ -241,7 +261,7 @@ public sealed class MeterColorTheme : INotifyPropertyChanged
             JobBarChanter = _jobBarChanter,
             JobBarFighter = _jobBarFighter,
         };
-        _props.SetProperty("theme", JsonSerializer.Serialize(dto));
+        return JsonSerializer.Serialize(dto);
     }
 
     private void Set(ref string field, string value, [CallerMemberName] string? name = null)

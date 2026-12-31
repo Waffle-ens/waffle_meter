@@ -182,8 +182,8 @@ public sealed class BuffPresetSlotViewModel : INotifyPropertyChanged
 
 /// <summary>
 /// Backs the tabbed settings window. Display/overlay settings apply live via <see cref="MeterSettings"/>
-/// (the overlay reads them each tick); hotkeys are buffered and committed on Save; Cancel reverts the
-/// live-applied settings from a snapshot. Stats consent + server config call the services directly.
+/// (the overlay reads them each tick); hotkeys are buffered and committed when the window closes;
+/// 「되돌리고 닫기」 puts every setting back to where it was when the window opened. Stats consent + server config call the services directly.
 /// </summary>
 public sealed class SettingsViewModel : INotifyPropertyChanged
 {
@@ -196,9 +196,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private readonly BuffPresetManager _presets;
     private readonly GameOptimizerService _gameOpt;
     private readonly CooldownPresetManager? _cooldownPresets;
-    // NOT readonly: an import re-takes it. Cancel restores the values captured when the window opened, so
-    // after a 70-key import it would put back a mixture that neither the code nor any backup describes.
-    private Snapshot _snapshot;
+    // NOT readonly: an import re-takes it — an import has its own undo (the backup it writes first).
+    private SettingsRollback _rollback;
 
     public SettingsViewModel(MeterServices services, MeterSettings settings, MeterColorTheme theme, SkinManager skin, OverlayController controller, HotkeyHandler hotkeys, BuffPresetManager presets, GameOptimizerService gameOpt, CooldownPresetManager? cooldownPresets = null)
     {
@@ -213,7 +212,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _presets = presets;
         _gameOpt = gameOpt;
         _cooldownPresets = cooldownPresets;
-        _snapshot = Snapshot.Capture(settings, controller);
+        _rollback = SettingsRollback.Capture(services.Props);
         RefreshGameOpt();
 
         // 미리보기는 '무엇이 바뀌었나'를 가리지 않는다 — 글꼴·투명도·티어·닉네임 효과·행 높이가 전부
@@ -357,7 +356,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     // (EX) values verified per file via GlyphTypeface resolution. Malgun Gothic is always available (fallback).
     /// <summary>Shipped default. Must stay byte-identical to <c>MeterSettings</c>'s own default, or a fresh
     /// install shows no card selected.</summary>
-    public const string DefaultFontFamily = "NEXON Lv2 Gothic Medium";
+    public const string DefaultFontFamily = MeterSettings.DefaultFontFamily;
 
     private static readonly SettingOption[] BuiltInFonts =
     {
@@ -637,10 +636,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(MeterScaleHint));
     }
 
-    /// <summary>미터를 끌어 배율이 확정됐을 때 취소 기준선을 새 값으로 다시 잡고 화면을 갱신한다.</summary>
+    /// <summary>미터를 끌어 배율이 확정됐을 때 되돌리기 기준선을 새 값으로 다시 잡고 화면을 갱신한다.</summary>
     public void RebaseMeterScale()
     {
-        _snapshot = _snapshot with { MeterScalePercent = _settings.MeterScalePercent };
+        _rollback.Rebase(_services.Props, "meterScalePercent");
         OnPropertyChanged(nameof(MeterScalePercent));
         OnPropertyChanged(nameof(MeterScaleTitle));
         OnPropertyChanged(nameof(MeterScaleHint));
@@ -1574,11 +1573,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _presets.SelectSlot(index);
         _buffPicker?.Reload(); // else its stale cached sets would overwrite the preset on the next edit
         SyncPresetSlots();
-        // 프리셋 전환은 취소 대상이 아니다(고르는 즉시 저장된다). 그러니 취소 스냅샷의 아이콘 크기 기준도
-        // 새 슬롯 값으로 옮겨 둔다 — 안 그러면 전환 뒤 취소가 옛 슬롯의 px 를 되쓰고, BuffPresetManager 가
-        // 그 값을 지금 활성인 슬롯에 캡처해 저장해 버려 방금 고른 프리셋의 크기가 영구히 사라진다.
-        // (아이콘 크기는 스냅샷에 든 키 중 유일하게 프리셋이 소유하는 키다.)
-        _snapshot = _snapshot with { BuffUiIconSize = _settings.BuffUiIconSize };
+        // 되돌리기는 프리셋 blob 과 그 슬롯이 소유한 키를 한꺼번에 옛 값으로 돌리므로 여기서 기준선을 옮길 일이 없다.
 
         OnPropertyChanged(nameof(BuffUiTransparent));
         OnPropertyChanged(nameof(BuffIconScalePercent));
@@ -1617,8 +1612,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>쿨타임 프리셋 적용. 버프 쪽과 같은 세 가지 후속이 필요하다 — 픽커 칩 다시 읽기, 취소 스냅샷
-    /// 이설, 바인딩 재방송(<c>MeterSettings</c> setter 는 같은 값이면 이벤트를 안 내므로 컨트롤이 안 갱신된다).</summary>
+    /// <summary>쿨타임 프리셋 적용. 버프 쪽과 같은 두 가지 후속이 필요하다 — 픽커 칩 다시 읽기,
+    /// 바인딩 재방송(<c>MeterSettings</c> setter 는 같은 값이면 이벤트를 안 내므로 컨트롤이 안 갱신된다).</summary>
     public void SelectCooldownPreset(int index)
     {
         if (_cooldownPresets is not { } cd)
@@ -1628,17 +1623,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
         cd.SelectSlot(index);
         SyncCooldownPresetSlots();
-
-        // 🔴 프리셋 전환은 취소 대상이 아니다(고르는 즉시 저장된다). 그런데 이 세 키는 취소 스냅샷에 들어
-        // 있으므로, 옮겨 두지 않으면 전환 뒤 취소가 옛 슬롯 값을 되쓰고 매니저가 그것을 지금 활성인 슬롯에
-        // 캡처해 저장한다 — 방금 고른 프리셋의 세 값이 영구히 사라진다. 버프는 아이콘 크기 하나뿐이라
-        // 한 줄이었지만 여기는 셋이다.
-        _snapshot = _snapshot with
-        {
-            CooldownUiIconSize = _settings.CooldownUiIconSize,
-            CooldownUiPerRow = _settings.CooldownUiPerRow,
-            CooldownUiTextColor = _settings.CooldownUiTextColor,
-        };
 
         OnPropertyChanged(nameof(CooldownUiTransparent));
         OnPropertyChanged(nameof(CooldownIconScalePercent));
@@ -2556,26 +2540,43 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     };
     public string CaptureBackend { get => _settings.CaptureBackend; set { _settings.CaptureBackend = value; OnPropertyChanged(); } }
 
-    /// <summary>Footer "기본값 복원": restore the display settings + theme to defaults.</summary>
-    public void ResetDefaults()
+    /// <summary>「표시·색상 초기화」를 누르면 바뀌는 항목의 이름. 비어 있으면 이미 전부 기본값이다.</summary>
+    public IReadOnlyList<string> DisplayResetLabels() =>
+        SettingsDefaults.Modified(_services.Props, _settings, SettingsDefaults.DisplayResetKeys)
+            .Select(k => SettingsKeyCatalog.Find(k)?.Label ?? k)
+            .ToArray();
+
+    /// <summary>미터 표시 형식·크기·색을 기본값으로. 확인은 창이 먼저 받는다. 대상 키와 기본값은
+    /// <see cref="SettingsDefaults"/> 에만 있다.</summary>
+    public void ResetDefaults() =>
+        Restore(SettingsDefaults.Modified(_services.Props, _settings, SettingsDefaults.DisplayResetKeys)
+            .ToDictionary(k => k, _ => (string?)null, StringComparer.Ordinal));
+
+    /// <summary>저장 값을 통째로 심고(<c>null</c> = 키 삭제) 이번 세션에 바로 먹게 한다.</summary>
+    private void Restore(IReadOnlyDictionary<string, string?> values)
     {
-        DisplayMode = "dps_percent";
-        DamageValueMode = "dps";
-        RowDpsMetric = "dps";
-        UseCompactDps = false;
-        DpsDecimalPlaces = 2;
-        PinOwnRowToTop = false;
-        ShowPartyDps = false;
-        ContributionMode = "contribution";
-        NameDisplay = "all";
-        FontFamily = DefaultFontFamily;
-        RowHeight = 36;
-        BossSlotScalePercent = MeterLayout.BossScaleDefault;
-        MeterScalePercent = MeterScalePolicy.ScaleDefault;
-        MeterOpacity = 0.4;
-        BarStyle = "fill";
-        Skin = "dark";
-        Theme.Reset();
+        if (values.Count == 0 || BundleApplier is not { } applier)
+        {
+            return;
+        }
+
+        applier.BuffPickerRefresh ??= () => _buffPicker?.Reload();
+        applier.Restore(values);
+        AfterBulkChange();
+    }
+
+    /// <summary>설정 모델을 거치지 않고 파일 값이 한꺼번에 바뀐 뒤, 이 창이 따로 들고 있는 것들을 따라잡힌다.</summary>
+    private void AfterBulkChange()
+    {
+        Reload();
+        SyncPresetSlots();
+        SyncCooldownPresetSlots();
+        RebuildFontCards();
+        RebuildNameFxSamples(_skin.IsLight);
+        SyncNameFxPreview();
+        NameFxSheen.Rebuild(_settings.NameFxBrightnessPercent);
+        // 이름을 하나씩 부르면 새 항목이 생길 때마다 빠진다. 빈 이름 = 이 창의 모든 바인딩을 다시 읽는다.
+        OnPropertyChanged(string.Empty);
     }
 
     // ---- skin (overall style preset) ----
@@ -2741,26 +2742,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
         SettingsImportResult result = applier.Apply(plan, _services.Version, DateTimeOffset.Now);
 
-        // The window's own Cancel restores a 19-value snapshot taken when it opened, so after an import it would
-        // put back a mixture no backup describes. Re-take it: Cancel now means "cancel what I did after this".
-        _snapshot = Snapshot.Capture(_settings, _controller);
+        // 가져오기에는 직전 백업이라는 자기 되돌리기가 있다. 창의 되돌리기는 그 뒤에 바꾼 것만 맡는다.
+        _rollback = SettingsRollback.Capture(_services.Props);
         SeedPendingHotkeys();
-
-        Reload();
-        // Reload() 는 동의·스탯·알람만 다시 읽는다. 보스칸 슬라이더는 **파생 라벨(px)** 까지 들고 있어서
-        // 가만히 두면 값이 안 보이는 게 아니라 **틀린 px 를 말하고**, 그 상태에서 한 눈금만 건드리면
-        // 가져온 값이 조용히 덮인다.
-        OnPropertyChanged(nameof(BossSlotScalePercent));
-        OnPropertyChanged(nameof(BossSlotHeightHint));
-        OnPropertyChanged(nameof(UseCompactDps));
-        OnPropertyChanged(nameof(DpsDecimalPlaces));
-        OnPropertyChanged(nameof(PinOwnRowToTop));
-        OnPropertyChanged(nameof(ShowPartyDps));
-        RebuildFontCards();
-        RebuildNameFxSamples(_skin.IsLight);
-        SyncNameFxPreview();
-        NameFxSheen.Rebuild(_settings.NameFxBrightnessPercent);
-        OnPropertyChanged(nameof(UndoVisibility));
+        AfterBulkChange();
 
         BundleStatus = DescribeImport(result, plan);
         return BundleStatus;
@@ -3056,143 +3041,35 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         ServerPort = config.ServerPort;
     }
 
-    /// <summary>Commit buffered hotkeys (Save).</summary>
+    /// <summary>편집 중이던 단축키를 확정한다. 창이 어떻게 닫히든(버튼·✕·⚙ 다시 누르기) 부른다.
+    /// 바꾼 칸만 쓴다 — 한 칸마다 파일 저장과 전역 단축키 재등록이 따라온다.</summary>
     public void Commit()
     {
-        _hotkeys.SetReset(PendingReset);
-        _hotkeys.SetVisibility(PendingVisibility);
-        _hotkeys.SetClickThrough(PendingClickThrough);
-        _hotkeys.SetDummyToggle(PendingDummyToggle);
-        _hotkeys.SetDummyReset(PendingDummyReset);
-        _hotkeys.SetSplitUi(PendingSplitUi);
-        _hotkeys.SetAetherList(PendingAetherList);
-        _hotkeys.SetCurrencyTab(PendingCurrencyTab);
-        _hotkeys.SetMemoLock(PendingMemoLock);
-        _hotkeys.SetMemoShow(PendingMemoShow);
+        static void Put(HotkeyCombo? pending, HotkeyCombo? current, Action<HotkeyCombo?> set)
+        {
+            if (!Equals(pending, current))
+            {
+                set(pending);
+            }
+        }
+
+        Put(PendingReset, _hotkeys.Reset, _hotkeys.SetReset);
+        Put(PendingVisibility, _hotkeys.Visibility, _hotkeys.SetVisibility);
+        Put(PendingClickThrough, _hotkeys.ClickThrough, _hotkeys.SetClickThrough);
+        Put(PendingDummyToggle, _hotkeys.DummyToggle, _hotkeys.SetDummyToggle);
+        Put(PendingDummyReset, _hotkeys.DummyReset, _hotkeys.SetDummyReset);
+        Put(PendingSplitUi, _hotkeys.SplitUi, _hotkeys.SetSplitUi);
+        Put(PendingAetherList, _hotkeys.AetherList, _hotkeys.SetAetherList);
+        Put(PendingCurrencyTab, _hotkeys.CurrencyTab, _hotkeys.SetCurrencyTab);
+        Put(PendingMemoLock, _hotkeys.MemoLock, _hotkeys.SetMemoLock);
+        Put(PendingMemoShow, _hotkeys.MemoShow, _hotkeys.SetMemoShow);
     }
 
-    /// <summary>Revert live-applied settings + pending hotkeys (Cancel).</summary>
+    /// <summary>창을 연 뒤에 바뀐 설정을 전부 되돌리고, 편집 중이던 단축키도 버린다.</summary>
     public void Revert()
     {
-        _snapshot.Apply(_settings, _controller);
-        // Apply() writes the settings object directly, so nothing told the font grid its selection moved.
-        OnPropertyChanged(nameof(FontFamily));
-        SyncFontSelection();
-        SyncNameFxPreview(); // Apply() wrote the settings object directly; the clock has to be told
-        NameFxSheen.Rebuild(_settings.NameFxBrightnessPercent);
         SeedPendingHotkeys();
-        Reload();
-    }
-
-    private sealed record Snapshot(
-        string DisplayMode, string DamageValueMode, string RowDpsMetric, string ContributionMode, string NameDisplay,
-        string FontFamily, int RowHeight, double MeterOpacity, bool MultiMonitor, string Theme, bool AutoHide,
-        string TargetInfoDisplayMode, bool IsMinimal, bool ShowCombatTimerInMinimal, bool ShowTargetInfoInMinimal,
-        bool ShowServerTag, string BarStyle, bool ShowJoinPanel, bool ShowPreCombatRoster, bool ShowAetherStatus,
-        string NameFxMode, bool NameFxShowSelf, bool NameFxShowOthers, int NameFxSpeedPercent, int NameFxBrightnessPercent,
-        bool NameFxGauge,
-        bool TierShow, string TierEffects, bool TierShowOthers, bool TierShowSelfChip,
-        int BuffUiIconSize, int CooldownUiIconSize, int CooldownUiPerRow, string CooldownUiTextColor,
-        // ⚠️ 새 항목은 반드시 **맨 끝**에. 이 record 는 string/bool 이웃이 줄줄이라 중간에 끼우면
-        // 컴파일이 통과하면서 값이 한 칸씩 밀린다. 빠뜨리면 "취소가 안 됨"이 아니라
-        // **이미 저장됐고 되돌릴 수 없음**이 된다.
-        string MeterLayoutId,
-        bool SplitUiMode,
-        int BossSlotScalePercent,
-        int MeterScalePercent,
-        double MemoOpacity,
-        string MemoTextColor,
-        bool ShowRowHoverSummary,
-        bool PinOwnRowToTop, bool ShowPartyDps, bool UseCompactDps, int DpsDecimalPlaces)
-    {
-        public static Snapshot Capture(MeterSettings s, OverlayController c) => new(
-            s.DisplayMode, s.DamageValueMode, s.RowDpsMetric, s.ContributionMode, s.NameDisplay,
-            s.FontFamily, s.RowHeight, s.MeterOpacity, s.MultiMonitorMode, s.OverlayTheme, c.IsAutoHide,
-            s.TargetInfoDisplayMode, s.IsMinimal, s.ShowCombatTimerInMinimal, s.ShowTargetInfoInMinimal,
-            s.ShowServerTag, s.BarStyle, s.ShowJoinPanel, s.ShowPreCombatRoster, s.ShowAetherStatus,
-            s.NameFxMode, s.NameFxShowSelf, s.NameFxShowOthers, s.NameFxSpeedPercent, s.NameFxBrightnessPercent,
-            s.NameFxGauge,
-            s.TierShow, s.TierEffects, s.TierShowOthers, s.TierShowSelfChip,
-            s.BuffUiIconSize, s.CooldownUiIconSize, s.CooldownUiPerRow, s.CooldownUiTextColor,
-            s.MeterLayoutId,
-            s.SplitUiMode,
-            s.BossSlotScalePercent,
-            s.MeterScalePercent,
-            s.MemoOpacity,
-            s.MemoTextColor,
-            s.ShowRowHoverSummary,
-            s.PinOwnRowToTop, s.ShowPartyDps, s.UseCompactDps, s.DpsDecimalPlaces);
-
-        public void Apply(MeterSettings s, OverlayController c)
-        {
-            s.DisplayMode = DisplayMode;
-            s.DamageValueMode = DamageValueMode;
-            s.RowDpsMetric = RowDpsMetric;
-            s.ContributionMode = ContributionMode;
-            s.NameDisplay = NameDisplay;
-            s.FontFamily = FontFamily;
-            s.RowHeight = RowHeight;
-            // 슬라이더(연속값)는 특히 여기 있어야 한다 — 세터가 즉시 파일에 쓰므로 빠뜨리면 '취소가
-            // 안 됨'이 아니라 **이미 저장됐고 되돌릴 수 없음**이 되는데, 사용자는 원래 값을 기억 못 한다.
-            s.BossSlotScalePercent = BossSlotScalePercent;
-            // 미터 크기도 같은 이유로 필요하다. 5단 콤보였을 땐 "다시 고르면 끝"이었지만 연속 배율은
-            // 원래 값을 사람이 기억하지 못한다. ⚠️ 미터를 직접 끌어 배율을 바꾼 경우에는 그게 사용자의
-            // 확정 조작이므로 취소가 되돌리면 안 된다 — App 이 RebaseMeterScale 로 기준선을 옮긴다.
-            s.MeterScalePercent = MeterScalePercent;
-            s.MeterOpacity = MeterOpacity;
-            s.MultiMonitorMode = MultiMonitor;
-            s.OverlayTheme = Theme;
-            c.SetAutoHide(AutoHide);
-            s.TargetInfoDisplayMode = TargetInfoDisplayMode;
-            s.IsMinimal = IsMinimal;
-            s.ShowCombatTimerInMinimal = ShowCombatTimerInMinimal;
-            s.ShowTargetInfoInMinimal = ShowTargetInfoInMinimal;
-            s.ShowServerTag = ShowServerTag;
-            s.BarStyle = BarStyle;
-            s.ShowJoinPanel = ShowJoinPanel;
-            s.ShowPreCombatRoster = ShowPreCombatRoster;
-            // Every setter here writes through to the properties file immediately, so a toggle left out of this
-            // record is not "unsaved on Cancel" — it is saved and unrevertable. 오드 표시 was missing, which made
-            // turning it off and cancelling a one-way trip: the footer badge (and the shugo key badge it gates)
-            // stayed hidden across restarts with no way back except finding the same toggle again.
-            s.ShowAetherStatus = ShowAetherStatus;
-            s.NameFxMode = NameFxMode;
-            s.NameFxShowSelf = NameFxShowSelf;
-            s.NameFxShowOthers = NameFxShowOthers;
-            s.NameFxSpeedPercent = NameFxSpeedPercent;
-            s.NameFxBrightnessPercent = NameFxBrightnessPercent;
-            s.NameFxGauge = NameFxGauge;
-            // 같은 이유로 티어 장식 4키도 여기 있어야 한다 — 빠져 있던 동안 색상·스킨 탭에서 티어 표시를
-            // 껐다가 취소해도 꺼진 채로 남았다.
-            s.TierShow = TierShow;
-            s.TierEffects = TierEffects;
-            s.TierShowOthers = TierShowOthers;
-            s.TierShowSelfChip = TierShowSelfChip;
-            // 버프 아이콘 크기도 같은 이유로 필요하다. 2지선다 콤보였을 땐 "다시 고르면 끝"이라 빠져 있어도
-            // 티가 안 났지만, 연속 배율은 원래 값을 사람이 기억하지 못한다 — 취소해도 안 돌아오면
-            // 슬라이더를 만져본 것만으로 되돌릴 수 없는 변경이 된다.
-            s.BuffUiIconSize = BuffUiIconSize;
-            // 쿨타임 오버레이의 연속값 3개도 같은 이유로 여기 있어야 한다 — 슬라이더와 색상은 사람이 원래
-            // 값을 기억하지 못하므로, 스냅샷에서 빠지면 만져본 것만으로 되돌릴 수 없는 변경이 된다.
-            s.CooldownUiIconSize = CooldownUiIconSize;
-            s.CooldownUiPerRow = CooldownUiPerRow;
-            s.CooldownUiTextColor = CooldownUiTextColor;
-            s.MeterLayoutId = MeterLayoutId;
-            // 세터가 곧바로 파일에 쓰고 App 이 창까지 갈라 놓기 때문에, 여기 없으면 '취소'가 안 되는 게 아니라
-            // **이미 저장됐고 되돌릴 수 없는** 상태가 된다(이 record 맨 위 경고 그대로).
-            s.SplitUiMode = SplitUiMode;
-            // 메모의 연속값 둘(투명도 슬라이더·글씨 색)도 같은 이유다 — 원래 값을 사람이 기억하지 못한다.
-            // 토글(표시·유지·잠금)은 미터 쪽 토글들처럼 다시 누르면 되는 값이라 넣지 않는다.
-            s.MemoOpacity = MemoOpacity;
-            s.MemoTextColor = MemoTextColor;
-            // 행 요약 카드 토글. 서버 표시처럼 세터가 곧바로 저장하므로 여기 없으면 취소가 안 먹는다.
-            s.ShowRowHoverSummary = ShowRowHoverSummary;
-            s.PinOwnRowToTop = PinOwnRowToTop;
-            s.ShowPartyDps = ShowPartyDps;
-            s.UseCompactDps = UseCompactDps;
-            s.DpsDecimalPlaces = DpsDecimalPlaces;
-            NameFxSheen.Rebuild(NameFxBrightnessPercent);
-        }
+        Restore(_rollback.Diff(_services.Props));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
