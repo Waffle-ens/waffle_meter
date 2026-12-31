@@ -221,6 +221,8 @@ public static class SettingsKeyCatalog
         // 버프 프리셋을 바꿀 때 상세창 필터까지 따라 뒤집힌다.
         new("detail.showPartyBuffs", F, "전투 상세", "버프 업타임에 남이 준 버프 표시", S),
         new("detail.timelineCooldownOnly", F, "전투 상세", "스킬 타임라인에 쿨 시작만 표시", S),
+        new("detail.graphMode", F, "전투 상세", "DPS 그래프 곡선 종류", S),
+        new("detail.graphOverlay", F, "전투 상세", "DPS 그래프에 파티원 겹쳐 보기", S),
 
         new("cooldownUi.show", F, "스킬 쿨타임", "쿨타임 오버레이 표시", S),
         new("cooldownUi.iconSize", FD, "스킬 쿨타임", "아이콘 크기", CD),

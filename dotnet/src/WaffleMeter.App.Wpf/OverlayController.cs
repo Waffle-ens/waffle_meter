@@ -129,6 +129,9 @@ public sealed class OverlayController
     /// </summary>
     public bool OverlayForegroundOk { get; private set; } = true;
 
+    /// <summary>마지막 폴에서 게임이 포그라운드였나. 키 입력을 받으려고 창을 활성화해도 되는지 볼 때 쓴다.</summary>
+    public bool GameHasFocus { get; private set; }
+
     // Companion overlay (the combat-assist buff overlay): presented/parked in exact lockstep with the meter
     // window, gated by its enabled predicate — so when the toggle is on it is ALWAYS shown whenever the meter
     // is, and never disappears on its own. Edge-tracked so a steady state doesn't re-issue SetWindowPos.
@@ -420,6 +423,7 @@ public sealed class OverlayController
     private void Poll()
     {
         Foreground fg = DetectForeground();
+        GameHasFocus = fg == Foreground.Aion;
         LogDiag(fg); // de-duplicated foreground-state trace (logged before the IsVisible gate so a
                      // tray-hidden episode is captured too — distinguishes auto-hide-park from IsVisible=false)
 

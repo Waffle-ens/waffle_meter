@@ -14,7 +14,7 @@ namespace WaffleMeter.App.Wpf;
 /// <see cref="DetailModel"/> and exposes bindable, styled rows. <see cref="Refresh"/> is called on
 /// each live report tick and preserves per-group expansion state.
 /// </summary>
-public sealed class DetailsViewModel : INotifyPropertyChanged
+public sealed partial class DetailsViewModel : INotifyPropertyChanged
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     // Brighter emerald gradient (was a flat, dull #55c42a→#3a9e20) so the damage bar reads clean + vivid
@@ -29,9 +29,9 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
     private static readonly Brush WarnBuff = Frozen(new SolidColorBrush(C("#fbbf24")));
     private static readonly Brush BadBuff = Frozen(new SolidColorBrush(C("#f87171")));
 
-    private readonly int _uid;
+    private int _uid;
     private readonly DpsCalculator _calc;
-    private readonly string _fallbackName;
+    private string _fallbackName;
 
     /// <summary>「남이 준 버프」 체크박스의 상태를 담아 두는 곳. 상세창은 행을 클릭할 때마다 새로 만들어지므로
     /// VM 필드에만 두면 창을 닫는 순간 선택이 날아간다. null 이면(테스트·미배선) 그 창에서만 사는 값이 된다.</summary>
@@ -40,14 +40,15 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
     /// <summary>이 캐릭터의 티어 줄을 <b>표시 중인 리포트에서</b> 다시 뽑는 공급자. 값으로 스냅샷해 두지 않는
     /// 이유는 티어가 "렌더되는 리포트의 함수"여야 하기 때문이다 — 밀어 넣는 모델(SetTiers)은 기록 재생에서
     /// 옛 값을 그리던 회귀를 낳아 이미 한 번 걷어냈다. null 이면 티어 타일을 접는다(설정 꺼짐·미배선).</summary>
-    private readonly Func<DpsReport, TierDetailLine>? _tierLineOf;
+    private readonly Func<DpsReport, int, TierDetailLine>? _tierLineOf;
 
     // 같은 리포트로 Refresh 가 다시 와도 재평가하지 않는다. 티어 평가는 참가자마다 사전 조회 + 해시라
     // 미터가 이미 틱마다 한 번 돌리고 있고, 여기서 무조건 또 돌리면 그 비용이 두 배가 된다.
     private DpsReport? _tierReport;
 
     public DetailsViewModel(DpsReport report, int uid, DpsCalculator calc, string name, MeterColorTheme theme, string fontFamily,
-        Func<DpsReport, TierDetailLine>? tierLineOf = null, MeterSettings? settings = null)
+        Func<DpsReport, int, TierDetailLine>? tierLineOf = null, MeterSettings? settings = null,
+        Func<IReadOnlyList<ShownPlayer>>? shownPlayers = null, bool lightSkin = false)
     {
         _uid = uid;
         _calc = calc;
@@ -56,6 +57,10 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
         _settings = settings;
         _showPartyBuffs = settings?.DetailShowPartyBuffs ?? false;
         _timelineCooldownOnly = settings?.DetailTimelineCooldownOnly ?? false;
+        _shownPlayers = shownPlayers;
+        _curvePalette = lightSkin ? CurvePaletteLight : CurvePaletteDark;
+        _curveMode = ParseMode(settings?.DetailGraphMode);
+        _graphOverlay = settings?.DetailGraphOverlay ?? true;
         FontFamily = fontFamily;
         // Theme-linked text colors (snapshot at open; the detail window is short-lived per row click).
         AmountBrush = ThemeBrush(theme.MeterStatAmount);
@@ -336,6 +341,9 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
 
     public void Refresh(DpsReport report)
     {
+        _shownReport = report;
+        RefreshMembers(report);
+
         // Re-derive the title + presence from the RESOLVED report each tick: the title self-heals to the
         // real nickname (or an honest "플레이어 {uid}" rather than a bare number), and a uid that isn't in
         // this report renders a "데이터 없음" state instead of a misleading all-zero breakdown.
@@ -350,7 +358,7 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
         if (present && !ReferenceEquals(_tierReport, report))
         {
             _tierReport = report;
-            ApplyTier(_tierLineOf?.Invoke(report) ?? TierDetailLine.None);
+            ApplyTier(_tierLineOf?.Invoke(report, _uid) ?? TierDetailLine.None);
         }
 
         if (!present)
@@ -369,9 +377,7 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
             HasCooldownStarts = false;
             _rebuildTimeline = null;
             _timelineSignature = long.MinValue;
-            Graph = null;
-            HasGraph = false;
-            _graphSignature = long.MinValue;
+            ClearCompare();
             TotalDamageText = ContributionText = CritText = StrongText =
                 PerfectText = BackText = FrontText = ParryText = CombatTimeText = "-";
             // nDPS/rDPS 도 함께 비운다. 안 그러면 "데이터 없음" 화면에 직전에 열어 둔 사람의 숫자가 남아
@@ -475,7 +481,7 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
             model.Metrics != null && BuffContributionText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         // 공격 가동률: 저장 전투는 얼려 둔 값, 진행 중 전투는 라이브 누적기(계산기 쪽에서 가른다). DPS 와 무관한 표시 전용.
-        ApplyAttackUptime(_calc.GetAttackUptime(report, _uid));
+        RefreshUptimes(report);
 
         HitsText = model.HitCount.ToString("N0", Inv);
         ContributionText = model.Contribution.ToString("F1", Inv) + "%";
@@ -517,13 +523,14 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
         // tick, but the per-second series only grows once a second and is frozen while idle/replaying history,
         // so this keeps the Canvas redraw off the hot path (the handoff's 라이브 리프레시 비용 caveat).
         long sig = GraphSignature(series, timelines);
-        if (Graph is null || sig != _graphSignature)
+        bool buffsChanged = Graph is null || sig != _graphSignature;
+        if (buffsChanged)
         {
             _graphSignature = sig;
-            Graph = BuildGraph(series, timelines, report.BattleStart);
+            _graphBuffs = BuildGraphBuffs(timelines, report.BattleStart);
         }
 
-        HasGraph = series.Length >= 2;
+        RefreshGraph(report, series, buffsChanged);
 
         // 스킬 타임라인. 그래프와 같은 스냅샷-vs-라이브 분기다: 저장된 전투는 얼려 둔 목록을 쓴다
         // (시전 저장소는 저장 직후 잘리므로 다시 계산하면 기록 재생에서 탭이 통째로 빈다).
@@ -621,17 +628,8 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
 
     private const int MaxGraphBuffs = 8;
 
-    private static DpsGraphModel? BuildGraph(
-        IReadOnlyList<long> perSecond, IReadOnlyList<BuffTimeline> timelines, long battleStart)
+    private static List<DpsGraphBuff> BuildGraphBuffs(IReadOnlyList<BuffTimeline> timelines, long battleStart)
     {
-        if (perSecond.Count == 0) return null;
-
-        long peak = 0;
-        foreach (long v in perSecond)
-        {
-            if (v > peak) peak = v;
-        }
-
         // Highest-uptime buffs first, capped so the lane stack + legend stay readable (a player can carry a long
         // tail of low-value food/scroll/party buffs). The colour is assigned here so the XAML legend chip and the
         // hand-drawn lane share one source of truth.
@@ -654,7 +652,7 @@ public sealed class DetailsViewModel : INotifyPropertyChanged
             buffs.Add(new DpsGraphBuff(t.Name, JoinIcons.Skill(t.Code), GraphPalette[i % GraphPalette.Length], spans));
         }
 
-        return new DpsGraphModel(perSecond, peak, buffs);
+        return buffs;
     }
 
     /// <summary>
@@ -1079,13 +1077,17 @@ public sealed class SkillGapRowVM
     private static string Ms(long? value) => value is long v ? v.ToString("N0", Inv) + "ms" : "-";
 }
 
-/// <summary>Render-ready DPS-over-time graph the detail window hand-draws on a Canvas. <see cref="PerSecond"/>
-/// is dense damage-per-whole-second from the battle start (index = second offset); <see cref="PeakPerSecond"/>
-/// is its max for y-axis scaling/label; <see cref="Buffs"/> is the icon lane.</summary>
+/// <summary>상세창이 Canvas 에 그리는 DPS 그래프. 시각은 전부 전투 시작부터 흐른 초다. <see cref="Times"/> 는 1초 칸이
+/// 끝나는 시각으로, 모든 곡선이 같은 칸 번호를 쓴다. <see cref="Buffs"/> 는 보고 있는 사람의 버프 레인이다.</summary>
 public sealed record DpsGraphModel(
-    IReadOnlyList<long> PerSecond,
-    long PeakPerSecond,
+    double DurationSec,
+    IReadOnlyList<double> Times,
+    DpsCurveMode Mode,
+    IReadOnlyList<DpsGraphCurve> Curves,
     IReadOnlyList<DpsGraphBuff> Buffs);
+
+/// <summary>그래프의 곡선 하나. 색은 순위가 아니라 사람에 붙는다. 여덟 색을 넘는 사람은 같은 색에 점선이다.</summary>
+public sealed record DpsGraphCurve(int Uid, string Name, Brush Brush, bool Dashed, DpsCurve Curve);
 
 /// <summary>One buff on the graph: its name + icon + assigned lane colour (shared by the legend chip and the
 /// hand-drawn Gantt lane), and the second-offset spans (from battle start) it was active for.</summary>

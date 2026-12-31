@@ -851,6 +851,9 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
     /// screen is what produced the raw-uid title + all-zero breakdown).</summary>
     public DpsReport? CurrentReport => _lastReport;
 
+    /// <summary>지금 행으로 보이는 사람들(이름 복구 후, 가리기 전). 상세창의 파티원 탭이 같은 사람들을 쓴다.</summary>
+    public IReadOnlyList<ShownPlayer> ShownPlayers { get; private set; } = [];
+
     public void Update(DpsReport report)
     {
         _lastReport = report;
@@ -985,6 +988,9 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
             memberProfiles: _memberProfiles,
             allowRosterResurface: _allowRosterResurface,
             pinOwnRowToTop: _settings.PinOwnRowToTop);
+
+        ShownPlayers = display
+            .Select(e => new ShownPlayer(e.Uid, e.User?.Nickname, e.User?.Job, e.IsSelf)).ToList();
 
         double topMetric = Math.Max(display.Count > 0 ? display.Max(e => RowValue(e.Uid, e.Info)) : 0.0, 1.0);
 

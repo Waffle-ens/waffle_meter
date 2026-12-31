@@ -191,6 +191,117 @@
             </Setter>
         </Style>
 
+        <!-- 파티원 탭. 자리가 좁아지면 이름이 줄고(툴팁에 전체), 지분은 남는다. -->
+        <Style x:Key="MemberChip" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" CornerRadius="6" Margin="0,0,5,0" Padding="8,4" MaxWidth="168"
+                                Background="{DynamicResource Skin.RowBg}" BorderThickness="1" BorderBrush="{DynamicResource Skin.SoftBorder}">
+                            <DockPanel>
+                                <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="18" Height="18" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="n" Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Skin.MutedFg}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding ShareText}" FontSize="10.5" Foreground="{DynamicResource Skin.MutedFg}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.RowHover}"/>
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.TabSelectedBg}"/>
+                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>
+                                <Setter TargetName="n" Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 탭 안의 작은 글자 버튼(최장 공백 보기, 1초 이동 등) -->
+        <Style x:Key="MiniButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" CornerRadius="4" Padding="9,4" Background="{DynamicResource Skin.ControlBg}"
+                                BorderBrush="{DynamicResource Skin.SoftBorder}" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.RowHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 곡선 종류를 고르는 라디오. 탭과 같은 알약 모양이되 한 단계 작다. -->
+        <Style x:Key="MiniPill" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Skin.MutedFg}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="b" CornerRadius="5" Padding="9,4" Margin="0,0,4,0" Background="Transparent"
+                                BorderThickness="1" BorderBrush="{DynamicResource Skin.SoftBorder}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.RowHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.TabSelectedBg}"/>
+                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 범례·공백 목록의 한 줄 버튼 -->
+        <Style x:Key="ListRowButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" CornerRadius="4" Padding="7,4" Margin="0,1" Background="Transparent">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.TabSelectedBg}"/>
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.RowHover}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- 특화 (specialization) pips: five dots per skill, active slots lit. Bound to a list of SpecPipVM. -->
         <ItemsPanelTemplate x:Key="SpecPipPanel">
             <StackPanel Orientation="Horizontal"/>
@@ -297,6 +408,19 @@
                 </StackPanel>
             </Grid>
 
+            <!-- 파티원 탭: 미터에 보이는 사람들. 바꿔도 창은 그대로라 보던 탭과 스크롤이 남는다. -->
+            <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Members}" Margin="3,0,0,8" HorizontalAlignment="Left"
+                          Visibility="{Binding HasMembers, Converter={StaticResource BoolToVis}}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource MemberChip}" Click="OnMemberClick" ToolTip="{Binding Name}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
             <!-- Stat tiles: label above value. 7 per row since nDPS/rDPS joined — 13 tiles in 6 columns would
                  spill a single tile onto a third row. -->
             <UniformGrid DockPanel.Dock="Top" Columns="7" Margin="0,0,0,10">
@@ -363,7 +487,8 @@
                     <Grid Height="10" Margin="14,0" VerticalAlignment="Center">
                         <Border Background="{DynamicResource Skin.StatBg}" BorderBrush="{DynamicResource Skin.SoftBorder}"
                                 BorderThickness="1" CornerRadius="3"/>
-                        <Canvas x:Name="UptimeCanvas" Margin="1" ClipToBounds="True"/>
+                        <Canvas x:Name="UptimeCanvas" Margin="1" ClipToBounds="True" Background="Transparent" Cursor="Hand"
+                                MouseLeftButtonDown="OnUptimeStripClick"/>
                     </Grid>
                 </DockPanel>
             </Border>
@@ -575,6 +700,19 @@
                     <TabItem Style="{StaticResource Pill}" IsEnabled="{Binding HasGraph}">
                         <TabItem.Header>DPS 그래프</TabItem.Header>
                         <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource MiniPill}" Content="최근 10초" IsChecked="{Binding CurveRecent, Mode=TwoWay}"
+                                                 ToolTip="그 시점까지 최근 10초의 DPS. 전투가 10초를 넘기 전에는 흐른 시간으로 나눕니다."/>
+                                    <RadioButton Style="{StaticResource MiniPill}" Content="누적 평균" IsChecked="{Binding CurveCumulative, Mode=TwoWay}"
+                                                 ToolTip="전투 시작부터 그 시점까지의 DPS. 그 순간 미터에 떠 있던 값입니다."/>
+                                    <RadioButton Style="{StaticResource MiniPill}" Content="3초 평균" IsChecked="{Binding CurveBucket, Mode=TwoWay}"
+                                                 ToolTip="3초씩 묶은 DPS. 피해가 없던 구간은 선이 끊깁니다."/>
+                                    <CheckBox Style="{StaticResource DetailCheck}" Margin="10,0,0,0" Content="파티원 겹쳐 보기"
+                                              IsChecked="{Binding GraphOverlay, Mode=TwoWay}" VerticalAlignment="Center"
+                                              Visibility="{Binding HasMembers, Converter={StaticResource BoolToVis}}"/>
+                                </StackPanel>
+                            </DockPanel>
                             <!-- Legend: color chip + icon + name for each buff lane, so the coloured bands below
                                  are identifiable (matches the lane order/color drawn on the Canvas). -->
                             <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Graph.Buffs}" Margin="0,0,0,6">
@@ -597,11 +735,63 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <!-- 곡선 범례. 숫자는 고정한 시점 → 커서가 가리키는 시점 → 전투 전체 순으로 고른 값이다. -->
+                            <DockPanel DockPanel.Dock="Right" Width="204" Margin="10,0,0,0">
+                                <TextBlock DockPanel.Dock="Top" Text="{Binding LegendTitle}" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Skin.Fg}" Margin="7,0,0,5"/>
+                                <Grid DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                                    <StackPanel Orientation="Horizontal" Visibility="{Binding HasPin, Converter={StaticResource BoolToVis}}">
+                                        <Button Style="{StaticResource MiniButton}" Content="‹ 1초" Click="OnPinBack" Margin="0,0,4,0"
+                                                ToolTip="고정한 시점을 1초 앞으로 (←)"/>
+                                        <Button Style="{StaticResource MiniButton}" Content="1초 ›" Click="OnPinForward" Margin="0,0,4,0"
+                                                ToolTip="고정한 시점을 1초 뒤로 (→)"/>
+                                        <Button Style="{StaticResource MiniButton}" Content="고정 해제" Click="OnPinClear" ToolTip="Esc"/>
+                                    </StackPanel>
+                                    <TextBlock Text="그래프를 누르면 그 시점을 고정해요." FontSize="11" Margin="7,0,0,0" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Skin.MutedFg}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasPin}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsControl x:Name="GraphLegend" ItemsSource="{Binding Legend}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button x:Name="r" Style="{StaticResource ListRowButton}" Click="OnLegendClick"
+                                                        MouseEnter="OnLegendEnter" MouseLeave="OnLegendLeave"
+                                                        ToolTip="누르면 이 곡선을 켜고 끕니다.">
+                                                    <DockPanel x:Name="row">
+                                                        <Line DockPanel.Dock="Left" X1="0" X2="16" Y1="0" Y2="0" StrokeThickness="3"
+                                                              Stroke="{Binding Brush}" StrokeDashArray="{Binding Dash}"
+                                                              Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ValueText}" FontSize="12"
+                                                                   Foreground="{DynamicResource Skin.Fg}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource Skin.Fg}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                    </DockPanel>
+                                                </Button>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsOn}" Value="False">
+                                                        <Setter TargetName="row" Property="Opacity" Value="0.35"/>
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </DockPanel>
                             <!-- Hand-drawn on a plain Canvas (software render, no external chart lib) — the
                                  ReplayWindow map is the approved precedent. Children built in code-behind. -->
                             <Border Background="{DynamicResource Skin.StatBg}" CornerRadius="6" MinHeight="210"
                                     BorderBrush="{DynamicResource Skin.SoftBorder}" BorderThickness="1" ClipToBounds="True">
-                                <Canvas x:Name="GraphCanvas" Background="Transparent" ClipToBounds="True"/>
+                                <Canvas x:Name="GraphCanvas" Background="Transparent" ClipToBounds="True" Cursor="Hand"/>
                             </Border>
                         </DockPanel>
                     </TabItem>
@@ -771,6 +961,54 @@
                                     </ItemsControl>
                                 </DockPanel>
                             </Grid>
+                        </DockPanel>
+                    </TabItem>
+
+                    <!-- ══════════════ 공격 가동률 ══════════════ -->
+                    <TabItem x:Name="UptimeTab" Style="{StaticResource Pill}" IsEnabled="{Binding HasUptimes}">
+                        <TabItem.Header>공격 가동률</TabItem.Header>
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource MiniButton}" Content="전체 보기" Click="OnUptimeWhole"
+                                        IsEnabled="{Binding IsUptimeZoomed}"/>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource MiniButton}" Content="최장 공백 보기" Click="OnUptimeLongest"
+                                        Margin="0,0,5,0" IsEnabled="{Binding Gaps.Count}"/>
+                                <TextBlock VerticalAlignment="Center" Margin="2,0,8,0" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Skin.MutedFg}"
+                                           Text="청록 = 치는 중, 빈칸 = 공백, 보라 = 보스 무적. 빈칸을 누르면 앞뒤 5초까지 확대해요."/>
+                            </DockPanel>
+                            <DockPanel DockPanel.Dock="Right" Width="204" Margin="10,0,0,0">
+                                <TextBlock DockPanel.Dock="Top" Text="{Binding GapSummaryText}" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Skin.Fg}" Margin="7,0,0,5"/>
+                                <ItemsControl ItemsSource="{Binding Gaps}" VirtualizingStackPanel.IsVirtualizing="True"
+                                              VirtualizingStackPanel.VirtualizationMode="Recycling">
+                                    <ItemsControl.Template>
+                                        <ControlTemplate TargetType="ItemsControl">
+                                            <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                <ItemsPresenter/>
+                                            </ScrollViewer>
+                                        </ControlTemplate>
+                                    </ItemsControl.Template>
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource ListRowButton}" Click="OnGapClick">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding LengthText}" FontSize="12" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource Skin.Fg}"/>
+                                                    <TextBlock Text="{Binding RangeText}" FontSize="12" Foreground="{DynamicResource Skin.MutedFg}"/>
+                                                </DockPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DockPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <Canvas x:Name="UptimeCompareCanvas" Background="Transparent" VerticalAlignment="Top"
+                                        MouseLeftButtonDown="OnUptimeCompareClick"/>
+                            </ScrollViewer>
                         </DockPanel>
                     </TabItem>
 
