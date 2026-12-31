@@ -358,7 +358,7 @@
                     <StackPanel><TextBlock Text="스킬 쿨타임" Style="{StaticResource NavTitle}"/><TextBlock Text="오버레이 · 스킬 선택" Style="{StaticResource NavSub}"/></StackPanel>
                 </ListBoxItem>
                 <ListBoxItem Tag="memo">
-                    <StackPanel><TextBlock Text="메모" Style="{StaticResource NavTitle}"/><TextBlock Text="게임 위 메모 · 잠금" Style="{StaticResource NavSub}"/></StackPanel>
+                    <StackPanel><TextBlock Text="메모" Style="{StaticResource NavTitle}"/><TextBlock Text="게임 위 메모 · 신청자" Style="{StaticResource NavSub}"/></StackPanel>
                 </ListBoxItem>
                 <ListBoxItem Tag="assist">
                     <StackPanel><TextBlock Text="전투 보조" Style="{StaticResource NavTitle}"/><TextBlock Text="무적 화면 효과 · 공격 방향" Style="{StaticResource NavSub}"/></StackPanel>
@@ -1774,6 +1774,36 @@
                         <StackPanel Orientation="Horizontal">
                             <Button Content="메모 위치 초기화" Click="OnResetMemoPosition"/>
                         </StackPanel>
+                        <Border Style="{StaticResource SectionDivider}"/>
+
+                        <TextBlock x:Name="CharacterMemoHeader" Text="신청자 메모" Style="{StaticResource SectionHeader}" Margin="0,0,0,6"/>
+                        <TextBlock Text="파티 신청 카드에서 캐릭터(닉네임 + 서버)에 남긴 메모입니다. 그 캐릭터가 다시 신청하면 카드에 표시됩니다. 이 PC 에만 저장되고 업로드나 설정 코드(백업·공유)에는 실리지 않습니다."
+                                   Style="{StaticResource SettingDesc}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <TextBlock Text="{Binding CharacterMemoSummary}" Style="{StaticResource SettingDesc}" Margin="0,0,0,8"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8" Visibility="{Binding CharacterMemoUndoVisibility}">
+                            <TextBlock Text="{Binding CharacterMemoNotice}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Button Content="되돌리기" Click="OnUndoDeleteCharacterMemo"/>
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding CharacterMemos}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource Skin.PanelBg}" BorderBrush="{DynamicResource Skin.Border}"
+                                            BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                                                <WrapPanel>
+                                                    <TextBlock Text="{Binding Label}" FontWeight="Bold" Margin="0,0,8,0"/>
+                                                    <TextBlock Text="{Binding DateText}" Style="{StaticResource SettingDesc}" VerticalAlignment="Center"/>
+                                                </WrapPanel>
+                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="삭제" Click="OnDeleteCharacterMemo" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
 
                     <!-- ===== 전투 보조 =====

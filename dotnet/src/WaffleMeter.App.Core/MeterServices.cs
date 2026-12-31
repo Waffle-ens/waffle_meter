@@ -58,6 +58,9 @@ public sealed class MeterServices
     /// subscribes to <see cref="JoinRequestStore.Changed"/> and renders the join panel.</summary>
     public JoinRequestStore JoinRequests { get; }
 
+    /// <summary>신청자(서버+닉네임)에 대한 사용자의 메모. 이 PC 에만 있고 업로드·설정 코드에 실리지 않는다.</summary>
+    public CharacterMemoStore CharacterMemos { get; }
+
     /// <summary>Raised (on the consumer thread) with a fresh saved-battle snapshot whenever the history
     /// changes — a battle is saved or the meter is reset. The history panel caches the latest snapshot.
     /// Fires on the owner thread; the WPF layer marshals it.</summary>
@@ -358,6 +361,7 @@ public sealed class MeterServices
         // dispatch/damage/meta/etc.; it is an inert no-op until DebugLogger.Start() is called.
         DebugLogger = debugLogger ?? new PacketDebugLogger();
         JoinRequests = new JoinRequestStore();
+        CharacterMemos = new CharacterMemoStore(props.AppDirectory());
         _processor = new StreamProcessor(DebugLogger, Data, new JoinRequestSinkAdapter(JoinRequests, Data));
         Calculator = new DpsCalculator(Data, FlushAllStreams);
 

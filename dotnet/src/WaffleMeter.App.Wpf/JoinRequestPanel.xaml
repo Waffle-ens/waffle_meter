@@ -24,6 +24,60 @@
         <SolidColorBrush x:Key="OnCardAccent" Color="#FF2DD4BF"/>
         <SolidColorBrush x:Key="OnCardFg" Color="#FFF8FAFC"/>
         <SolidColorBrush x:Key="OnCardMutedFg" Color="#ADCBD5E1"/>
+        <!-- 내가 남긴 메모. 서버가 준 정보(티어·전투력·스킬)와 섞여 읽히지 않게 메모지 색 하나만 쓴다. -->
+        <SolidColorBrush x:Key="MemoBandBg" Color="#38FBBF24"/>
+        <SolidColorBrush x:Key="MemoBandHoverBg" Color="#52FBBF24"/>
+        <SolidColorBrush x:Key="MemoBandFg" Color="#FFFDE68A"/>
+        <Style x:Key="MemoBand" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource MemoBandBg}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="4" Padding="8,4">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{StaticResource MemoBandHoverBg}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MemoAdd" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="{StaticResource OnCardChipBg}" BorderBrush="{StaticResource OnCardChipBorder}"
+                                BorderThickness="1" CornerRadius="4" Padding="7,2">
+                            <TextBlock x:Name="t" Text="메모" FontSize="11" Foreground="{StaticResource OnCardMutedFg}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="t" Property="Foreground" Value="{StaticResource OnCardFg}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MemoBox" TargetType="TextBox">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="#99020617" BorderBrush="{StaticResource MemoBandFg}" BorderThickness="1" CornerRadius="4">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="6,3"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
     <Border CornerRadius="6" BorderThickness="1"
             Background="{DynamicResource Skin.PanelBg}"
@@ -102,6 +156,25 @@
                                                     <TextBlock Text="{Binding PowerText}" Foreground="{StaticResource OnCardAccent}" FontSize="12"/>
                                                 </Border>
                                             </Grid>
+                                            <!-- 내가 남긴 메모. 누르면 그 자리에서 고친다. -->
+                                            <Button Style="{StaticResource MemoBand}" Margin="0,6,0,0" Click="OnMemoButton"
+                                                    Visibility="{Binding MemoBandVisibility}" ToolTip="눌러서 메모 고치기">
+                                                <TextBlock Text="{Binding Memo}" FontSize="12" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource MemoBandFg}"/>
+                                            </Button>
+                                            <StackPanel Margin="0,6,0,0" Visibility="{Binding MemoEditVisibility}">
+                                                <TextBox Style="{StaticResource MemoBox}" MaxLength="100" FontSize="12"
+                                                         Text="{Binding MemoDraft, UpdateSourceTrigger=PropertyChanged}"
+                                                         Foreground="{StaticResource OnCardFg}" CaretBrush="{StaticResource OnCardFg}"
+                                                         IsVisibleChanged="OnMemoBoxShown" Loaded="OnMemoBoxLoaded"
+                                                         PreviewKeyDown="OnMemoKeyDown"
+                                                         GotKeyboardFocus="OnMemoGotFocus" LostKeyboardFocus="OnMemoLostFocus"/>
+                                                <TextBlock Text="Enter 또는 바깥 클릭으로 저장 · 비우면 삭제" FontSize="10.5" Margin="1,3,0,0"
+                                                           Foreground="{StaticResource OnCardMutedFg}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="메모를 파일에 저장하지 못했습니다. 미터를 끄면 사라집니다." FontSize="10.5" Margin="1,3,0,0"
+                                                       TextWrapping="Wrap" Foreground="{StaticResource MemoBandFg}"
+                                                       Visibility="{Binding MemoFailedVisibility}"/>
                                             <!-- skill badges (일반 / 스티그마) -->
                                             <StackPanel Margin="0,6,0,0" Visibility="{Binding NormalBadgesVisibility}">
                                                 <TextBlock Text="일반" Foreground="{StaticResource OnCardMutedFg}" FontSize="10" Opacity="0.75" Margin="0,0,0,3"/>
@@ -160,6 +233,7 @@
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <Border Grid.Column="0" Height="6" CornerRadius="3" VerticalAlignment="Center"
                                                         Background="{DynamicResource Skin.StatBg}" ClipToBounds="True">
@@ -173,6 +247,9 @@
                                                 </Border>
                                                 <TextBlock Grid.Column="1" Text="{Binding RemainingText}" Foreground="{StaticResource OnCardMutedFg}"
                                                            FontSize="11" MinWidth="26" TextAlignment="Right" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                <Button Grid.Column="2" Style="{StaticResource MemoAdd}" Margin="8,0,0,0" Click="OnMemoButton"
+                                                        Visibility="{Binding MemoAddVisibility}"
+                                                        ToolTip="이 캐릭터에 메모를 남깁니다. 다음에 신청하면 카드에 표시됩니다. 이 PC 에만 저장됩니다."/>
                                             </Grid>
                                         </StackPanel>
                                     </Grid>
