@@ -347,12 +347,8 @@ public sealed partial class DetailsViewModel : INotifyPropertyChanged
         // Re-derive the title + presence from the RESOLVED report each tick: the title self-heals to the
         // real nickname (or an honest "플레이어 {uid}" rather than a bare number), and a uid that isn't in
         // this report renders a "데이터 없음" state instead of a misleading all-zero breakdown.
-        string? nickname = report.Contributors.FirstOrDefault(c => c.Id == _uid)?.Nickname;
         bool present = report.Information.ContainsKey(_uid) || report.Contributors.Any(c => c.Id == _uid);
-        string display = !string.IsNullOrWhiteSpace(nickname) ? nickname!
-            : !string.IsNullOrWhiteSpace(_fallbackName) && !int.TryParse(_fallbackName, out _) ? _fallbackName
-            : $"플레이어 {_uid}";
-        Title = $"{display} 상세내역";
+        Title = $"{DetailRoster.TitleName(report, _uid, _roster, _fallbackName, _settings?.NameDisplayMode ?? NameDisplay.All)} 상세내역";
         HasData = present;
 
         if (present && !ReferenceEquals(_tierReport, report))

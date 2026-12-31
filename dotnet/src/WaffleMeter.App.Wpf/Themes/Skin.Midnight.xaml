@@ -41,7 +41,7 @@
     <!-- detail/history tables -->
     <SolidColorBrush x:Key="Skin.SectionBg" Color="#D6101626"/>
     <SolidColorBrush x:Key="Skin.TableHeadBg" Color="#F01C2840"/>
-    <SolidColorBrush x:Key="Skin.TableHeadFg" Color="#FFE6ECF5"/>
+    <SolidColorBrush x:Key="Skin.TableHeadFg" Color="#AD9FB0CC"/>
     <SolidColorBrush x:Key="Skin.TableRowBg" Color="#94101626"/>
     <SolidColorBrush x:Key="Skin.TableRowAlt" Color="#751C2840"/>
 

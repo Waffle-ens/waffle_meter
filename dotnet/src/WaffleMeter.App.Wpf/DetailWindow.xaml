@@ -40,7 +40,7 @@
 
         <!-- Table header cell -->
         <Style x:Key="Head" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource Skin.MutedFg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Skin.TableHeadFg}"/>
             <Setter Property="TextAlignment" Value="Right"/>
             <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="VerticalAlignment" Value="Center"/>

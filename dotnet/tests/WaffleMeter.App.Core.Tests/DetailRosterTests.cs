@@ -37,6 +37,24 @@ public sealed class DetailRosterTests
         Assert.Equal("플레이어 2", m[0].Name);
     }
 
+    [Theory]
+    [InlineData(NameDisplay.All, 1, "가나다")]
+    [InlineData(NameDisplay.All, 2, "라마바")]
+    [InlineData(NameDisplay.MeOnly, 1, "가나다")]
+    [InlineData(NameDisplay.MeOnly, 2, "라***")]
+    [InlineData(NameDisplay.Hidden, 1, "가***")]
+    [InlineData(NameDisplay.Hidden, 3, "복***")] // 리포트에는 이름이 없고 미터만 안다
+    [InlineData(NameDisplay.Hidden, 4, "처***")] // 창을 열 때의 이름만 남았다
+    public void The_title_hides_names_like_the_tabs(NameDisplay mode, int uid, string expected)
+    {
+        DpsReport r = Report((1, "가나다", 100), (2, "라마바", 300), (3, null, 200), (4, null, 50));
+        IReadOnlyList<DetailMember> m = DetailRoster.Build(
+            r, [Row(1, "가나다", true), Row(2, "라마바"), Row(3, "복구됨"), Row(4, null)], uid, mode);
+
+        Assert.Equal(expected, DetailRoster.TitleName(r, uid, m, uid == 4 ? "처음이름" : null, mode));
+        Assert.Equal("플레이어 4", DetailRoster.TitleName(r, 4, m, "4", mode));
+    }
+
     [Fact]
     public void Without_meter_rows_named_contributors_stand_in()
     {
