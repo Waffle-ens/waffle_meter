@@ -1798,6 +1798,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public bool AlarmSoundEnabled { get => _settings.AlarmSoundEnabled; set { _settings.AlarmSoundEnabled = value; OnPropertyChanged(); } }
     public bool TtsEnabled { get => _settings.TtsEnabled; set { _settings.TtsEnabled = value; OnPropertyChanged(); } }
     public double AlarmVolume { get => _settings.AlarmVolume; set { _settings.AlarmVolume = value; OnPropertyChanged(); } }
+    public double TtsVolume { get => _settings.TtsVolume; set { _settings.TtsVolume = value; OnPropertyChanged(); } }
 
     /// <summary>Settings "소리 테스트" button: play the alarm chime at the current volume.</summary>
     public void TestAlarmSound() => AlarmSound.Play(_settings.AlarmVolume);
@@ -1806,7 +1807,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     /// <summary>The wording must be a line the shipped pack actually contains — this button exists to preview
     /// the chosen voice, and a near-miss (a full stop where the pack has a comma) would quietly demo the online
     /// fallback instead. <c>AlarmToastViewModel.SetShugo</c> is the source of this exact string.</summary>
-    public void TestTts() => TtsSpeech.Speak("슈고 페스타, 5분 뒤 시작합니다", _settings.AlarmVolume);
+    public void TestTts() => TtsSpeech.Speak("슈고 페스타, 5분 뒤 시작합니다", _settings.TtsVolume, chimeVolume: _settings.AlarmVolume);
 
     // ---- field-boss respawn reminder ----
     public bool FieldBossAlarmEnabled { get => _settings.FieldBossAlarmEnabled; set { _settings.FieldBossAlarmEnabled = value; OnPropertyChanged(); } }

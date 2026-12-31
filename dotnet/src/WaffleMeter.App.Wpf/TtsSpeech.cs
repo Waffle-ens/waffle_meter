@@ -40,7 +40,7 @@ public static class TtsSpeech
     // UI promises exactly that and which fires a few times an hour. Wrong for a buff, which fires dozens of
     // times a fight and whose whole point is WHICH buff — a chime cannot say that, so a run of identical
     // chimes is noise standing in for information the user asked for by name.
-    private sealed record Request(string Text, double Volume, long EnqueuedMs, bool Durable, bool ChimeFallback);
+    private sealed record Request(string Text, double Volume, double? ChimeVolume, long EnqueuedMs, bool Durable);
 
     private static readonly object Gate = new();
     private static BlockingCollection<Request>? _queue;
@@ -78,8 +78,9 @@ public static class TtsSpeech
     /// <summary>Queue <paramref name="text"/> to be spoken at <paramref name="volume"/> (0..1). Returns
     /// immediately; never throws. Set <paramref name="durable"/> for a burst that must all be spoken in order
     /// (buff on/off alerts) — those bypass the stale-age skip so a later item isn't dropped while earlier ones
-    /// play.</summary>
-    public static void Speak(string text, double volume, bool durable = false, bool chimeFallback = true)
+    /// play. <paramref name="chimeVolume"/> is what the alert chime plays at when nothing could be spoken; null =
+    /// stay silent then.</summary>
+    public static void Speak(string text, double volume, double? chimeVolume, bool durable = false)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -87,7 +88,7 @@ public static class TtsSpeech
         }
 
         EnsureWorker();
-        var req = new Request(text.Trim(), Math.Clamp(volume, 0, 1), Environment.TickCount64, durable, chimeFallback);
+        var req = new Request(text.Trim(), Math.Clamp(volume, 0, 1), chimeVolume, Environment.TickCount64, durable);
         // Bounded + newest-wins: if full, drop the oldest so a fresh alert isn't starved by a backlog.
         while (!_queue!.TryAdd(req))
         {
@@ -132,17 +133,17 @@ public static class TtsSpeech
                 string? clip = ResolveClipFile(req.Text);
                 if (clip is null || !Play(clip, req.Volume))
                 {
-                    if (req.ChimeFallback)
+                    if (req.ChimeVolume is { } chime)
                     {
-                        AlarmSound.Play(req.Volume); // nothing could be spoken — never go silent
+                        AlarmSound.Play(chime); // nothing could be spoken — never go silent
                     }
                 }
             }
             catch
             {
-                if (req.ChimeFallback)
+                if (req.ChimeVolume is { } chime)
                 {
-                    AlarmSound.Play(req.Volume);
+                    AlarmSound.Play(chime);
                 }
             }
         }
