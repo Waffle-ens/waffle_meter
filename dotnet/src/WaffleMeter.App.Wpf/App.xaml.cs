@@ -1150,7 +1150,7 @@ public partial class App : Application
         MeterServices svc = services;
         _buffTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background)
         {
-            Interval = TimeSpan.FromMilliseconds(500),
+            Interval = TimeSpan.FromMilliseconds(OverlayCountdown.TickMs),
         };
         _buffTimer.Tick += (_, _) => RefreshBuffOverlay(svc);
         _buffTimer.Start();
@@ -1182,7 +1182,7 @@ public partial class App : Application
         // of a 32-slot repaint at this rate is ~1.7% of a core. A 24fps shared clock would be ~10%.
         _cooldownTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background)
         {
-            Interval = TimeSpan.FromMilliseconds(250),
+            Interval = TimeSpan.FromMilliseconds(OverlayCountdown.TickMs),
         };
         _cooldownTimer.Tick += (_, _) => RefreshCooldownOverlay(svc);
         _cooldownTimer.Start();
@@ -3768,9 +3768,8 @@ public partial class App : Application
     /// <summary>
     /// How early the refresh loop starts LOOKING for an expiring buff. This is deliberately NOT the same
     /// number as the lead: the check only sees whatever <see cref="_buffTimer"/> happens to sample, so the
-    /// window it scans has to be wider than that timer's 500 ms interval or ticks step straight over it. At a
-    /// 200 ms window roughly 3 in 5 end-warnings would simply never fire, and silently — which is exactly how
-    /// this would have regressed if the lead had just been turned down.
+    /// window it scans has to be wider than that timer's interval (<see cref="BuffTickMs"/>, 250 ms) or ticks step
+    /// straight over it. A 200 ms window would silently miss some end-warnings; 700 leaves room for a late tick.
     /// </summary>
     private const long BuffEndTtsScanMs = 700;
 
@@ -3779,7 +3778,7 @@ public partial class App : Application
 
     /// <summary>버프 슬롯을 새로 그리는 주기(<see cref="_buffTimer"/>). 스캔 창은 반드시 이보다 넓어야
     /// 틱이 경고를 건너뛰지 않는다.</summary>
-    private const long BuffTickMs = 500;
+    private const long BuffTickMs = OverlayCountdown.TickMs;
 
     /// <summary>3초 리드를 적용할 수 있는 최소 지속시간. 리드보다 1초는 길어야 "온"과 경고가 겹치지 않는다.
     /// <b>이보다 짧은 버프는 침묵시키지 않고 종전 경로(만료 직전 "오프")로 되돌린다</b> — 안 그러면 이 옵션을
@@ -3793,7 +3792,7 @@ public partial class App : Application
     private long _lastBuffClearRevision; // 마지막으로 본 DataManager.OwnerBuffClearRevision (사망 클리어 감지)
 
     // Refresh the combat-assist overlay each tick: pull the local player's active buffs, fire the start/end
-    // voice alerts, update the slot content, AND reconcile the window's visibility. This 500ms timer always
+    // voice alerts, update the slot content, AND reconcile the window's visibility. This timer always
     // runs (unlike the controller poll, which skips the companion during the startup grace — the cause of the
     // buff overlay staying hidden until settings was opened), so it is the reliable visibility driver. It keys
     // off the controller's CompanionShown — the SAME decision the poll acts on — so Present/Fade never disagree
@@ -4018,7 +4017,7 @@ public partial class App : Application
             }
             else if (s.BuffTtsOnStart && _buffStartAnnounced.Add(b.Code))
             {
-                TtsSpeech.Speak($"{spoken} 온", s.AlarmVolume, durable: true, chimeFallback: false);
+                TtsSpeech.Speak($"{spoken} 온", s.TtsVolume, chimeVolume: null, durable: true);
             }
 
             // Pre-warn the end once inside the lead window (skip very short buffs so it doesn't double up with
@@ -4041,8 +4040,8 @@ public partial class App : Application
                 _buffEndAnnouncedFor[b.Code] = b.EndMs;
                 string text = warnEarly ? $"{spoken} 오프 예정" : $"{spoken} 오프";
                 // Claimed on the tick that spotted it, but spoken at the lead — the tick lands anywhere in the
-                // scan window, so speaking immediately would put the voice up to half a second early.
-                SpeakBuffEnd(b.Code, b.EndMs, text, s.AlarmVolume, b.RemainingMs - lead);
+                // scan window, so speaking immediately would put the voice early.
+                SpeakBuffEnd(b.Code, b.EndMs, text, s.TtsVolume, b.RemainingMs - lead);
             }
 
             // A re-cast inside the scan window moves End out, so the warning we already queued is now about an
@@ -4081,7 +4080,7 @@ public partial class App : Application
     /// otherwise play the chime when the sound setting is on.</summary>
     /// <summary>
     /// Speak a buff's end warning after <paramref name="delayMs"/>, so it lands at the intended lead rather
-    /// than whenever the 500 ms refresh tick noticed. A one-shot dispatcher timer rather than a delay inside
+    /// than whenever the refresh tick noticed. A one-shot dispatcher timer rather than a delay inside
     /// <c>TtsSpeech</c>: that queue is drained by a single worker, so parking a request in it would hold up
     /// every other alert behind it.
     /// </summary>
@@ -4089,7 +4088,7 @@ public partial class App : Application
     {
         if (delayMs <= 0)
         {
-            TtsSpeech.Speak(text, volume, durable: true, chimeFallback: false);
+            TtsSpeech.Speak(text, volume, chimeVolume: null, durable: true);
             return;
         }
 
@@ -4106,7 +4105,7 @@ public partial class App : Application
         {
             t.Stop();
             _buffEndPending.Remove(code);
-            TtsSpeech.Speak(text, volume, durable: true, chimeFallback: false);
+            TtsSpeech.Speak(text, volume, chimeVolume: null, durable: true);
         };
         _buffEndPending[code] = (t, endMs);
         t.Start();
@@ -4138,7 +4137,7 @@ public partial class App : Application
 
         if (s.TtsEnabled)
         {
-            TtsSpeech.Speak(spokenText, s.AlarmVolume);
+            TtsSpeech.Speak(spokenText, s.TtsVolume, chimeVolume: s.AlarmVolume);
         }
         else if (s.AlarmSoundEnabled)
         {

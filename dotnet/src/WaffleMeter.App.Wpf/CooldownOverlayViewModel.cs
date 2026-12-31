@@ -307,8 +307,7 @@ public sealed class CooldownSlotVM : INotifyPropertyChanged
             return;
         }
 
-        long s = (row.RemainingMs + 999) / 1000; // round up: "1s" must not read as ready
-        RemainingText = s >= 60 ? $"{s / 60}:{s % 60:D2}" : s.ToString(Inv);
+        RemainingText = OverlayCountdown.Text(row.RemainingMs); // rounded up: the last second must not read as ready
         TextVisibility = Visibility.Visible;
         ReadyOpacity = 0.85;
         WipeFill = CooldownFill;

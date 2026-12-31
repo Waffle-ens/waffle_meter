@@ -130,7 +130,9 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _alarmSoundEnabled = ReadBool("alarms.soundEnabled", true);
         _ttsEnabled = ReadBool("alarms.ttsEnabled", false);
         _ttsVoice = ReadEnum("alarms.ttsVoice", BakedVoicePack.Wasuni, BakedVoicePack.All);
+        SplitAlarmVolumeOnce();
         _alarmVolume = ReadDouble("alarms.volume", 0.5);
+        _ttsVolume = ReadDouble("alarms.ttsVolume", 0.5);
         _customAlarms = CustomAlarmCodec.Decode(_props.GetProperty("alarms.custom")).ToList();
         _fieldBossAlarmEnabled = ReadBool("alarms.fieldBossEnabled", false);
         _fieldBossLead5 = ReadBool("alarms.fieldBossLead5", false);
@@ -481,6 +483,29 @@ public sealed class MeterSettings : INotifyPropertyChanged
     private double _alarmVolume;
     public double AlarmVolume { get => _alarmVolume; set => SetDouble(ref _alarmVolume, "alarms.volume", value); }
 
+    private double _ttsVolume;
+
+    /// <summary>음성 알림의 음량. 효과음(<see cref="AlarmVolume"/>)과 따로다.</summary>
+    public double TtsVolume { get => _ttsVolume; set => SetDouble(ref _ttsVolume, "alarms.ttsVolume", value); }
+
+    /// <summary>음량이 하나이던 때의 값을 음성 쪽에도 한 번 물려준다. 한 번뿐이어야 한다 — 매번 "없으면 효과음 값"으로
+    /// 읽으면 나중에 효과음만 줄인 사람의 음성까지 다음 실행에서 조용히 따라 줄어든다.</summary>
+    private void SplitAlarmVolumeOnce()
+    {
+        const string done = "alarms.volumeSplit";
+        if (_props.GetProperty(done) == "true")
+        {
+            return;
+        }
+
+        if (_props.GetProperty("alarms.volume") is { Length: > 0 } shared && _props.GetProperty("alarms.ttsVolume") is null)
+        {
+            _props.SetProperty("alarms.ttsVolume", shared);
+        }
+
+        _props.SetProperty(done, "true");
+    }
+
     // ---- field-boss respawn reminder ----
     private bool _fieldBossAlarmEnabled;
     /// <summary>Master toggle for the field-boss respawn-timer reminder (driven by the 0x9101 broadcast).</summary>
@@ -612,7 +637,7 @@ public sealed class MeterSettings : INotifyPropertyChanged
 
     private bool _overlayRingInterpolation;
     /// <summary>버프·쿨타임 오버레이의 링·파이를 데이터 틱 사이에 프레임 단위로 부드럽게 줄인다. 기본 켜짐.
-    /// <para>끄면 데이터 틱(버프 500ms·쿨 250ms)마다 한 칸씩 움직이던 예전 모습으로 돌아간다. 쿨 16칸이 동시에 돌 때
+    /// <para>끄면 데이터 틱(버프·쿨 모두 250ms)마다 한 칸씩 움직이던 예전 모습으로 돌아간다. 쿨 16칸이 동시에 돌 때
     /// 코어 약 +4%p(SoftwareOnly 합성 실측)라 저사양 PC가 덜어 낼 수 있게 둔 손잡이다. 저사양 모드를 켜면 이 값과
     /// 무관하게 꺼진다(<see cref="EffectiveOverlayRingInterpolation"/>) — 저장된 값은 건드리지 않으므로 저사양 모드를
     /// 끄면 고른 대로 돌아온다.</para></summary>

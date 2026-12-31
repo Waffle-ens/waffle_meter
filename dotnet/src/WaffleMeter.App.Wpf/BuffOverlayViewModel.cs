@@ -100,7 +100,7 @@ public sealed class BuffOverlayViewModel : INotifyPropertyChanged
     /// <summary>Replace the slot list from a fresh snapshot, reusing existing rows by code so only the
     /// countdown text + ring progress change on a normal tick.</summary>
     /// <param name="expiryWarnMs">남은 시간이 이 값 이하면 아이콘을 점멸시킨다. 0 = "버프 종료 3초 전 알림" 꺼짐.
-    /// 판정은 500ms 틱마다 하므로 점멸 시작이 최대 한 틱 늦을 수 있다 — 3초 창에서는 눈에 띄지 않는다.</param>
+    /// 판정은 250ms 틱마다 하므로 점멸 시작이 최대 한 틱 늦을 수 있다 — 3초 창에서는 눈에 띄지 않는다.</param>
     /// <param name="expiryMinDurationMs">이보다 짧은 버프는 점멸시키지 않는다. 없으면 지속시간이 리드보다
     /// 짧은 버프가 <b>태어나는 순간부터</b> 계속 어둡게 칠해져, 경고가 아니라 고장으로 읽힌다. 음성 쪽이
     /// 쓰는 하한과 같은 값이다.</param>
@@ -384,8 +384,7 @@ public sealed class BuffSlotVM : INotifyPropertyChanged
             return;
         }
 
-        long s = Math.Max(0, remainingMs) / 1000;
-        RemainingText = s >= 60 ? $"{s / 60}:{s % 60:D2}" : s.ToString(Inv) + "s";
+        RemainingText = OverlayCountdown.Text(remainingMs, "s");
         ApplyRingStep(TimerRingMath.Step(TimerRingMath.Progress(remainingMs, durationMs, 0)));
     }
 

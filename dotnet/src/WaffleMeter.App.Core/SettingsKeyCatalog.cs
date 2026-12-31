@@ -257,7 +257,8 @@ public static class SettingsKeyCatalog
 
         // ── 알림 ───────────────────────────────────────────────────────────────────
         new("alarms.soundEnabled", FA, "알림", "알림 소리", S),
-        new("alarms.volume", FA, "알림", "알림 음량", S),
+        new("alarms.volume", FA, "알림", "효과음 음량", S),
+        new("alarms.ttsVolume", FA, "알림", "음성 음량", S),
         new("alarms.ttsEnabled", FA, "알림", "음성 알림(한국어)", S),
         new("alarms.ttsVoice", FA, "알림", "알림 음성", TTS),
         new("alarms.shugoEnabled", FA, "알림", "슈고 페스타 알림", S),
@@ -373,6 +374,7 @@ public static class SettingsKeyCatalog
         // 1회성 마이그레이션 플래그 — 이식하면 대상 기기가 그 마이그레이션을 영구히 건너뛴다.
         ["meterWidthTierChipMigrated"] = "1회성 마이그레이션",
         ["joinPanelWidthTierChipMigrated"] = "1회성 마이그레이션",
+        ["alarms.volumeSplit"] = "1회성 마이그레이션",
         ["buffUi.defaultsApplied"] = "1회성 기본값 적용",
         ["buffUi.defaultsVersion"] = "1회성 마이그레이션",
 
