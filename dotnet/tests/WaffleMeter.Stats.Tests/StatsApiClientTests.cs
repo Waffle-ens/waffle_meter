@@ -215,6 +215,31 @@ public sealed class StatsApiClientTests
     }
 
     [Fact]
+    public void PostMyBattles_signs_the_body_and_reads_every_field()
+    {
+        (StatsApiClient client, Capture captured, RecordingSigner signer) = BuildSigned(200, """
+            {"ok":true,"generatedAt":"2027-01-01T03:00:00.000Z","nextCursor":"abc","battles":[
+              {"reportId":"r1","participantId":"p1","startedAt":"2026-12-31T12:34:56.000Z","bossName":"나트하라","dungeonName":"성역",
+               "variantLabel":"어려움","partySize":10,"soloMode":false,"durationMs":183250,"dps":2566173,"contributionPercent":12.5,
+               "battleTier":{"tierRank":3,"tierName":"다이아","topPercent":8.4}},
+              {"reportId":"r2","participantId":"p2","startedAt":"2026-12-30T12:00:00.000Z","bossName":"카이라","dungeonName":null,
+               "variantLabel":null,"partySize":1,"soloMode":true,"durationMs":60000,"dps":1,"contributionPercent":104,"battleTier":null}]}
+            """);
+
+        MyBattlesResponse r = client.PostMyBattles(new MyBattlesRequest("aa", 30, 200), "3.6.3");
+
+        Assert.Equal("""{"identityHash":"aa","days":30,"limit":200}""", captured.Body); // 커서가 없으면 필드도 없다
+        Assert.StartsWith("POST\n/api/v1/characters/my-battles\ninstall-1\n", signer.LastCanonical);
+        Assert.Equal("SIG_B64", captured.Headers!["X-WM-Signature"]);
+        Assert.Equal("abc", r.NextCursor);
+        Assert.Equal(new MyBattle("r1", "p1", new DateTimeOffset(2026, 12, 31, 12, 34, 56, TimeSpan.Zero), "나트하라", "성역", "어려움",
+            10, false, 183_250, 2_566_173, 12.5, new MyBattleTier(3, "다이아", 8.4)), r.Battles![0]);
+        Assert.Null(r.Battles[1].BattleTier);
+        Assert.Equal(104, r.Battles[1].ContributionPercent);
+        Assert.EndsWith("/characters/battles/r1?member=p1", StatsApiClient.BattleReportUrl("r1", "p1"));
+    }
+
+    [Fact]
     public void PostReport_signs_with_the_reports_path()
     {
         (StatsApiClient client, Capture captured, RecordingSigner signer) = BuildSigned(200,

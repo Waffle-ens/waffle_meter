@@ -69,6 +69,21 @@ public static class TierPalette
     public static TierBadge For(int rank, bool isLight) =>
         rank >= 1 && rank <= 8 ? (isLight ? Light : Dark)[rank - 1] : TierBadge.None;
 
+    /// <summary>표 안에 글자로만 쓰는 등급 색. 밝은 스킨에서는 칩 바탕 없이 읽히도록 더 어둡게 쓴다. 등급이 없으면 null.</summary>
+    public static Brush? TextInk(int rank, bool isLight)
+    {
+        TierBadge badge = For(rank, isLight);
+        return badge.IsNone ? null : isLight ? LightInk[rank - 1] : badge.ChipFg;
+    }
+
+    private static readonly Brush[] LightInk = Array.ConvertAll(Light, badge =>
+    {
+        Color c = ((SolidColorBrush)badge.ChipFg).Color;
+        var ink = new SolidColorBrush(Color.FromRgb((byte)(c.R * 0.72), (byte)(c.G * 0.72), (byte)(c.B * 0.72)));
+        ink.Freeze();
+        return (Brush)ink;
+    });
+
     private static TierBadge[] Build(bool light)
     {
         // (rank, name, dark stops, light stops). Two/three stops = gradient ring, one = solid.

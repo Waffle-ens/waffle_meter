@@ -12,6 +12,11 @@ public partial class HistoryPanel : OverlayPanelWindow
         InitializeComponent();
     }
 
+    /// <summary>「웹 기록」을 눌렀다(App 이 창을 연다).</summary>
+    public event Action? WebRequested;
+
+    private void OnWebClick(object sender, RoutedEventArgs e) => WebRequested?.Invoke();
+
     private void OnRowClick(object sender, MouseButtonEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: BattleHistoryRowViewModel row } && DataContext is BattleHistoryViewModel vm)

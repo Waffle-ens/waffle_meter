@@ -364,6 +364,7 @@ public static class SettingsKeyCatalog
         ["skillFlyoutWidth"] = "창 크기", ["skillFlyoutHeight"] = "창 크기",
         ["cooldownPickerWidth"] = "창 크기", ["cooldownPickerHeight"] = "창 크기",
         ["historyPanelWidth"] = "창 크기", ["historyPanelHeight"] = "창 크기",
+        ["webBattlesWidth"] = "창 크기", ["webBattlesHeight"] = "창 크기",
         ["historyPanelX"] = "창 위치", ["historyPanelY"] = "창 위치",
         ["aetherPanelWidth"] = "창 크기", ["aetherPanelHeight"] = "창 크기",
         ["aetherPanelX"] = "창 위치", ["aetherPanelY"] = "창 위치",

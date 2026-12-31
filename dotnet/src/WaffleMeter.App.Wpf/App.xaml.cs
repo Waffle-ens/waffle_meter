@@ -1938,6 +1938,8 @@ public partial class App : Application
             }
         };
 
+        _historyPanel.WebRequested += () => ToggleWebBattles(services, overlay);
+
         // The 기록 header button toggles the panel.
         overlay.HistoryRequested += () =>
         {
@@ -3211,7 +3213,7 @@ public partial class App : Application
     {
         bool allow = _settings?.MultiMonitorMode ?? false;
         foreach (Window? w in new Window?[]
-                 { _overlayWindow, _splitBoss, _splitRows, _joinPanel, _historyPanel, _aetherPanel, _memoPanel, _skillFlyout, _cooldownFlyout, _detailWindow })
+                 { _overlayWindow, _splitBoss, _splitRows, _joinPanel, _historyPanel, _aetherPanel, _memoPanel, _skillFlyout, _cooldownFlyout, _detailWindow, _webBattles })
         {
             if (w != null)
             {
