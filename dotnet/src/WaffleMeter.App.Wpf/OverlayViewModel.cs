@@ -73,6 +73,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
         Theme = theme;
         _isLight = isLight ?? (() => false);
         _encounters = encounters ?? EncounterCatalog.Empty;
+        _motion = new MeterMotion(ApplyBossRatio);
         RebuildBrushes();
         // 핸들러를 필드에 붙잡아 둔다 — 설정창의 미리보기 VM 은 창을 열 때마다 새로 만들어지므로,
         // 떼어낼 수 없는 익명 구독이면 MeterColorTheme 이 죽은 VM 을 세션 내내 붙들고 리페인트한다.
@@ -105,7 +106,25 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
     /// 새로 생기는 미리보기 VM 이 쓴다 — 안 떼면 설정창을 열었다 닫을 때마다 죽은 VM 이 하나씩 쌓여
     /// 스킨을 한 번 바꿀 때마다 그 전부가 행을 다시 그린다.
     /// </summary>
-    public void Detach() => _theme.Changed -= _themeChanged;
+    public void Detach()
+    {
+        _theme.Changed -= _themeChanged;
+        _motion.Detach();
+    }
+
+    private readonly MeterMotion _motion;
+
+    /// <summary>행을 그리는 창이 화면에 보이는가(App 이 꽂는다). 숨은 창을 위해 프레임을 돌리지 않는다. 주입이 없으면 참.</summary>
+    public Func<bool>? MotionVisible { get; set; }
+
+    /// <summary>지금 움직이는 중인가(측정용).</summary>
+    public bool MotionRunning => _motion.Running;
+
+    private void ApplyBossRatio(double ratio)
+    {
+        TargetHpRatio = ratio;
+        TargetHpRest = 1.0 - ratio;
+    }
 
     /// <summary>
     /// Derives the per-row tier state FOR THE REPORT BEING RENDERED. Set once at startup.
@@ -879,6 +898,12 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
     public void Update(DpsReport report)
     {
         _lastReport = report;
+        _motion.Begin(
+            _settings.EffectiveMeterMotion && _settings.EffectiveRefreshIntervalMs >= MeterMotionTiming.MinRefreshIntervalMs
+                && _liveFeed && !_preview
+                && SystemParameters.ClientAreaAnimation && MotionVisible?.Invoke() != false,
+            (report.BattleStart, _settings.UseTotalDamage, _settings.UseEntireContribution, _settings.RowDpsMetricMode),
+            _settings.EffectiveRefreshIntervalMs);
         string? mobName = report.Target?.Mob.Name;
         bool hasTarget = !string.IsNullOrEmpty(mobName);
         // 난이도를 칩으로 그리려면 이름과 라벨이 갈려 있어야 한다 — DisplayName 은 괄호로 합쳐서 준다.
@@ -914,8 +939,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
         {
             double ratio = Math.Clamp((double)tgt.RemainHp / tgt.MaxHp, 0, 1);
             double pct = ratio * 100.0;
-            TargetHpRatio = ratio;
-            TargetHpRest = 1.0 - ratio;
+            _motion.Boss(tgt.Id, ratio);
             TargetHpText = FormatTargetHp(tgt.RemainHp, tgt.MaxHp, pct, _settings.TargetInfoDisplayMode);
             TargetHpPercentText = pct.ToString("F1", CultureInfo.InvariantCulture) + "%";
             TargetHpAmountText = FormatTargetHpAmount(tgt.RemainHp, tgt.MaxHp, _settings.TargetInfoDisplayMode);
@@ -931,8 +955,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
         }
         else
         {
-            TargetHpRatio = 0;
-            TargetHpRest = 1.0;
+            _motion.Boss(0, 0);
             TargetHpText = string.Empty;
             TargetHpPercentText = string.Empty;
             TargetHpAmountText = string.Empty;
@@ -1029,6 +1052,8 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
         int animatedNameRows = 0;
         RowTier selfRowTier = default;
 
+        string FormatRowValue(double v) => total ? MeterFormat.FormatAmount(v) : MeterFormat.FormatDps(v, _settings);
+
         for (int i = 0; i < display.Count; i++)
         {
             OverlayRowBuilder.Row e = display[i];
@@ -1109,6 +1134,10 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
                 }
             }
 
+            double rowValue = total ? e.Info.Amount : RowValue(e.Uid, e.Info);
+            double rowPercent = entire ? e.Info.EntireContribution : contribution;
+            string damageText = FormatRowValue(rowValue);
+            string percentText = MeterFormat.FormatPercent(rowPercent);
             var row = new RowViewModel(
                 Id: e.Uid,
                 Rank: e.Rank,
@@ -1118,10 +1147,8 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
                 ServerTagVisibility: serverTag.Length == 0 ? Visibility.Collapsed : Visibility.Visible,
                 PowerText: power > 0 ? MeterFormat.FormatPower(power) : string.Empty,
                 PowerVisible: power > 0 ? Visibility.Visible : Visibility.Collapsed,
-                DamageText: total
-                    ? MeterFormat.FormatAmount(e.Info.Amount)
-                    : MeterFormat.FormatDps(RowValue(e.Uid, e.Info), _settings),
-                PercentText: MeterFormat.FormatPercent(entire ? e.Info.EntireContribution : contribution),
+                DamageText: damageText,
+                PercentText: percentText,
                 BarRatio: barRatio,
                 BarRest: 1.0 - barRatio,
                 FillBrush: _theme.BarColorMode == "job"
@@ -1153,7 +1180,8 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
                     && _settings.NameFxMode == "animated"
                     && !_settings.LowSpecMode
                     && _settings.BarStyle == "fill",
-                IsDead: DeadResolver?.Invoke(e.Uid) ?? false);
+                IsDead: DeadResolver?.Invoke(e.Uid) ?? false,
+                Motion: _motion.Row(e.Uid, i, barRatio, rowValue, rowPercent, damageText, percentText, FormatRowValue));
 
             if (i < Rows.Count)
             {
@@ -1165,6 +1193,7 @@ public sealed class OverlayViewModel : INotifyPropertyChanged
             }
         }
 
+        _motion.End();
         for (int i = Rows.Count - 1; i >= display.Count; i--)
         {
             Rows.RemoveAt(i);
@@ -1520,7 +1549,10 @@ public sealed record RowViewModel(
     /// 뒤바뀐다(위 <c>NameFillBrush</c> 주석이 같은 이유를 적고 있다).</para>
     /// <para>판정은 데이터 계층이 fail-open 으로 한다 — 살아서 딜하는 사람을 회색으로 두는 쪽이
     /// 사망을 놓치는 쪽보다 나쁘다.</para></summary>
-    bool IsDead = false);
+    bool IsDead = false,
+    /// <summary>이 사람의 행에서 지금 보이는 게이지·숫자·자리. 템플릿은 이 값을 그리고, 위의 <see cref="BarRatio"/>·
+    /// <see cref="DamageText"/>·<see cref="PercentText"/> 는 집계가 준 값 그대로다(요약 카드가 쓴다).</summary>
+    RowMotion? Motion = null);
 
 // 레이아웃 기하는 행에 굽지 않는다. 구웠더니 설정에서 레이아웃을 바꿔도 다음 Update(report) 까지
 // 옛 기하가 남았고, 전투가 없으면 리포트가 안 와서 "대기 중" 화면의 행이 영영 안 바뀌었다.

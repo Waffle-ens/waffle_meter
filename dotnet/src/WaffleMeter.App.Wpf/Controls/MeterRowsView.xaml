@@ -341,7 +341,7 @@
                         <Border x:Name="PlayerRow" CornerRadius="{Binding DataContext.Layout.CardRadius, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Padding="{Binding DataContext.Layout.CardPadding, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                 Margin="{Binding DataContext.Layout.CardMargin, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Cursor="Hand" BorderThickness="{Binding DataContext.Layout.CardBorder, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                 ClipToBounds="True" MouseLeftButtonUp="OnRowClick" MinHeight="{Binding DataContext.Layout.RowMinHeight, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
-                                Typography.NumeralAlignment="Tabular">
+                                Typography.NumeralAlignment="Tabular" local:RowSlide.Offset="{Binding Motion.Offset}">
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Setter Property="Background" Value="{DynamicResource Skin.MeterTrack}"/>
@@ -641,10 +641,10 @@
                                                 <ColumnDefinition Width="39*"/>
                                             </Grid.ColumnDefinitions>
                                             <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right" Margin="4,0,0,0">
-                                                <TextBlock Text="{Binding DamageText}" Foreground="{Binding DamageBrush}" FontWeight="Bold"/>
+                                                <TextBlock Text="{Binding Motion.DamageText}" Foreground="{Binding DamageBrush}" FontWeight="Bold"/>
                                             </Viewbox>
                                             <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right" Margin="8,0,0,0">
-                                                <TextBlock Text="{Binding PercentText}" FontWeight="SemiBold">
+                                                <TextBlock Text="{Binding Motion.PercentText}" FontWeight="SemiBold">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Foreground" Value="{Binding PercentBrush}"/>
@@ -663,8 +663,8 @@
                                 </Grid>
                                 <Grid Grid.Row="1" Height="3" Margin="0,3,0,0" Visibility="{Binding BottomBarVisibility}">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="{Binding BarRatio, Converter={StaticResource RatioToStar}}"/>
-                                        <ColumnDefinition Width="{Binding BarRest, Converter={StaticResource RatioToStar}}"/>
+                                        <ColumnDefinition Width="{Binding Motion.BarRatio, Converter={StaticResource RatioToStar}}"/>
+                                        <ColumnDefinition Width="{Binding Motion.BarRest, Converter={StaticResource RatioToStar}}"/>
                                     </Grid.ColumnDefinitions>
                                     <Border Grid.Column="0" Background="{Binding GaugeBrush}" CornerRadius="1.5"/>
                                 </Grid>

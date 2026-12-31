@@ -153,6 +153,7 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _showPartyDps = ReadBool("showPartyDps", false);
         _lowSpecMode = ReadBool("lowSpecMode", false);
         _overlayRingInterpolation = ReadBool("overlayRingInterpolation", true);
+        _meterMotion = ReadBool("meterMotion", true);
         _showAetherStatus = ReadBool("showAetherStatus", true);
         _showLatencyIndicator = ReadBool("showLatencyIndicator", false);
         _vrrCompatMode = ReadBool("vrrCompatMode", true);
@@ -646,6 +647,13 @@ public sealed class MeterSettings : INotifyPropertyChanged
     /// <summary>링 보간을 실제로 돌릴지: 설정이 켜져 있고 저사양 모드가 아닐 때. 저사양 모드는 "게임 프레임을
     /// 우선한다"는 스위치라 프레임마다 도는 표시용 연출을 함께 내린다(이름·티어 연출과 같은 규칙).</summary>
     public bool EffectiveOverlayRingInterpolation => _overlayRingInterpolation && !_lowSpecMode;
+
+    private bool _meterMotion;
+    /// <summary>미터의 게이지·숫자·순위·보스 HP 를 갱신 사이에 이어서 움직인다. 저사양 모드에서는 저장된 값과 무관하게
+    /// 꺼진다(<see cref="EffectiveMeterMotion"/>).</summary>
+    public bool MeterMotion { get => _meterMotion; set => SetBool(ref _meterMotion, "meterMotion", value); }
+
+    public bool EffectiveMeterMotion => _meterMotion && !_lowSpecMode;
 
     /// <summary>The refresh interval actually applied: low-spec pins it to 500 ms (ignoring the slider);
     /// otherwise the slider value clamped to [100, 1000].</summary>

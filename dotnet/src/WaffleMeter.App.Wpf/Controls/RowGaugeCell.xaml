@@ -30,8 +30,8 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="{Binding BarRatio, Converter={StaticResource RatioToStar}}"/>
-            <ColumnDefinition Width="{Binding BarRest, Converter={StaticResource RatioToStar}}"/>
+            <ColumnDefinition Width="{Binding Motion.BarRatio, Converter={StaticResource RatioToStar}}"/>
+            <ColumnDefinition Width="{Binding Motion.BarRest, Converter={StaticResource RatioToStar}}"/>
         </Grid.ColumnDefinitions>
         <Grid Grid.Column="0" ClipToBounds="True" MinHeight="{Binding MinBandHeight, ElementName=Root}">
             <Border Background="{Binding GaugeBrush}" Opacity="{Binding GaugeOpacity}"
