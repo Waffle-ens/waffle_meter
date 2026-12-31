@@ -1433,6 +1433,10 @@ public sealed class DpsCalculator
         return BuildAttackUptimeLive(report, [uid]).GetValueOrDefault(uid);
     }
 
+    /// <summary><see cref="GetAttackUptime"/> 의 여러 사람 판. 보스 무적과 누적기를 사람 수만큼 다시 훑지 않는다.</summary>
+    public IReadOnlyDictionary<int, AttackUptime> GetAttackUptimes(DpsReport report, IReadOnlyCollection<int> uids) =>
+        report.AttackUptime ?? BuildAttackUptimeLive(report, uids);
+
     /// <summary>
     /// 라이브 누적기로 공격 가동률을 만든다. 보스가 아닌 전투·허수아비·시간이 이상한 전투는 빈 사전.
     /// <para>허수아비를 빼는 이유: 무적도 이동도 없는 표적이라 이 지표가 묻는 "보스 패턴 속에서 얼마나 붙어 있었나"가

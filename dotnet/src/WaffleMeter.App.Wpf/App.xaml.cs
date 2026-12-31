@@ -39,7 +39,6 @@ public partial class App : Application
     private DpsReport? _lastReport;
     private DetailWindow? _detailWindow;
     private DetailsViewModel? _detailViewModel;
-    private int _detailUid;
     private SplitBossWindow? _splitBoss;
     private SplitRowsWindow? _splitRows;
 
@@ -1541,13 +1540,19 @@ public partial class App : Application
             return;
         }
 
-        if (_detailWindow != null && _detailUid == uid)
+        if (_detailWindow != null && _detailViewModel is { } open)
         {
-            _detailWindow.Close(); // re-click same row -> close (toggle)
+            if (open.Uid == uid)
+            {
+                _detailWindow.Close(); // re-click same row -> close (toggle)
+            }
+            else
+            {
+                open.SelectMember(uid, source); // 창을 새로 만들지 않는다 — 보던 탭과 스크롤이 남는다
+            }
+
             return;
         }
-
-        _detailWindow?.Close();
 
         string name = source.Contributors.FirstOrDefault(c => c.Id == uid)?.Nickname ?? uid.ToString();
 
@@ -1555,14 +1560,14 @@ public partial class App : Application
         // 갈라져(기록 재생에서 주간 던전 등급을 빼는 결정, 시련 어픽스 게이트) 미터와 다른 숫자를 낼 수 있다.
         // 게이트는 마스터 두 개만 본다 — tier.showOthers 는 "미터 행", tier.showSelfChip 은 "미터 아래
         // 전투 시간 옆"을 문구가 명시적으로 지목하므로 상세창에 재사용하면 두 설명이 거짓이 된다.
-        Func<DpsReport, TierDetailLine> tierLineOf = rep =>
+        Func<DpsReport, int, TierDetailLine> tierLineOf = (rep, viewed) =>
         {
             if (_settings is not { TierShow: true } s || string.Equals(s.TierEffects, "off", StringComparison.Ordinal))
             {
                 return TierDetailLine.None;
             }
 
-            if (meterVm.TierResolver is not { } resolve || !resolve(rep).TryGetValue(uid, out RowTier row))
+            if (meterVm.TierResolver is not { } resolve || !resolve(rep).TryGetValue(viewed, out RowTier row))
             {
                 return TierDetailLine.None; // 전투력 미확보·미지원 보스 등 — 애초에 모집단 밖이다
             }
@@ -1573,9 +1578,12 @@ public partial class App : Application
 
         _detailViewModel = new DetailsViewModel(
             source, uid, services.Calculator, name, _theme!, _settings!.FontFamily, tierLineOf: tierLineOf,
-            settings: _settings);
-        _detailUid = uid;
-        _detailWindow = new DetailWindow { DataContext = _detailViewModel };
+            settings: _settings, shownPlayers: () => meterVm.ShownPlayers, lightSkin: _skin?.IsLight ?? false);
+        _detailWindow = new DetailWindow
+        {
+            DataContext = _detailViewModel,
+            MayTakeFocus = () => _controller?.GameHasFocus == false,
+        };
         _detailWindow.Closed += (s, _) =>
         {
             if (s is IReassertableOverlay overlay)
@@ -1585,7 +1593,6 @@ public partial class App : Application
 
             _detailWindow = null;
             _detailViewModel = null;
-            _detailUid = 0;
         };
         LoadWindowSize(services.Props, "detailWidth", "detailHeight", _detailWindow);
         // 분리모드에선 owner(본체)가 투명하게 내려가 있다 — 그 자리를 기준으로 잡으면 사용자가 보지도 못한

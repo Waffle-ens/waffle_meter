@@ -74,7 +74,7 @@ public sealed class MeterSettings : INotifyPropertyChanged
         nameof(_tierEffects),
         nameof(_ttsVoice), nameof(_weeklyContentClears), nameof(_abyssCorridors), nameof(_abyssArtifacts),
         nameof(_memoTextColor), nameof(_currencies), nameof(_accountGroups), nameof(_accountObservations),
-        nameof(_attackDirection), nameof(_entryTickets))]
+        nameof(_attackDirection), nameof(_entryTickets), nameof(_detailGraphMode))]
     public void Reload()
     {
         _displayMode = ReadEnum("displayMode", "dps_percent", DisplayModes);
@@ -169,6 +169,8 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _showOtherPlayerBuffs = ReadBool("buffUi.showOther", true);
         _detailShowPartyBuffs = ReadBool("detail.showPartyBuffs", false);
         _detailTimelineCooldownOnly = ReadBool("detail.timelineCooldownOnly", false);
+        _detailGraphMode = ReadEnum("detail.graphMode", "recent", DetailGraphModes);
+        _detailGraphOverlay = ReadBool("detail.graphOverlay", true);
         _buffUiHidden = ReadString("buffUi.hidden", "");
         _buffUiObserved = ReadString("buffUi.observed", "");
         _buffUiVoice = ReadString("buffUi.voice", "");
@@ -847,6 +849,24 @@ public sealed class MeterSettings : INotifyPropertyChanged
     {
         get => _detailTimelineCooldownOnly;
         set => SetBool(ref _detailTimelineCooldownOnly, "detail.timelineCooldownOnly", value);
+    }
+
+    private static readonly string[] DetailGraphModes = { "recent", "cumulative", "bucket" };
+
+    private string _detailGraphMode;
+    /// <summary>전투 상세 › DPS 그래프의 곡선: recent(최근 10초) / cumulative(누적 평균) / bucket(3초 평균).</summary>
+    public string DetailGraphMode
+    {
+        get => _detailGraphMode;
+        set => SetProp(ref _detailGraphMode, "detail.graphMode", value);
+    }
+
+    private bool _detailGraphOverlay;
+    /// <summary>전투 상세 › DPS 그래프에 파티원 곡선을 함께 그릴지. 끄면 보고 있는 사람만 그린다.</summary>
+    public bool DetailGraphOverlay
+    {
+        get => _detailGraphOverlay;
+        set => SetBool(ref _detailGraphOverlay, "detail.graphOverlay", value);
     }
 
     private string _buffUiHidden;

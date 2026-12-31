@@ -82,6 +82,12 @@ internal static class Program
             return;
         }
 
+        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "detail")
+        {
+            DetailPreview.Run(skins, outDir, theme, SampleMeterReport(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+            return;
+        }
+
         // ⚠️ `now` 보다 앞에 둔다. 파티 신청 샘플은 `now` 기준 20초 뒤 만료라, 그 사이에 캡처를 끼우면 Light 차례의
         // join_tier 캡처가 죽는다(이 캡처들이 없어도 3번 중 2번 재현되는 기존 결함이다).
         CaptureRecognitionWait(skins, settings, theme, outDir);
