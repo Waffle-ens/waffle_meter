@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Threading;
+using WaffleMeter.App.Core;
 
 namespace WaffleMeter.App.Wpf;
 
@@ -11,12 +12,25 @@ public partial class SettingsWindow : Window
 {
     private readonly SettingsViewModel _viewModel;
     private readonly DispatcherTimer _statusTimer;
+    private string? _shownNav; // 지금 화면에 그려져 있는 탭 — SelectionChanged 때 스크롤 위치의 주인을 가린다
+    private bool _reverting;
 
-    public SettingsWindow(SettingsViewModel viewModel)
+    /// <summary>마지막에 보던 탭과 탭별 스크롤 위치. 닫힌 뒤 App 이 저장한다.</summary>
+    public SettingsViewState ViewState { get; }
+
+    public SettingsWindow(SettingsViewModel viewModel, SettingsViewState? viewState = null)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        ViewState = viewState ?? new SettingsViewState();
+        if (ViewState.Tab is { } lastTab)
+        {
+            viewModel.SelectedNav = lastTab; // 없어진 탭 이름은 세터가 흡수한다
+        }
+
         DataContext = viewModel;
+        // 첫 배치가 끝나야 내용 높이가 있다. 그 전에 옮기면 0 으로 잘린다.
+        Loaded += (_, _) => ShowNav(_viewModel.SelectedNav);
         DarkTitleBar.Apply(this);
 
         // Poll character-detection + upload status while open (React SettingsPanel 2.5s poll).
@@ -89,27 +103,74 @@ public partial class SettingsWindow : Window
             $"  keys  : {string.Join(", ", SettingsViewModel.NavKeys)}");
     }
 
-    // Reset the scroll to the top when switching category — the content is one shared ScrollViewer, so a
-    // long section left it scrolled down and a shorter one would otherwise open into blank space.
+    // 스크롤 상자 하나를 모든 탭이 같이 쓴다. 탭을 바꾸면 그 탭에서 보던 자리로 옮긴다 — 안 옮기면 긴 탭에서
+    // 내려 둔 위치가 짧은 탭에 남아 빈 화면이 열린다.
     private void OnNavChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-        => ContentScroll?.ScrollToTop();
-
-    private void OnSave(object sender, RoutedEventArgs e)
     {
-        _viewModel.Commit(); // commit buffered hotkeys; other settings already applied live
-        Close();
+        if (IsLoaded)
+        {
+            ShowNav(_viewModel.SelectedNav);
+        }
     }
 
-    private void OnCancel(object sender, RoutedEventArgs e)
+    private void ShowNav(string nav)
+    {
+        if (nav == _shownNav)
+        {
+            return;
+        }
+
+        RememberScroll();
+        _shownNav = nav;
+        if (NavRail.SelectedItem is { } item)
+        {
+            NavRail.ScrollIntoView(item); // 아래쪽 탭으로 열리면 왼쪽 목록에서 안 보인다
+        }
+
+        ContentScroll.UpdateLayout(); // 새 탭의 높이로 먼저 배치해야 그 높이 안에서 잘린다
+        ContentScroll.ScrollToVerticalOffset(ViewState.OffsetOf(nav));
+        ContentScroll.UpdateLayout();
+    }
+
+    private void RememberScroll()
+    {
+        if (_shownNav is { } shown)
+        {
+            ViewState.Tab = shown;
+            ViewState.SetOffset(shown, ContentScroll.VerticalOffset);
+        }
+    }
+
+    // 버튼·✕·⚙ 다시 누르기가 전부 이 길로 온다. 설정은 이미 적용돼 있고 단축키만 여기서 확정된다.
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel)
+        {
+            return;
+        }
+
+        RememberScroll();
+        ViewState.Tab = _viewModel.SelectedNav;
+        if (!_reverting)
+        {
+            _viewModel.Commit();
+        }
+    }
+
+    private void OnClose(object sender, RoutedEventArgs e) => Close();
+
+    private void OnRevertAndClose(object sender, RoutedEventArgs e)
     {
         _viewModel.Revert();
+        _reverting = true;
         Close();
     }
 
     private void OnSaveServer(object sender, RoutedEventArgs e) => _viewModel.SaveServer();
 
     // ✕ next to a hotkey box → unassign that hotkey (Tag points at the box). The box's two-way Combo
-    // binding propagates the null to the view model's pending combo; committed on Save like a rebind.
+    // binding propagates the null to the view model's pending combo; committed on close like a rebind.
     private void OnClearHotkey(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).Tag is HotkeyCaptureBox box)
@@ -120,7 +181,14 @@ public partial class SettingsWindow : Window
 
     private void OnResetTheme(object sender, RoutedEventArgs e) => _viewModel.ResetTheme();
 
-    private void OnResetDefaults(object sender, RoutedEventArgs e) => _viewModel.ResetDefaults();
+    private void OnResetDefaults(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ResetDisplayDialog(_viewModel.DisplayResetLabels()) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            _viewModel.ResetDefaults();
+        }
+    }
 
     private void OnToggleLogging(object sender, RoutedEventArgs e) => _viewModel.ToggleLogging();
 

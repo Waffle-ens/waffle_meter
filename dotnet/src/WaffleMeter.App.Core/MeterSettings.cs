@@ -35,7 +35,14 @@ public sealed class MeterSettings : INotifyPropertyChanged
     /// <summary>Same three-step shape as <see cref="TierEffectModes"/>, so the two decorations read alike.</summary>
     private static readonly string[] NameFxModes = { "off", "static", "animated" };
 
+    /// <summary>기본 글꼴의 내부 패밀리 이름. 설정 파일에 들어가는 값이다.</summary>
+    public const string DefaultFontFamily = "NEXON Lv2 Gothic Medium";
+
     private readonly PropertyHandler _props;
+
+    /// <summary>키마다 <see cref="Reload"/> 가 실제로 쓰는 기본값(저장 표기). 따로 적은 표가 아니라 읽기 도우미가
+    /// 읽으면서 적어 둔 것이라, 모델의 기본값과 어긋날 수 없다.</summary>
+    private readonly Dictionary<string, string> _defaults = new(StringComparer.Ordinal);
 
     public MeterSettings(PropertyHandler props)
     {
@@ -79,7 +86,7 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _nameDisplay = ReadEnum("nameDisplay", "all", NameDisplays);
         _overlayTheme = ReadEnum("overlayTheme", "dark", Themes);
         _closeAction = ReadEnum("closeAction", "ask", CloseActions);
-        _fontFamily = _props.GetProperty("fontFamily") ?? "NEXON Lv2 Gothic Medium";
+        _fontFamily = ReadString("fontFamily", DefaultFontFamily);
         _rowHeight = ReadInt("rowHeight", 36);
         _bossSlotScalePercent = ReadInt("bossSlotScale", MeterLayout.BossScaleDefault);
         _meterOpacity = ReadDouble("meterOpacity", 0.4);
@@ -144,7 +151,7 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _meterScalePercent = ReadInt("meterScalePercent", MeterScalePolicy.ScaleDefault);
         _showBuffUi = ReadBool("buffUi.show", false);
         _buffUiIconSize = ReadInt("buffUi.iconSize", 40);
-        _buffUiTextColor = _props.GetProperty("buffUi.textColor") ?? "#FFFFFF";
+        _buffUiTextColor = ReadString("buffUi.textColor", "#FFFFFF");
         _buffUiTransparent = ReadBool("buffUi.transparent", true);
         _buffTtsOnStart = ReadBool("buffUi.ttsOnStart", false);
         _buffTtsOnEnd = ReadBool("buffUi.ttsOnEnd", false);
@@ -155,44 +162,44 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _showOtherPlayerBuffs = ReadBool("buffUi.showOther", true);
         _detailShowPartyBuffs = ReadBool("detail.showPartyBuffs", false);
         _detailTimelineCooldownOnly = ReadBool("detail.timelineCooldownOnly", false);
-        _buffUiHidden = _props.GetProperty("buffUi.hidden") ?? "";
-        _buffUiObserved = _props.GetProperty("buffUi.observed") ?? "";
-        _buffUiVoice = _props.GetProperty("buffUi.voice") ?? "";
-        _buffUiSortMode = _props.GetProperty("buffUi.sortMode") ?? BuffOverlayOrder.Applied;
-        _buffUiPinned = _props.GetProperty("buffUi.pinned") ?? "";
+        _buffUiHidden = ReadString("buffUi.hidden", "");
+        _buffUiObserved = ReadString("buffUi.observed", "");
+        _buffUiVoice = ReadString("buffUi.voice", "");
+        _buffUiSortMode = ReadString("buffUi.sortMode", BuffOverlayOrder.Applied);
+        _buffUiPinned = ReadString("buffUi.pinned", "");
         _buffUiDefaultsApplied = ReadBool("buffUi.defaultsApplied", false);
         _buffUiDefaultsVersion = ReadInt("buffUi.defaultsVersion", 0);
-        _buffUiPresets = _props.GetProperty("buffUi.presets") ?? "";
+        _buffUiPresets = ReadString("buffUi.presets", "");
         _showCooldownUi = ReadBool("cooldownUi.show", false);
         _cooldownUiIconSize = ReadInt("cooldownUi.iconSize", 40);
-        _cooldownUiTextColor = _props.GetProperty("cooldownUi.textColor") ?? "#FFFFFF";
+        _cooldownUiTextColor = ReadString("cooldownUi.textColor", "#FFFFFF");
         _cooldownUiTransparent = ReadBool("cooldownUi.transparent", true);
         _cooldownUiPerRow = ReadInt("cooldownUi.perRow", 8);
-        _cooldownUiPresets = _props.GetProperty("cooldownUi.presets") ?? "";
-        _cooldownUiOrder = _props.GetProperty("cooldownUi.order") ?? "";
+        _cooldownUiPresets = ReadString("cooldownUi.presets", "");
+        _cooldownUiOrder = ReadString("cooldownUi.order", "");
         _showMemo = ReadBool("memo.show", false);
         _memoKeepWhenMeterHidden = ReadBool("memo.keepWhenMeterHidden", false);
         _memoOpacity = ReadDouble("memo.opacity", MemoOpacityDefault);
-        _memoTextColor = _props.GetProperty("memo.textColor") ?? "#FFFFFF";
+        _memoTextColor = ReadString("memo.textColor", "#FFFFFF");
         _memoLocked = ReadBool("memo.locked", false);
         _invulnEdge = ReadBool("assist.invulnEdge", false);
         _invulnEdgeSalvation = ReadBool("assist.invulnEdge.salvation", true);
         _invulnEdgeBarrier = ReadBool("assist.invulnEdge.barrier", true);
         _invulnEdgeTenacity = ReadBool("assist.invulnEdge.tenacity", true);
-        _attackDirection = _props.GetProperty("assist.attackDirection") ?? AttackDirectionPolicy.OffKey;
-        _aetherLastValue = _props.GetProperty("aether.lastValue") ?? "";
-        _aetherPerCharacter = _props.GetProperty("aether.perCharacter") ?? "";
-        _aetherCharacterNames = _props.GetProperty("aether.characterNames") ?? "";
-        _weeklyContentClears = _props.GetProperty("content.weeklyClears") ?? "";
-        _abyssCorridors = _props.GetProperty("content.abyssCorridors") ?? "";
-        _entryTickets = _props.GetProperty("content.entryTickets") ?? "";
-        _abyssArtifacts = _props.GetProperty("content.abyssArtifacts") ?? "";
-        _currencies = _props.GetProperty("content.currencies") ?? "";
-        _accountGroups = _props.GetProperty("content.accountGroups") ?? "";
-        _accountObservations = _props.GetProperty("content.accountObservations") ?? "";
+        _attackDirection = ReadString("assist.attackDirection", AttackDirectionPolicy.OffKey);
+        _aetherLastValue = ReadString("aether.lastValue", "");
+        _aetherPerCharacter = ReadString("aether.perCharacter", "");
+        _aetherCharacterNames = ReadString("aether.characterNames", "");
+        _weeklyContentClears = ReadString("content.weeklyClears", "");
+        _abyssCorridors = ReadString("content.abyssCorridors", "");
+        _entryTickets = ReadString("content.entryTickets", "");
+        _abyssArtifacts = ReadString("content.abyssArtifacts", "");
+        _currencies = ReadString("content.currencies", "");
+        _accountGroups = ReadString("content.accountGroups", "");
+        _accountObservations = ReadString("content.accountObservations", "");
         _dummyTestMode = ReadBool("dummy.testMode", false);
         _dummyDurationSec = ReadInt("dummy.durationSeconds", 60);
-        _patchNotesLastShownVersion = _props.GetProperty("patchNotes.lastShownVersion") ?? "";
+        _patchNotesLastShownVersion = ReadString("patchNotes.lastShownVersion", "");
         OnPropertyChanged(string.Empty);
     }
 
@@ -1020,24 +1027,43 @@ public sealed class MeterSettings : INotifyPropertyChanged
         };
     public bool UseEntireContribution => _contributionMode == "entireContribution";
 
+    /// <summary>이 모델이 소유한 키의 기본값을 저장 표기로. 다른 클래스가 소유한 키는 null —
+    /// 그쪽까지 합친 답은 <see cref="SettingsDefaults"/> 가 준다.</summary>
+    public string? DefaultOf(string key) => _defaults.GetValueOrDefault(key);
+
+    private string ReadString(string key, string fallback)
+    {
+        _defaults[key] = fallback;
+        return _props.GetProperty(key) ?? fallback;
+    }
+
     private string ReadEnum(string key, string fallback, string[] allowed)
     {
+        _defaults[key] = fallback;
         string? v = _props.GetProperty(key);
         return v != null && Array.IndexOf(allowed, v) >= 0 ? v : fallback;
     }
 
-    private bool ReadBool(string key, bool fallback) => _props.GetProperty(key) switch
+    private bool ReadBool(string key, bool fallback)
     {
-        "true" => true,
-        "false" => false,
-        _ => fallback,
-    };
+        _defaults[key] = fallback ? "true" : "false";
+        return _props.GetProperty(key) switch
+        {
+            "true" => true,
+            "false" => false,
+            _ => fallback,
+        };
+    }
 
-    private int ReadInt(string key, int fallback) =>
-        int.TryParse(_props.GetProperty(key), NumberStyles.Integer, Inv, out int v) ? v : fallback;
+    private int ReadInt(string key, int fallback)
+    {
+        _defaults[key] = fallback.ToString(Inv);
+        return int.TryParse(_props.GetProperty(key), NumberStyles.Integer, Inv, out int v) ? v : fallback;
+    }
 
     private double ReadDouble(string key, double fallback)
     {
+        _defaults[key] = fallback.ToString(Inv);
         string? raw = _props.GetProperty(key);
         return !string.IsNullOrEmpty(raw) && double.TryParse(raw, NumberStyles.Float, Inv, out double v) ? v : fallback;
     }

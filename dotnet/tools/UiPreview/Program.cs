@@ -53,6 +53,12 @@ internal static class Program
             s => s,
             s => new ResourceDictionary { Source = new Uri($"pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.{s}.xaml") });
 
+        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "settings")
+        {
+            VerifySettingsTabs(skins, outDir);
+            return;
+        }
+
         // 설정 › 업데이트: 업데이트 내역 창(버전별 접기)과 확인 결과 줄. 전체 하네스를 돌리지 않고 이것만 본다.
         if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "updates")
         {
@@ -877,7 +883,12 @@ internal static class Program
         var controller = new OverlayController(new OverlayWindow(), props);
         var hotkeys = new HotkeyHandler(props);
         var presets = new BuffPresetManager(settings, _ => { }, _ => { });
-        var vm = new SettingsViewModel(services, settings, theme, skin, controller, hotkeys, presets, new GameOptimizerService());
+        // 되돌리기·초기화는 실제 앱과 같이 applier 를 탄다.
+        SettingsBundleApplier NewApplier() => new(services, settings, theme, skin, controller, hotkeys, presets, new SkillVisibility(props))
+        {
+            RefreshIntervalChanged = () => { },
+        };
+        var vm = new SettingsViewModel(services, settings, theme, skin, controller, hotkeys, presets, new GameOptimizerService()) { BundleApplier = NewApplier() };
 
         int pass = 0, fail = 0;
         void Check(string name, bool ok)
@@ -1465,7 +1476,16 @@ internal static class Program
         // gaugeId 를 받아 주고 새 id 두 개를 알아야 실제로 저장된다 — 그 전까지 이 목록은 골라도
         // 거절당한다(SubmitChoice 는 서버 응답만 신뢰한다).
         VerifySplitRowsChrome(settings, theme, Check);
-        VerifyRecognitionWait(settings, theme, Check);
+        // 이 검사가 던지면 뒤의 검사가 전부 안 돈다 — 실패 한 줄로 남기고 계속 간다.
+        try
+        {
+            VerifyRecognitionWait(settings, theme, Check);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Check("인식 전 화면 검사가 끝까지 돈다 — " + ex.Message, false);
+        }
+
         VerifyGaugeFx(settings, offVm, Check);
 
         Check("게이지도 계열별로 갈린다",
@@ -1478,67 +1498,62 @@ internal static class Program
         Check("닉네임 선택지에 게이지가 섞이지 않는다",
             NameFxPalette.ChoicesFor("both").All(e => !e.IsGauge));
 
-        // Cancel 취소 계약. 여기 있는 setter 는 전부 즉시 파일에 쓰므로, Snapshot 에서 빠진 토글은
-        // "저장 안 됨"이 아니라 "저장됐고 되돌릴 수 없음"이 된다.
-        settings.TierShow = true; settings.TierEffects = "static"; settings.TierShowOthers = true;
-        settings.TierShowSelfChip = true; settings.NameFxMode = "animated"; settings.ShowAetherStatus = true;
-
-        // 창이 열릴 때 스냅샷을 뜬다 — 그 순간을 그대로 재현하려면 뷰모델을 새로 만드는 수밖에 없다.
-        var cancelVm = new SettingsViewModel(services, settings, theme, skin, controller, hotkeys, presets, new GameOptimizerService());
-
-        settings.TierShow = false; settings.TierEffects = "off"; settings.TierShowOthers = false;
-        settings.TierShowSelfChip = false; settings.NameFxMode = "off"; settings.ShowAetherStatus = false;
-        cancelVm.Revert();
-        Check("취소가 티어 장식 4키를 되돌린다",
-            settings.TierShow && settings.TierEffects == "static" && settings.TierShowOthers && settings.TierShowSelfChip);
-        Check("취소가 닉네임 효과·오드 표시도 되돌린다", settings.NameFxMode == "animated" && settings.ShowAetherStatus);
-
-        // 🔑 손으로 적은 위 목록은 **새 토글이 생길 때 같이 안 늘어난다** — SplitUiMode 가 정확히 그렇게
-        // 빠졌다(켜 보고 취소하면 분리모드가 켜진 채 영구 저장됐다). 그래서 Snapshot record 를 반사로 읽어
-        // 같은 이름의 bool 설정을 전부 뒤집었다 되돌려 본다. 항목을 record 에는 넣고 Apply 에는 안 넣는
-        // 어긋남까지 여기서 잡힌다(그 조합은 컴파일도 통과한다).
-        var snapType = typeof(SettingsViewModel).GetNestedType("Snapshot", BindingFlags.NonPublic);
-        if (snapType is null)
+        // 되돌리기 계약: 창을 연 순간으로 전부 돌아간다. 손으로 적은 목록은 새 설정이 생길 때 같이 안
+        // 늘어나므로, MeterSettings 의 켜고 끄는 설정을 반사로 전부 뒤집었다가 되돌려 본다.
+        settings.TierEffects = "static"; settings.NameFxMode = "animated";
+        settings.MeterLayoutId = "battlefield"; settings.RowHeight = 36;
+        skin.Apply("dark");
+        theme.UserBarFrom = "#112233";
+        var bools = typeof(MeterSettings).GetProperties()
+            .Where(mp => mp is { CanRead: true, CanWrite: true } && mp.PropertyType == typeof(bool)
+                && mp.Name != nameof(MeterSettings.BuffUiDefaultsApplied))
+            .ToArray();
+        var before = bools.ToDictionary(mp => mp.Name, mp => (bool)mp.GetValue(settings)!);
+        var revertVm = new SettingsViewModel(services, settings, theme, skin, controller, hotkeys, presets, new GameOptimizerService()) { BundleApplier = NewApplier() };
+        foreach (var mp in bools)
         {
-            Check("Snapshot record 를 찾았다", false);
-        }
-        else
-        {
-            var bools = snapType.GetProperties()
-                .Select(sp => typeof(MeterSettings).GetProperty(sp.Name))
-                .Where(mp => mp is { CanRead: true, CanWrite: true } && mp.PropertyType == typeof(bool))
-                .ToArray();
-            Check($"Snapshot 의 bool 설정을 찾았다 ({bools.Length}개)", bools.Length >= 8);
-
-            var before = bools.ToDictionary(mp => mp!.Name, mp => (bool)mp!.GetValue(settings)!);
-            var roundTripVm = new SettingsViewModel(services, settings, theme, skin, controller, hotkeys, presets, new GameOptimizerService());
-            foreach (var mp in bools)
-            {
-                mp!.SetValue(settings, !before[mp.Name]); // 세터가 곧바로 파일에 쓴다 = 되돌릴 게 생긴다
-            }
-
-            roundTripVm.Revert();
-            string[] notRestored = bools
-                .Where(mp => (bool)mp!.GetValue(settings)! != before[mp.Name])
-                .Select(mp => mp!.Name)
-                .ToArray();
-            Check($"취소가 Snapshot 의 bool 설정을 전부 되돌린다{(notRestored.Length > 0 ? " — 빠진 것: " + string.Join(", ", notRestored) : "")}",
-                notRestored.Length == 0);
-            Check("SplitUiMode 가 그 목록에 들어 있다", bools.Any(mp => mp!.Name == "SplitUiMode"));
-            roundTripVm.Detach();
+            mp.SetValue(settings, !before[mp.Name]); // 세터가 곧바로 파일에 쓴다 = 되돌릴 게 생긴다
         }
 
-        // 레이아웃은 bool 이 아니라 위 반사 검사에 안 걸린다 — 행 높이까지 함께 옮기므로 따로 확인한다.
-        // ⚠️ 행 높이도 같이 세워 둬야 한다. 스냅샷은 "창이 열린 순간"을 뜨는 것이지 배포 기본값이 아니라서,
-        // 앞선 검사들이 남긴 값(실제로 60이었다)을 그대로 되돌리는 게 정상 동작이다.
-        settings.MeterLayoutId = "battlefield";
-        settings.RowHeight = 36;
-        var layoutCancelVm = new SettingsViewModel(services, settings, theme, skin, controller, hotkeys, presets, new GameOptimizerService());
-        layoutCancelVm.MeterLayoutId = "stage";
-        layoutCancelVm.Revert();
-        Check($"취소가 레이아웃과 그 행 높이를 함께 되돌린다 (layout={settings.MeterLayoutId}, row={settings.RowHeight})",
+        bool autoHideBefore = controller.IsAutoHide;
+        revertVm.IsAutoHide = !autoHideBefore;
+        revertVm.MeterLayoutId = "stage";
+        revertVm.Skin = "light";
+        theme.UserBarFrom = "#445566";
+        settings.TierEffects = "off"; settings.NameFxMode = "off";
+        revertVm.PendingMemoLock = new HotkeyCombo(2, 0x4C);
+        revertVm.Revert();
+        string[] notRestored = bools.Where(mp => (bool)mp.GetValue(settings)! != before[mp.Name]).Select(mp => mp.Name).ToArray();
+        Check($"되돌리기가 켜고 끄는 설정 {bools.Length}개를 전부 되돌린다{(notRestored.Length > 0 ? " — 빠진 것: " + string.Join(", ", notRestored) : "")}",
+            bools.Length >= 40 && notRestored.Length == 0);
+        Check("되돌리기가 창 동작(컨트롤러 소유)도 되돌린다", controller.IsAutoHide == autoHideBefore && controller.TaskbarMode == settings.TaskbarMode);
+        Check($"되돌리기가 레이아웃과 그 행 높이를 함께 되돌린다 (layout={settings.MeterLayoutId}, row={settings.RowHeight})",
             settings.MeterLayoutId == "battlefield" && settings.RowHeight == 36);
-        layoutCancelVm.Detach();
+        Check("되돌리기가 스킨·색상·효과를 되돌린다", skin.Current == "dark" && theme.UserBarFrom == "#112233"
+            && settings.TierEffects == "static" && settings.NameFxMode == "animated");
+        Check("되돌리기가 편집 중이던 단축키를 버린다", revertVm.PendingMemoLock == hotkeys.MemoLock);
+        revertVm.Detach();
+
+        // 미터를 끌어 정한 크기는 설정 창 밖에서 확정한 조작이라 되돌리지 않는다.
+        settings.MeterScalePercent = 100;
+        var scaleVm = new SettingsViewModel(services, settings, theme, skin, controller, hotkeys, presets, new GameOptimizerService()) { BundleApplier = NewApplier() };
+        settings.MeterScalePercent = 115;
+        scaleVm.RebaseMeterScale();
+        settings.ShowServerTag = !settings.ShowServerTag;
+        scaleVm.Revert();
+        Check("되돌리기가 끌어서 정한 미터 크기는 남긴다", settings.MeterScalePercent == 115);
+        scaleVm.Detach();
+
+        // 창이 어떻게 닫히든 단축키는 확정되고, '되돌리고 닫기'만 버린다.
+        var closeVm = new SettingsViewModel(services, settings, theme, skin, controller, hotkeys, presets, new GameOptimizerService()) { BundleApplier = NewApplier() };
+        var closing = new SettingsWindow(closeVm) { Left = -10000, Top = -10000 };
+        closing.Resources.MergedDictionaries.Insert(0, new ResourceDictionary { Source = new Uri("pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.Dark.xaml") });
+        closing.Show();
+        closeVm.PendingMemoLock = new HotkeyCombo(2, 0x4C);
+        closing.Close(); // ✕ 와 같은 길
+        Check("✕ 로 닫아도 바꾼 단축키가 확정된다", hotkeys.MemoLock is { VkCode: 0x4C });
+        closeVm.Detach();
+        hotkeys.SetMemoLock(null);
 
         // 재시드(가져오기·취소)는 중복 정리를 타면 안 된다. 파일에 이미 같은 조합이 두 칸 들어 있는
         // 상태 — 중복 정리가 생기기 전 빌드에서 만들어질 수 있다 — 에서 재시드가 그걸 '정리'하면,
@@ -1547,7 +1562,7 @@ internal static class Program
         props.SetProperty("hotkey", "modifiers=2,vkCode=82");        // Ctrl+R
         props.SetProperty("splitUiHotkey", "modifiers=2,vkCode=82"); // 같은 조합이 두 칸에
         hotkeys.Reload();
-        var reseedVm = new SettingsViewModel(services, settings, theme, skin, controller, hotkeys, presets, new GameOptimizerService());
+        var reseedVm = new SettingsViewModel(services, settings, theme, skin, controller, hotkeys, presets, new GameOptimizerService()) { BundleApplier = NewApplier() };
         reseedVm.Revert();
         Check("재시드는 파일에 있던 중복을 지우지 않는다",
             reseedVm.PendingReset is { VkCode: 0x52 } && reseedVm.PendingSplitUi is { VkCode: 0x52 });
@@ -1555,7 +1570,12 @@ internal static class Program
         props.SetProperty("splitUiHotkey", "none");
         hotkeys.Reload();
 
+        settings.DisplayMode = "amount_percent";
+        settings.ShowServerTag = false; // 초기화 범위 밖
+        Check("초기화 확인 창이 바뀔 항목을 이름으로 보여 준다", vm.DisplayResetLabels().Contains("표시 형식"));
         vm.ResetDefaults();
+        Check("초기화 뒤에는 바뀔 항목이 없다", vm.DisplayResetLabels().Count == 0);
+        Check("초기화가 범위 밖 설정을 건드리지 않는다", !settings.ShowServerTag);
         Check("ResetDefaults", settings.DisplayMode == "dps_percent" && settings.RowHeight == 36
             && settings.BossSlotScalePercent == 100 && skin.Current == "dark");
 
@@ -1622,6 +1642,54 @@ internal static class Program
         {
             Console.WriteLine($"  [{(ok ? "ok  " : "FAIL")}] {name}");
             if (ok) { pass++; } else { fail++; }
+        }
+
+        // 탭·스크롤 기억: 탭마다 보던 자리로 돌아오고, 창을 새로 열어도 이어진다.
+        {
+            var state = new SettingsViewState();
+            SettingsWindow Open()
+            {
+                var w = new SettingsWindow(vm, state) { Left = -10000, Top = -10000 };
+                w.Resources.MergedDictionaries.Insert(0, skins["Dark"]);
+                w.Show();
+                Drain(w.Dispatcher);
+                return w;
+            }
+
+            vm.SelectedNav = "display";
+            SettingsWindow first = Open();
+            var s1 = (ScrollViewer)first.FindName("ContentScroll");
+            s1.ScrollToVerticalOffset(700);
+            Drain(first.Dispatcher);
+            double kept = s1.VerticalOffset;
+            vm.SelectedNav = "gameopt"; // 짧은 탭
+            Drain(first.Dispatcher);
+            Check($"긴 탭에서 짧은 탭으로 가면 맨 위에서 열린다 (offset {s1.VerticalOffset:0})", s1.VerticalOffset == 0);
+            vm.SelectedNav = "display";
+            Drain(first.Dispatcher);
+            Check($"돌아온 탭이 보던 자리다 ({kept:0} → {s1.VerticalOffset:0})", kept > 100 && Math.Abs(s1.VerticalOffset - kept) < 1);
+            first.Close();
+            state.Save(props);
+
+            state = SettingsViewState.Load(props);
+            vm.SelectedNav = "theme"; // 새 창은 새 뷰모델이라 첫 탭이다 — 저장된 자리가 이겨야 한다
+            SettingsWindow second = Open();
+            var s2 = (ScrollViewer)second.FindName("ContentScroll");
+            Check($"창을 다시 열면 마지막 탭·자리다 ({vm.SelectedNav}, {s2.VerticalOffset:0})",
+                vm.SelectedNav == "display" && Math.Abs(s2.VerticalOffset - kept) < 1);
+            second.Close();
+
+            vm.DisplayMode = "amount_percent"; vm.RowHeight = 44;
+            foreach ((string skinName, IReadOnlyList<string> labels, string tag) in new[]
+                     { ("Dark", vm.DisplayResetLabels(), "changes"), ("Light", vm.DisplayResetLabels(), "changes"), ("Dark", Array.Empty<string>(), "none") })
+            {
+                var dialog = new ResetDisplayDialog(labels) { Left = -10000, Top = -10000, WindowStartupLocation = WindowStartupLocation.Manual };
+                dialog.Resources.MergedDictionaries.Insert(0, skins[skinName]);
+                dialog.Show();
+                Drain(dialog.Dispatcher);
+                RenderToPng(dialog, Path.Combine(outDir, $"settings_reset_{tag}_{skinName}.png"), fixedSize: true);
+                dialog.Close();
+            }
         }
 
         // Only Dark and Light get shots: those two are the pair that actually disagree about contrast

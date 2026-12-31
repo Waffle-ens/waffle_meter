@@ -14,7 +14,7 @@ namespace WaffleMeter.App.Core.Tests;
 public sealed class SettingsKeyCatalogTests
 {
     private static readonly Regex KeyLiteral = new(
-        """(?:ReadBool|ReadInt|ReadDouble|ReadEnum|SetBool|SetInt|SetDouble|SetProp|GetProperty|SetProperty)\s*\(\s*(?:ref\s+\w+\s*,\s*)?"([^"]+)"”?""".Replace("”?", string.Empty),
+        """(?:ReadString|ReadBool|ReadInt|ReadDouble|ReadEnum|SetBool|SetInt|SetDouble|SetProp|GetProperty|SetProperty)\s*\(\s*(?:ref\s+\w+\s*,\s*)?"([^"]+)"”?""".Replace("”?", string.Empty),
         RegexOptions.Compiled);
 
     private static string MeterSettingsSource()
