@@ -14,51 +14,6 @@ using WaffleMeter.Stats;
 
 namespace WaffleMeter.App.Wpf;
 
-/// <summary>One effect on the settings preview strip: what it is called, which family it belongs to, and the
-/// brush it paints a nickname with. The brush is the SAME shared instance the meter row uses, so an animated
-/// sample moves in step with the real thing instead of being a separate approximation.</summary>
-public sealed record NameFxSampleViewModel(string Name, string Kind, System.Windows.Media.Brush Fill);
-
-/// <summary>내가 고를 수 있는 연출 하나. <paramref name="IsCurrent"/> 는 지금 적용된 것.</summary>
-public sealed record NameFxChoiceViewModel(
-    string Id,
-    string Name,
-    System.Windows.Media.Brush Fill,
-    bool IsCurrent);
-
-/// <summary>
-/// One gauge skin, drawn as a MOCK METER ROW rather than a colour swatch.
-/// <para>A bare bar cannot answer the question this preview exists for. A gauge is the background that damage
-/// numbers are read on top of, so "is this skin too loud" only means something with the numbers actually there,
-/// at the real fill opacity, with the real proportions. A swatch made every skin look fine.</para>
-/// <para>It is a facsimile, not the meter's own row template (that template lives inside
-/// <c>OverlayWindow.xaml</c> and pulling it out would touch the meter's rendering — a file this project has
-/// regressed on twice over row geometry). What it does mirror exactly are the parts that decide the answer:
-/// the fill brush instance, its 0.3 opacity, and the 3 px accent rail keeping its own colour.</para>
-/// </summary>
-public sealed record GaugeSkinSampleViewModel(
-    /// <summary>The catalogue id, passed through so the sample uses the SAME renderer as a real row. Inferring
-    /// it from the display name would let the two drift the moment a name changed.</summary>
-    string Id,
-    string Name,
-    /// <summary>후원자 / 랭커. 게이지는 닉네임 연출과 달리 계열이 모션으로 갈리지 않으므로(모든 게이지가
-    /// 같은 주기를 쓴다) 어느 쪽 자격으로 받는 스킨인지는 이 라벨로만 알 수 있다.</summary>
-    string Kind,
-    System.Windows.Media.Brush Fill,
-    System.Windows.Media.Brush RailBrush,
-    System.Windows.Media.ImageSource? IconSource,
-    string Rank,
-    string Nickname,
-    string ServerTag,
-    string PowerText,
-    string DpsText,
-    string PercentText,
-    double BarRatio,
-    double BarRest,
-    /// <summary>실제 행이 스킨을 받았을 때 쓰는 값과 같아야 한다 — 견본만 진하게(또는 옅게) 그리면
-    /// 판단해야 할 축이 통째로 어긋난다.</summary>
-    double GaugeOpacity);
-
 /// <summary>A label/value choice for a settings ComboBox.</summary>
 public sealed record SettingOption(string Label, string Value);
 
@@ -218,12 +173,20 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         // 미리보기는 '무엇이 바뀌었나'를 가리지 않는다 — 글꼴·투명도·티어·닉네임 효과·행 높이가 전부
         // 생김새를 바꾸는데, 세터마다 손으로 호출을 심으면 새 설정을 더할 때 하나씩 빠진다. 아직 안 만든
         // 미리보기는 그냥 통과하므로(RefreshLayoutPreview 의 null 가드) 평소엔 비용이 0 이다.
-        _settingsChanged = (_, _) => RefreshLayoutPreview();
+        _settingsChanged = (_, _) =>
+        {
+            RefreshLayoutPreview();
+            _nameFxPicker?.Refresh();
+        };
         settings.PropertyChanged += _settingsChanged;
         // 미리보기도 본체와 같은 스킨 전환 배선을 탄다(App.xaml.cs 의 skinManager.Changed += RefreshSkin).
         // 없으면 다크↔라이트를 바꿔도 미리보기 안의 DPS·퍼센트 색만 옛 스킨으로 남는다 — 스킨이 바뀌었는지
         // 확인하려고 여는 화면에서 그게 틀린 답을 준다.
-        _skinChanged = () => _layoutPreview?.RefreshSkin();
+        _skinChanged = () =>
+        {
+            _layoutPreview?.RefreshSkin();
+            _nameFxPicker?.Refresh();
+        };
         skin.Changed += _skinChanged;
 
         _pendingReset = hotkeys.Reset;
@@ -255,7 +218,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
 
         RebuildFontCards();
-        RebuildNameFxSamples(_skin.IsLight);
         SyncNameFxPreview();
         Reload();
     }
@@ -886,6 +848,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _skin.Changed -= _skinChanged;
         _layoutPreview?.Detach();
         _layoutPreview = null;
+        _nameFxPicker?.Detach();
+        _nameFxPicker = null;
     }
 
     /// <summary>
@@ -997,119 +961,40 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     // ---- 내 연출 고르기 ----
 
-    private IReadOnlyList<NameFxChoiceViewModel> _myEffectChoices = Array.Empty<NameFxChoiceViewModel>();
+    private NameFxPickerViewModel? _nameFxPicker;
 
-    /// <summary>내 캐릭터가 고를 수 있는 닉네임 효과. 자격이 없으면 빈 목록이다.</summary>
-    public IReadOnlyList<NameFxChoiceViewModel> MyEffectChoices
+    /// <summary>내 스킨 고르기(미리 보고 적용).</summary>
+    public NameFxPickerViewModel NameFxPicker
     {
-        get => _myEffectChoices;
-        private set => Set(ref _myEffectChoices, value);
+        get
+        {
+            if (_nameFxPicker is null)
+            {
+                _nameFxPicker = new NameFxPickerViewModel(
+                    _services.Version, _settings, Theme, _services.Data.Encounters, () => _skin.IsLight, SubmitMyNameFx);
+                RefreshMyNameFx();
+            }
+
+            return _nameFxPicker;
+        }
     }
 
-    private IReadOnlyList<NameFxChoiceViewModel> _myGaugeChoices = Array.Empty<NameFxChoiceViewModel>();
-
-    /// <summary>랭커 자격이 있을 때만 채워진다.</summary>
-    public IReadOnlyList<NameFxChoiceViewModel> MyGaugeChoices
-    {
-        get => _myGaugeChoices;
-        private set => Set(ref _myGaugeChoices, value);
-    }
-
-    private string _myFxStatus = string.Empty;
-
-    public string MyFxStatus { get => _myFxStatus; private set => Set(ref _myFxStatus, value); }
-
-    private string _myFxNotice = string.Empty;
-
     /// <summary>
-    /// 고르기 **바로 아래**에 붙는 줄: 방금 누른 결과, 또는 왜 지금은 안 바뀌는지.
-    /// <para>왜 따로 있는가 — 결과 문구를 <see cref="NameFxStatus"/>(맨 아래 '후원자 목록 갱신' 줄)로 보내던 때는
-    /// 칩과 문구 사이에 미리보기 카드 9장과 슬라이더 네 개가 끼어 있어, 누른 사람 화면에서는 사유가 스크롤 밖이었다.
-    /// 실패가 조용해지면 남는 건 "눌리기만 하고 아무 일도 안 난다" 뿐이고, 그게 실제로 접수된 제보다.</para>
+    /// 내 캐릭터와 자격을 다시 읽는다.
+    /// <para>🔑 자격(명단에 실렸는가)과 소유 증명(이 설치본이 그 캐릭터로 전투를 올린 적이 있는가)은 서로 다른 사실이고
+    /// 서버는 둘 다 요구한다. 랭커 자격은 남이 올린 전투에서도 나오므로, 자기 설치본으로는 올린 적 없는 캐릭터가 명단에
+    /// 실릴 수 있다. 소유 증명은 캐시가 낡을 수 있어 막지 않고 말만 해 준다 — 판정은 서버가 한다.</para>
     /// </summary>
-    public string MyFxNotice { get => _myFxNotice; private set { Set(ref _myFxNotice, value); OnPropertyChanged(nameof(MyFxNoticeVisibility)); } }
-
-    public Visibility MyFxNoticeVisibility => MyFxNotice.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-    /// <summary>고르기 결과를 픽커 옆에 남긴다. 다음 <see cref="RefreshMyNameFx"/> 가 지우지 않도록 유지 플래그를 쓴다.</summary>
-    public void SetMyFxNotice(string message) => MyFxNotice = message;
-
-    /// <summary>자격이 없으면 못 고르게만 한다 — 섹션을 숨기면 "받으면 뭐가 생기는지" 를 알 수 없다.</summary>
-    public bool MyFxEnabled => MyEffectChoices.Count > 0;
-
-    /// <summary>못 고르는 상태라는 걸 눈으로도 알 수 있게. IsEnabled 만으로는 버튼 색이 크게 안 죽는다.</summary>
-    public double MyFxOpacity => MyFxEnabled ? 1.0 : 0.45;
-
-    public Visibility MyGaugeVisibility => MyGaugeChoices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-    /// <summary>
-    /// 내 캐릭터의 자격을 읽어 선택지를 만든다.
-    /// <para>자격 판정은 서버가 이미 내려 명단의 <c>k</c> 에 실어 보낸다 — 미터는 그 값만 읽는다.
-    /// 여기에 "누가 무슨 자격인가" 규칙을 두면 서버와 두 벌이 되고, 갈리는 순간 사용자는 고를 수 있는데
-    /// 저장이 거부되는 상태를 만난다.</para>
-    /// </summary>
-    public void RefreshMyNameFx(bool keepNotice = false)
+    public void RefreshMyNameFx()
     {
         StatsOwnCharacter own = _services.StatsBuilder.OwnCharacter();
         string? hash = own.Detected ? StatsIdentity.CharacterIdentityHash(own.Server, own.Nickname) : null;
-        NameFxEntry? grant = hash is null ? null : _services.NameFx.Roster.Find(hash);
         _myFxHash = hash;
         _myFxRoster = _services.NameFx.Roster;
-
-        if (grant is null)
-        {
-            // 고를 수 있는 게 없어도 목록은 비운 채로 두고 섹션은 남긴다. 왜 못 고르는지는 상태줄이
-            // 말한다 — 인식 전인지, 자격이 없는지는 사용자가 할 일이 다르다.
-            MyEffectChoices = Array.Empty<NameFxChoiceViewModel>();
-            MyGaugeChoices = Array.Empty<NameFxChoiceViewModel>();
-            MyFxStatus = own.Detected
-                ? "지금 캐릭터에는 스킨 자격이 없습니다. 위 안내를 참고해 주세요."
-                : "캐릭터를 인식하면 내 스킨을 고를 수 있습니다.";
-            if (!keepNotice)
-            {
-                MyFxNotice = string.Empty;
-            }
-
-            RaiseMyNameFxState();
-            return;
-        }
-
-        bool light = _skin.IsLight;
-        MyEffectChoices = NameFxPalette.ChoicesFor(grant.Kind)
-            .Select(e => new NameFxChoiceViewModel(e.Id, e.Name, NameFxPalette.For(e.Id, light).NameFill,
-                string.Equals(e.Id, grant.EffectId, StringComparison.Ordinal)))
-            .ToArray();
-        MyGaugeChoices = NameFxPalette.GaugeChoicesFor(grant.Kind)
-            .Select(e => new NameFxChoiceViewModel(e.Id, e.Name, NameFxPalette.For(e.Id, light).NameFill,
-                string.Equals(e.Id, grant.GaugeId, StringComparison.Ordinal)))
-            .ToArray();
-        // dev 빌드에서는 '다른 사람에게도 보인다'가 사실이 아니다. 문구를 그대로 두면 서버에 반영된
-        // 것으로 오해하게 된다.
-        string reach = _services.NameFx.LocalChoiceOnly
-            ? "고른 것은 이 PC 에만 적용됩니다 (dev 빌드 — 서버로 보내지 않음)."
-            : "고르면 다른 사람에게도 그대로 보입니다.";
-        MyFxStatus = grant.Kind switch
-        {
-            "both" => $"{own.Nickname} — 후원자 · 랭커. {reach}",
-            "ranker" => $"{own.Nickname} — 랭커. {reach}",
-            _ => $"{own.Nickname} — 후원자. {reach}",
-        };
-
-        // 🔑 자격(명단에 실렸는가)과 소유 증명(이 설치본이 그 캐릭터로 전투를 올린 적이 있는가)은 서로 다른
-        // 사실이고, 서버는 둘 다 요구한다 — 명단은 아무 uid 나 실을 수 있으므로 소유 증명이 없으면 남의
-        // 캐릭터 스킨을 바꿀 수 있게 된다. 그런데 랭커 자격은 **남이 올린 전투의 참가자** 기록에서도 나오기
-        // 때문에, 자기 설치본으로는 한 번도 올린 적 없는 캐릭터가 명단에 실릴 수 있다. 그 캐릭터는 칩이 다
-        // 보이는데 누르면 매번 403 이 되고, 사용자에게는 "이 캐릭터만 안 된다" 로만 보인다.
-        // 그래서 누르기 **전에** 말해 준다. 캐시가 낡아 있을 수 있으니 막지는 않는다 — 판정은 서버가 한다.
-        if (!keepNotice)
-        {
-            MyFxNotice = hash is not null && !_services.Consent.HasGrant(hash)
-                ? "⚠ 이 기기에서 이 캐릭터로 전투를 업로드한 기록이 없어 지금은 바꿀 수 없어요. "
-                  + "이 캐릭터로 던전 전투를 한 번 올리고 나면 바로 열립니다. (지금 적용된 스킨은 그대로 유지됩니다.)"
-                : string.Empty;
-        }
-
-        RaiseMyNameFxState();
+        _nameFxPicker?.Load(own, own.Detected ? _services.Data.User(own.Id)?.Job : null,
+            hash is null ? null : _myFxRoster.Find(hash),
+            hash is not null && (_services.NameFx.LocalChoiceOnly || _services.Consent.HasGrant(hash)),
+            _services.NameFx.LocalChoiceOnly);
     }
 
     /// <summary>마지막으로 픽커를 그린 캐릭터와 명단. 둘 중 하나가 바뀌면 다시 그려야 한다 —
@@ -1151,31 +1036,21 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>지금 적용된 닉네임 효과 id. 게이지만 바꿀 때 효과를 같이 보내야 해서 필요하다.</summary>
-    public string? CurrentEffectId => MyEffectChoices.FirstOrDefault(c => c.IsCurrent)?.Id;
-
-    private void RaiseMyNameFxState()
-    {
-        OnPropertyChanged(nameof(MyFxEnabled));
-        OnPropertyChanged(nameof(MyFxOpacity));
-        OnPropertyChanged(nameof(MyGaugeVisibility));
-    }
-
     /// <summary>네트워크를 탄다. 호출부가 UI 스레드를 벗어나서 부른다.</summary>
-    public string SubmitMyNameFx(string effectId, string? gaugeId)
+    public (bool Ok, string Message) SubmitMyNameFx(string effectId, string? gaugeId)
     {
         StatsOwnCharacter own = _services.StatsBuilder.OwnCharacter();
         string? hash = own.Detected ? StatsIdentity.CharacterIdentityHash(own.Server, own.Nickname) : null;
         if (hash is null)
         {
-            return "캐릭터가 인식되지 않았습니다.";
+            return (false, "캐릭터가 인식되지 않았습니다.");
         }
 
-        if (!MyFxEnabled)
+        if (_services.NameFx.Roster.Find(hash) is null)
         {
             // 버튼이 비활성이라 정상 경로로는 닿지 않지만, 자격 없는 요청을 서버까지 보내 401/403 을
             // 받아 오는 건 사용자에게 아무 도움이 안 된다.
-            return "지금 캐릭터에는 스킨 자격이 없습니다.";
+            return (false, "지금 캐릭터에는 스킨 자격이 없습니다.");
         }
 
         try
@@ -1183,12 +1058,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             NameFxChoiceResponse response = _services.NameFx.SubmitChoice(hash, effectId, gaugeId, _services.Version);
             if (!response.Ok)
             {
-                return "서버가 이 선택을 거절했습니다.";
+                return (false, "서버가 이 선택을 거절했습니다.");
             }
 
-            return _services.NameFx.LocalChoiceOnly
-                ? "적용했습니다. (dev 빌드 — 이 PC 에만 보이고 서버로 보내지 않습니다)"
-                : "적용했습니다.";
+            return (true, _services.NameFx.LocalChoiceOnly
+                ? "적용했습니다. dev 빌드라 이 PC에만 보입니다."
+                : "적용했습니다.");
         }
         catch (StatsApiException ex)
         {
@@ -1200,7 +1075,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             // 선택 버튼을 보여 주고, 누르면 not_entitled 가 온다. 그때 "전투를 올린 기록이 없다" 고
             // 말하면 사실이 아닌 데다 사용자를 엉뚱한 곳으로 보낸다.
             string code = ErrorCodeOf(ex.ResponseBody);
-            return (ex.StatusCode, code) switch
+            return (false, (ex.StatusCode, code) switch
             {
                 (401, _) => "설치 서명이 확인되지 않았습니다. 전투를 한 번 업로드한 뒤 다시 시도해 주세요.",
                 (403, "not_your_character") =>
@@ -1209,11 +1084,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 (403, _) => "이 캐릭터에는 지금 스킨 자격이 없습니다. 목록을 새로고침해 주세요.",
                 (400, _) => "지금 자격으로 고를 수 없는 스킨입니다. 목록을 새로고침해 주세요.",
                 _ => "지금은 변경할 수 없습니다. 잠시 뒤 다시 시도해 주세요.",
-            };
+            });
         }
         catch
         {
-            return "지금은 변경할 수 없습니다. 잠시 뒤 다시 시도해 주세요.";
+            return (false, "지금은 변경할 수 없습니다. 잠시 뒤 다시 시도해 주세요.");
         }
     }
 
@@ -1295,53 +1170,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     /// <summary>Drop the preview's claim on the sweep timer when the settings window closes.</summary>
     public void StopNameFxPreview() => NameFxSheen.SetPreviewDemand(false, _settings.NameFxSpeedPercent);
 
-    /// <summary>
-    /// Every catalogue effect, drawn on a sample nickname. Grants come from the server, so without this a user
-    /// has no way to see what the setting even does — and the preview is also how someone decides whether the
-    /// motion bothers them before turning it off.
-    /// </summary>
-    public IReadOnlyList<NameFxSampleViewModel> NameFxSamples { get; private set; } = Array.Empty<NameFxSampleViewModel>();
-
-    /// <summary>DPS 게이지 스킨 미리보기(후원자·랭커 양쪽). 닉네임 연출과 목록을 나눈 이유는 칠하는 자리가
-    /// 달라서다 — 하나는 글자, 하나는 행을 가로지르는 막대다.</summary>
-    public IReadOnlyList<GaugeSkinSampleViewModel> GaugeSkinSamples { get; private set; } = Array.Empty<GaugeSkinSampleViewModel>();
-
     public bool NameFxGauge { get => _settings.NameFxGauge; set { _settings.NameFxGauge = value; OnPropertyChanged(); } }
 
     /// <summary>게이지 형태가 '없음'이면 칠할 막대가 존재하지 않는다 — 토글을 켜 봐야 아무 일도 일어나지
     /// 않으므로 비활성화하고 이유를 밝힌다.</summary>
     public bool GaugeSkinApplicable => _settings.BarStyle != "none";
-
-    private void RebuildNameFxSamples(bool isLight)
-    {
-        NameFxSamples = NameFxPalette.NameEffects
-            .Select(e => new NameFxSampleViewModel(
-                e.Name,
-                e.Kind == NameFxPalette.NameFxKind.Ranker ? "랭커" : "후원자",
-                NameFxPalette.For(e.Id, isLight).NameFill))
-            .ToArray();
-        // 같은 행 내용에 스킨만 갈아 끼운다 — 비교해야 할 변수가 스킨 하나뿐이어야 한다.
-        GaugeSkinSamples = NameFxPalette.GaugeSkins
-            .Select(e => new GaugeSkinSampleViewModel(
-                Id: e.Id,
-                Name: e.Name,
-                Kind: e.Kind == NameFxPalette.NameFxKind.Ranker ? "랭커" : "후원자",
-                Fill: NameFxPalette.For(e.Id, isLight).NameFill,
-                RailBrush: OverlayViewModel.RowGradient(Theme.UserBarFrom, Theme.UserBarTo),
-                IconSource: JoinIcons.Job("마도성"),
-                Rank: "1",
-                Nickname: "와플장인",
-                ServerTag: "[시엘]",
-                PowerText: "656.0k",
-                DpsText: "408,239/s",
-                PercentText: "35.1%",
-                BarRatio: 0.55,
-                BarRest: 0.45,
-                GaugeOpacity: 0.58))
-            .ToArray();
-        OnPropertyChanged(nameof(NameFxSamples));
-        OnPropertyChanged(nameof(GaugeSkinSamples));
-    }
 
     private string _tierStatus = string.Empty;
 
@@ -2683,7 +2516,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         SyncPresetSlots();
         SyncCooldownPresetSlots();
         RebuildFontCards();
-        RebuildNameFxSamples(_skin.IsLight);
         SyncNameFxPreview();
         NameFxSheen.Rebuild(_settings.NameFxBrightnessPercent);
         // 이름을 하나씩 부르면 새 항목이 생길 때마다 빠진다. 빈 이름 = 이 창의 모든 바인딩을 다시 읽는다.
@@ -2701,7 +2533,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         {
             _skin.Apply(value);
             OnPropertyChanged();
-            RebuildNameFxSamples(_skin.IsLight); // the preview strip carries its own palette per skin
         }
     }
 

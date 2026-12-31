@@ -94,11 +94,12 @@ public sealed record NameFxManifestResponse(
 /// <para>⚠ <paramref name="IdentityHash"/> 는 반드시 <b>본문</b>에 있다. 정규 서명 문자열의 PATH 는
 /// 쿼리스트링을 포함하지 않으므로, 쿼리로 보내면 서명이 덮지 않는 값이 되어 서명을 재사용해 대상
 /// 캐릭터만 바꿔치기할 수 있다.</para>
-/// <para><paramref name="GaugeId"/> 를 보내지 않으면 서버가 기존 값을 그대로 둔다.</para></summary>
+/// <para><paramref name="GaugeId"/> 는 null 도 <b>적어서</b> 보낸다. 서버는 생략 = 그대로 두기, null = 비우기로 읽으므로
+/// 공통 옵션대로 null 을 생략하면 게이지를 끌 수 없다.</para></summary>
 public sealed record NameFxChoiceRequest(
     string IdentityHash,
     string EffectId,
-    string? GaugeId = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? GaugeId = null);
 
 public sealed record NameFxChoiceResponse(
     bool Ok,
