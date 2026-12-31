@@ -59,7 +59,8 @@ public sealed class SettingsBundleCodecTests
         // The ceiling is a Discord message (2,000자) with room left for a line of text around the code. It is
         // not a fixed size: every catalogue key costs this probe about ten characters, and the 재화 관리 hotkey
         // (2026-10-07) took it from 1,191 to 1,206 — past the first ceiling of 1,200, which the catalogue had
-        // grown into one key at a time.
+        // grown into one key at a time. The 일정 타이머 keys (2027-01-01) took it to 1,526, past 1,500; 1,700 still
+        // leaves 300 characters of the message.
         var big = Sample();
         foreach (SettingsKey k in SettingsKeyCatalog.All)
         {
@@ -67,7 +68,7 @@ public sealed class SettingsBundleCodecTests
         }
 
         string code = SettingsBundleCodec.Encode(big);
-        Assert.True(code.Length < 1500, $"전체 백업 코드가 {code.Length}자로 너무 깁니다");
+        Assert.True(code.Length < 1700, $"전체 백업 코드가 {code.Length}자로 너무 깁니다");
     }
 
     [Theory]

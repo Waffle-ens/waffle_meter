@@ -1,0 +1,60 @@
+<local:OverlayPanelWindow x:Class="WaffleMeter.App.Wpf.ScheduleTimerPanel"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:WaffleMeter.App.Wpf"
+        Title="일정 타이머"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ResizeMode="NoResize" ShowActivated="False"
+        SizeToContent="WidthAndHeight" Left="60" Top="300" UseLayoutRounding="True" FontFamily="Segoe UI">
+    <local:OverlayPanelWindow.Resources>
+        <local:FontFamilyConverter x:Key="FontConv"/>
+        <!-- 남은 시간의 색: 10분 → 5분 → 1분 → 지금. 숫자 자체가 줄어들므로 색을 못 가려도 읽힌다. -->
+        <Style x:Key="RemainingText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Skin.MeterInk}"/>
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Stage}" Value="Within10"><Setter Property="Foreground" Value="{DynamicResource Skin.Accent}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Stage}" Value="Within5"><Setter Property="Foreground" Value="{DynamicResource Skin.MeterGold}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Stage}" Value="Within1"><Setter Property="Foreground" Value="{DynamicResource Skin.BossPercentFg}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Stage}" Value="Now"><Setter Property="Foreground" Value="{DynamicResource Skin.BossPercentFg}"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </local:OverlayPanelWindow.Resources>
+    <!-- 창 전체가 드래그 핸들이다. 다음 일정 하나를 크게, 나머지는 아래에 작게. -->
+    <Border Width="226" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Skin.Border}"
+            Background="{DynamicResource Skin.MeterSurface}" Padding="12,8" MouseLeftButtonDown="OnDragHandle"
+            TextElement.FontFamily="{Binding Settings.FontFamily, Converter={StaticResource FontConv}}">
+        <StackPanel>
+            <DockPanel DataContext="{Binding Head}">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Remaining}" FontSize="{Binding HeadSize}" FontWeight="Bold"
+                           VerticalAlignment="Center" Margin="8,0,0,0" Style="{StaticResource RemainingText}"/>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource Skin.MeterInk}"/>
+                    <TextBlock Text="{Binding When}" FontSize="11" Margin="0,1,0,0" Foreground="{DynamicResource Skin.MeterSecondary}"/>
+                </StackPanel>
+            </DockPanel>
+            <StackPanel Visibility="{Binding RestVisibility}">
+                <Border Height="1" Margin="0,7,0,4" Background="{DynamicResource Skin.SoftBorder}"/>
+                <ItemsControl ItemsSource="{Binding Rest}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="42"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Title}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"
+                                           Foreground="{DynamicResource Skin.MeterInk}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Remaining}" FontSize="12" FontWeight="SemiBold" Style="{StaticResource RemainingText}"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Clock}" FontSize="11" TextAlignment="Right" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Skin.MeterSecondary}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</local:OverlayPanelWindow>

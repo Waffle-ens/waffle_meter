@@ -437,7 +437,7 @@
                     <StackPanel><TextBlock Text="전투 보조" Style="{StaticResource NavTitle}"/><TextBlock Text="무적 화면 효과 · 공격 방향" Style="{StaticResource NavSub}"/></StackPanel>
                 </ListBoxItem>
                 <ListBoxItem Tag="alarms">
-                    <StackPanel><TextBlock Text="알림" Style="{StaticResource NavTitle}"/><TextBlock Text="소리 · 슈고 · 필드보스" Style="{StaticResource NavSub}"/></StackPanel>
+                    <StackPanel><TextBlock Text="알림" Style="{StaticResource NavTitle}"/><TextBlock Text="소리 · 슈고 · 일정 타이머" Style="{StaticResource NavSub}"/></StackPanel>
                 </ListBoxItem>
                 <ListBoxItem Tag="battle">
                     <StackPanel><TextBlock Text="전투 집계" Style="{StaticResource NavTitle}"/><TextBlock Text="집계 · 허수아비 · 리플레이" Style="{StaticResource NavSub}"/></StackPanel>
@@ -2026,6 +2026,52 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+
+                        <Border Style="{StaticResource SectionDivider}"/>
+                        <TextBlock Text="일정 타이머" Style="{StaticResource SectionHeader}" Margin="0,0,0,10"/>
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock local:SettingRow.Keys="schedule.show" Text="일정 타이머 표시" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="다음 일정까지 남은 시간을 게임 화면 위에 띄웁니다. 창은 아무 데나 끌어 옮깁니다. 위의 알림을 꺼 두어도 시간은 보입니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Settings.ScheduleShow, Mode=TwoWay}"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock local:SettingRow.Keys="schedule.withinMinutes" Text="표시 시작 시점" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="이 시간 안에 오는 일정만 가까운 순서로 다섯 개까지 보여 줍니다. 보여 줄 일정이 없으면 창이 숨습니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" Width="150" VerticalAlignment="Center" ItemsSource="{Binding ScheduleWindows}"
+                                      ItemTemplate="{StaticResource OptionItemTemplate}" SelectedValuePath="Value" SelectedValue="{Binding ScheduleWindowValue}"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock local:SettingRow.Keys="schedule.hideInCombat" Text="전투 중 숨김" Style="{StaticResource SettingTitle}"/>
+                                <TextBlock Text="미터에 전투가 기록되는 동안 일정 타이머를 숨깁니다." Style="{StaticResource SettingDesc}"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding Settings.ScheduleHideInCombat, Mode=TwoWay}"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock local:SettingRow.Keys="schedule.shugo,schedule.fieldBoss,schedule.kaira,schedule.custom" Grid.Column="0" Text="보여 줄 일정" Style="{StaticResource SettingTitle}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                            <WrapPanel Grid.Column="1">
+                                <CheckBox Content="슈고 페스타" IsChecked="{Binding Settings.ScheduleShugo, Mode=TwoWay}" Margin="0,3,16,3"/>
+                                <CheckBox Content="필드보스" IsChecked="{Binding Settings.ScheduleFieldBoss, Mode=TwoWay}" Margin="0,3,16,3"/>
+                                <CheckBox Content="감시자 카이라" IsChecked="{Binding Settings.ScheduleKaira, Mode=TwoWay}" Margin="0,3,16,3"/>
+                                <CheckBox Content="커스텀 알람" IsChecked="{Binding Settings.ScheduleCustom, Mode=TwoWay}" Margin="0,3,0,3"/>
+                            </WrapPanel>
+                        </Grid>
+                        <TextBlock Text="필드보스는 월드맵을 열어 본 지역만, 위의 보스 선택에서 켜 둔 보스만 나옵니다. 정령왕 아그로는 어디서든 나옵니다."
+                                   Style="{StaticResource SettingDesc}" Margin="0,0,0,8"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="일정 타이머 위치 초기화" Click="OnResetSchedulePosition"/>
+                        </StackPanel>
                     </StackPanel>
 
                     <!-- ===== 전투 집계 ===== -->

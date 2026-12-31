@@ -1412,6 +1412,30 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     /// <summary>설정창은 열 때마다 새 뷰모델을 만든다 — 닫힐 때 떼지 않으면 앱 수명의 저장소가 옛 것들을 붙든다.</summary>
     public void DetachCharacterMemos() => _services.CharacterMemos.Changed -= OnCharacterMemosChanged;
 
+    public void ResetSchedulePosition() => ResetPositionRequested?.Invoke("schedule");
+
+    public IReadOnlyList<SettingOption> ScheduleWindows { get; } = new[]
+    {
+        new SettingOption("항상", "0"),
+        new SettingOption("10분 전부터", "10"),
+        new SettingOption("30분 전부터", "30"),
+        new SettingOption("1시간 전부터", "60"),
+        new SettingOption("3시간 전부터", "180"),
+    };
+
+    public string ScheduleWindowValue
+    {
+        get => _settings.ScheduleWithinMinutes.ToString(CultureInfo.InvariantCulture);
+        set
+        {
+            if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int minutes))
+            {
+                _settings.ScheduleWithinMinutes = minutes;
+                OnPropertyChanged();
+            }
+        }
+    }
+
     public void ResetMemoPosition() => ResetPositionRequested?.Invoke("memo");
 
     // ---- 전투 보조 ----

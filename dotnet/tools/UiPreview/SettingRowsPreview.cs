@@ -169,6 +169,13 @@ internal static class SettingRowsPreview
         double y = target.Hit.Title.TranslatePoint(default, scroll).Y;
         Check($"그 줄이 화면에 보인다 ({y:0})", svm.SelectedNav == "alarms" && y >= 0 && y < scroll.ViewportHeight - 40);
         Save(window, palette, Path.Combine(outDir, $"rows_search_go_{skin}.png"));
+        box.Text = "일정 타이머";
+        Pump(100);
+        Press(System.Windows.Input.Key.Enter);
+        Pump(250);
+        scroll.ScrollToBottom();
+        Pump(100);
+        Save(window, palette, Path.Combine(outDir, $"rows_schedule_{skin}.png"));
         box.Text = "없는설정이름";
         Pump(100);
         Check("없으면 없다고 말한다", window.IsSearchOpen && results.Items.Count == 0);

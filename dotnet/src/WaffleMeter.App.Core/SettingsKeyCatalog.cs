@@ -282,6 +282,15 @@ public static class SettingsKeyCatalog
         new("alarms.kairaLead1", FA, "알림", "감시자 카이라 1분 전", S),
         new("alarms.custom", FA, "알림", "커스텀 알람", S),
 
+        // 일정 타이머 — 화면에 창을 띄우는 기능이라 전체 백업에만. 알림 코드를 받았다고 내 화면에 창이 생기면 안 된다.
+        new("schedule.show", F, "일정 타이머", "일정 타이머 표시", S),
+        new("schedule.shugo", F, "일정 타이머", "슈고 페스타 줄", S),
+        new("schedule.fieldBoss", F, "일정 타이머", "필드보스 줄", S),
+        new("schedule.kaira", F, "일정 타이머", "감시자 카이라 줄", S),
+        new("schedule.custom", F, "일정 타이머", "커스텀 알람 줄", S),
+        new("schedule.withinMinutes", F, "일정 타이머", "표시 시작 시점", S),
+        new("schedule.hideInCombat", F, "일정 타이머", "전투 중 숨김", S),
+
         // ── 전투 집계 ──────────────────────────────────────────────────────────────
         new("showPreCombatRoster", F, "전투 집계", "전투 전 파티원 표시", S),
         new("dummy.testMode", F, "전투 집계", "허수 테스트", DUM),
@@ -361,6 +370,7 @@ public static class SettingsKeyCatalog
         ["cooldownOverlayX"] = "창 위치", ["cooldownOverlayY"] = "창 위치",
         ["memoPanelWidth"] = "창 크기", ["memoPanelHeight"] = "창 크기",
         ["memoPanelX"] = "창 위치", ["memoPanelY"] = "창 위치",
+        ["schedulePanelX"] = "창 위치", ["schedulePanelY"] = "창 위치",
         ["directionPanelX"] = "창 위치", ["directionPanelY"] = "창 위치",
         ["server.ip"] = "캡처 환경", ["server.port"] = "캡처 환경",
         ["server.timeout"] = "캡처 환경", ["server.maxSnapshotSize"] = "캡처 환경",
