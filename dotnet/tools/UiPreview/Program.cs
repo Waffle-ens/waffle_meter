@@ -51,7 +51,7 @@ internal static class Program
             return;
         }
 
-        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") is "motion" or "applicant" or "namefx" or "rows" or "schedule")
+        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") is "motion" or "applicant" or "namefx" or "rows" or "schedule" or "layout")
         {
             var two = new[] { "Dark", "Light" }.ToDictionary(
                 s => s, s => new ResourceDictionary { Source = new Uri($"pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.{s}.xaml") });
@@ -71,6 +71,10 @@ internal static class Program
             else if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "schedule")
             {
                 ScheduleTimerPreview.Run(two, outDir);
+            }
+            else if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "layout")
+            {
+                OverlayLayoutPreview.Run(two, outDir);
             }
             else
             {

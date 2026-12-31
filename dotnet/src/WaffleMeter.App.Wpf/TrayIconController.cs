@@ -25,7 +25,8 @@ public sealed class TrayIconController : IDisposable
     /// <param name="resetPosition">미터를 기본 자리로 옮기고 띄운다.</param>
     public TrayIconController(OverlayWindow window, OverlayController controller, Action exit,
         Action? openReplay = null, Action? loadPacketLog = null, Action? openAetherList = null,
-        Action? recoverInput = null, Action? openSettings = null, Action? resetPosition = null)
+        Action? recoverInput = null, Action? openSettings = null, Action? resetPosition = null,
+        Action? openLayout = null)
     {
         _icon = new WinForms.NotifyIcon
         {
@@ -44,6 +45,11 @@ public sealed class TrayIconController : IDisposable
         if (resetPosition is not null)
         {
             menu.Items.Add("미터 위치 초기화", null, (_, _) => window.Dispatcher.Invoke(resetPosition));
+        }
+
+        if (openLayout is not null)
+        {
+            menu.Items.Add("오버레이 배치", null, (_, _) => window.Dispatcher.Invoke(openLayout));
         }
 
         menu.Items.Add("오버레이 입력 복구", null, (_, _) => window.Dispatcher.Invoke(() =>

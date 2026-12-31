@@ -226,6 +226,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _pendingCurrencyTab = hotkeys.CurrencyTab;
         _pendingMemoLock = hotkeys.MemoLock;
         _pendingMemoShow = hotkeys.MemoShow;
+        _pendingOverlayLayout = hotkeys.OverlayLayout;
 
         IReadOnlyList<string> presetNames = _presets.Names;
         for (int i = 0; i < BuffPresetManager.SlotCount; i++)
@@ -835,10 +836,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public string AetherListHotkeyWarning => WarningFor(_hotkeys.AetherListIssue);
     public string CurrencyTabHotkeyWarning => WarningFor(_hotkeys.CurrencyTabIssue);
     public string MemoLockHotkeyWarning => WarningFor(_hotkeys.MemoLockIssue);
+    public string OverlayLayoutHotkeyWarning => WarningFor(_hotkeys.OverlayLayoutIssue);
     public string MemoShowHotkeyWarning => WarningFor(_hotkeys.MemoShowIssue);
 
     /// <summary>
-    /// 경고 열 칸을 다시 읽는다. ⚠️ <see cref="HotkeyHandler.IssuesChanged"/> 는 <b>리스너 스레드</b>에서
+    /// 경고 칸을 전부 다시 읽는다. ⚠️ <see cref="HotkeyHandler.IssuesChanged"/> 는 <b>리스너 스레드</b>에서
     /// 올 수 있으므로 UI 스레드로 마셜한다. Application 이 없는 컨텍스트(단위 테스트·UiPreview)에서는
     /// 그 자리에서 바로 올린다.
     /// </summary>
@@ -866,6 +868,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(CurrencyTabHotkeyWarning));
         OnPropertyChanged(nameof(MemoLockHotkeyWarning));
         OnPropertyChanged(nameof(MemoShowHotkeyWarning));
+        OnPropertyChanged(nameof(OverlayLayoutHotkeyWarning));
     }
 
     public void Detach()
@@ -883,10 +886,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     /// 레이아웃 미리보기. <b>진짜</b> <c>BossBarView</c>·<c>MeterRowsView</c> 를 표본 전투로 그린다 —
     /// 설정창용으로 따로 그린 그림은 레이아웃을 손볼 때마다 실물과 어긋나고, 어긋난 걸 볼 방법이 없다.
     ///
-    /// <para>🔑 <c>preview: true</c> 가 핵심이다. 이 인스턴스가 공용 애니메이션 시계에 수요를 보고하면
-    /// 본체 미터의 수요를 <b>대입으로 덮어</b> 설정창을 열어 둔 동안 연출이 간헐 정지한다
-    /// (<see cref="OverlayViewModel"/> 의 <c>_preview</c> 주석).</para>
-    ///
     /// <para>지연 생성이다 — 화면 탭을 한 번도 안 열면 표본 전투를 만들 일도 없다.</para>
     /// </summary>
     public OverlayViewModel LayoutPreview
@@ -895,18 +894,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         {
             if (_layoutPreview is null)
             {
-                _layoutPreview = new OverlayViewModel(
-                    _services.Version, _settings, Theme, () => _skin.IsLight,
-                    _services.Data.Encounters, preview: true)
-                {
-                    TierResolver = _ => LayoutPreviewSample.Tiers,
-                };
-                // 미리보기 전용 추정기에만 표본을 준다. 실제 기록을 열었을 때는 실시간 수치가 나오지 않는다.
-                _layoutPreview.SetLiveFeed(true);
-                _layoutPreview.SetRecognized(
-                    true, LayoutPreviewSample.PreviewNickname, selfId: 1,
-                    server: LayoutPreviewSample.PreviewServer, job: JobClass.SORCERER, power: 656_000);
-                RefreshLayoutPreview();
+                _layoutPreview = LayoutPreviewSample.CreateViewModel(_services, _settings, Theme, () => _skin.IsLight);
             }
 
             return _layoutPreview;
@@ -1411,6 +1399,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     /// <summary>설정창은 열 때마다 새 뷰모델을 만든다 — 닫힐 때 떼지 않으면 앱 수명의 저장소가 옛 것들을 붙든다.</summary>
     public void DetachCharacterMemos() => _services.CharacterMemos.Changed -= OnCharacterMemosChanged;
+
+    /// <summary>오버레이 배치 화면을 여는 훅. App 이 꽂는다.</summary>
+    public Action? OverlayLayoutRequested { get; set; }
 
     public void ResetSchedulePosition() => ResetPositionRequested?.Invoke("schedule");
 
@@ -1999,6 +1990,14 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         set { Set(ref _pendingMemoShow, value); DropDuplicateHotkeys(value, nameof(PendingMemoShow)); }
     }
 
+    /// <summary>오버레이 배치 단축키. 역시 기본 미지정.</summary>
+    private HotkeyCombo? _pendingOverlayLayout;
+    public HotkeyCombo? PendingOverlayLayout
+    {
+        get => _pendingOverlayLayout;
+        set { Set(ref _pendingOverlayLayout, value); DropDuplicateHotkeys(value, nameof(PendingOverlayLayout)); }
+    }
+
     /// <summary>
     /// 방금 지정한 조합을 쓰고 있던 <b>다른</b> 단축키 칸을 비운다. 충돌을 거절하는 게 아니라 먼저
     /// 쓰던 쪽을 놓아 주는 방향인 이유: 거절은 "왜 안 들어가지"가 되고, 그대로 두면 둘 중 하나가
@@ -2012,7 +2011,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     /// 실제로 다시 지정할 때만 정리한다.</para>
     /// </summary>
     /// <summary>
-    /// 저장된 열 조합을 편집 버퍼로 다시 읽어 온다(가져오기·취소). 중복 정리를 <b>끄고</b> 도는 것이
+    /// 저장된 조합을 편집 버퍼로 다시 읽어 온다(가져오기·취소). 중복 정리를 <b>끄고</b> 도는 것이
     /// 이 메서드의 존재 이유다 — <see cref="DropDuplicateHotkeys"/> 의 주석 참고.
     /// </summary>
     private void SeedPendingHotkeys()
@@ -2030,6 +2029,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             PendingCurrencyTab = _hotkeys.CurrencyTab;
             PendingMemoLock = _hotkeys.MemoLock;
             PendingMemoShow = _hotkeys.MemoShow;
+            PendingOverlayLayout = _hotkeys.OverlayLayout;
         }
         finally
         {
@@ -2060,6 +2060,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             (nameof(PendingCurrencyTab), () => PendingCurrencyTab, v => PendingCurrencyTab = v),
             (nameof(PendingMemoLock), () => PendingMemoLock, v => PendingMemoLock = v),
             (nameof(PendingMemoShow), () => PendingMemoShow, v => PendingMemoShow = v),
+            (nameof(PendingOverlayLayout), () => PendingOverlayLayout, v => PendingOverlayLayout = v),
         ];
 
         foreach ((string name, Func<HotkeyCombo?> get, Action<HotkeyCombo?> set) in slots)
@@ -3087,6 +3088,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         Put(PendingCurrencyTab, _hotkeys.CurrencyTab, _hotkeys.SetCurrencyTab);
         Put(PendingMemoLock, _hotkeys.MemoLock, _hotkeys.SetMemoLock);
         Put(PendingMemoShow, _hotkeys.MemoShow, _hotkeys.SetMemoShow);
+        Put(PendingOverlayLayout, _hotkeys.OverlayLayout, _hotkeys.SetOverlayLayout);
     }
 
     /// <summary>창을 연 뒤에 바뀐 설정을 전부 되돌리고, 편집 중이던 단축키도 버린다.</summary>

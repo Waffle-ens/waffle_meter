@@ -352,6 +352,15 @@ public abstract class OverlayPanelWindow : Window, IReassertableOverlay
         }
     }
 
+    /// <summary>끌어다 놓은 것과 똑같이 자리를 옮긴다 — 저장과 뒤따르는 처리가 전부 <see cref="PositionChanged"/> 에
+    /// 걸려 있다. 오버레이 배치에서 쓴다.</summary>
+    public void MoveTo(double left, double top)
+    {
+        Left = left;
+        Top = top;
+        PositionChanged?.Invoke(left, top);
+    }
+
     protected void OnCloseButton(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 
     [DllImport("user32.dll")]

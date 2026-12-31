@@ -513,7 +513,8 @@ public partial class App : Application
                 }
             },
             openSettings: () => OpenSettingsFromTray(window),
-            resetPosition: () => RecoverMeterPosition(services, window));
+            resetPosition: () => RecoverMeterPosition(services, window),
+            openLayout: () => OpenOverlayLayout(services, window));
         WindowEdgeSnapper.Attach(window, () => _settings.SnapToEdges);
         WireWindowBehavior(_controller, viewModel, _settings);
         window.PositionChanged += (left, top) => SavePosition(services.Props, left, top);
@@ -560,6 +561,7 @@ public partial class App : Application
             // 메모 켜기/끄기. 설정의 '메모 표시'·메모 ✕ 와 같은 값(ShowMemo)만 뒤집는다 — 창 반영은 RefreshMemoOverlay 가 한다.
             // 편집 중에는 메모가 전역 단축키를 내려 두므로(SuspendGlobalHotkeys) 입력 중인 글을 이 키가 치우는 일은 없다.
             OnMemoShow = () => Dispatcher.BeginInvoke(() => _settings.ShowMemo = !_settings.ShowMemo),
+            OnOverlayLayout = () => Dispatcher.BeginInvoke(() => OpenOverlayLayout(services, window)),
         };
         _hotkeys.Start();
 
@@ -629,6 +631,7 @@ public partial class App : Application
                 updates.StatusChanged += onUpdateStatus;
             }
             svm.ResetPositionRequested = which => ResetPanelPosition(which, services, window);
+            svm.OverlayLayoutRequested = () => OpenOverlayLayout(services, window);
             svm.CombatAssistPreviewRequested = which => PreviewCombatAssist(which, services, window);
             // 메모 탭의 본문 상자가 오버레이와 같은 뷰모델을 본다 — 한쪽에서 고친 글자가 다른 쪽에 바로 뜬다.
             svm.Memo = _memoViewModel;
@@ -3197,7 +3200,11 @@ public partial class App : Application
 
     /// <summary>Display topology changed (monitor unplugged / resolution / arrangement) — pull every
     /// window back onto a live monitor. Fires off the UI thread, so marshal the clamp to the dispatcher.</summary>
-    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(ClampAllWindows);
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        _layoutWindow?.Finish(apply: false); // 견본 자리가 옛 모니터 기준이다
+        ClampAllWindows();
+    });
 
     /// <summary>Re-clamp every meter window (called when multi-monitor is turned off).</summary>
     private void ClampAllWindows()
@@ -3236,10 +3243,18 @@ public partial class App : Application
     /// 한 줄에 예상보다 적게 들어가고, 넓으면 WrapPanel 이 줄을 안 바꿔 넘친 슬롯이 조용히 사라진다.</summary>
     private void ReflowCooldownOverlay()
     {
+        ReflowOverlay(_cooldownOverlay, _cooldownOverlayHome, CooldownOverlayWidth());
+    }
+
+    private double CooldownOverlayWidth()
+    {
         double scale = Math.Clamp(_settings?.CooldownUiIconSize ?? 40, 32, 80) / 40.0;
         int perRow = _settings?.CooldownUiPerRow ?? 8;
-        ReflowOverlay(_cooldownOverlay, _cooldownOverlayHome, (perRow * 48.0 * scale) + 10);
+        return (perRow * 48.0 * scale) + 10;
     }
+
+    /// <summary>자리를 정한 적 없는 버프·쿨타임 창이 뜨는 곳. 각 창 XAML 의 Left/Top 과 같아야 한다.</summary>
+    private static readonly Point BuffOverlayDefault = new(60, 200), CooldownOverlayDefault = new(60, 300);
 
     /// <summary>SizeToContent 오버레이(버프·쿨타임)의 폭 상한과 실제 위치를 "집"(사용자가 정한 좌표)에서 다시
     /// 계산한다. 이 창들만 폭이 스스로 자라므로 두 가지가 필요하다.

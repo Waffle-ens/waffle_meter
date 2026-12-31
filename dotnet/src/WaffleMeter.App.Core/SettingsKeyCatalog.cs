@@ -310,6 +310,7 @@ public static class SettingsKeyCatalog
         new("currencyTabHotkey", F, "단축키", "재화 관리 열기/닫기", HK, External: true),
         new("memoShowHotkey", F, "단축키", "메모 켜기/끄기", HK, External: true),
         new("memoLockHotkey", F, "단축키", "메모 잠금/해제", HK, External: true),
+        new("overlayLayoutHotkey", F, "단축키", "오버레이 배치 열기", HK, External: true),
     };
 
     /// <summary>
