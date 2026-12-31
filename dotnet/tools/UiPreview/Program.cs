@@ -51,6 +51,23 @@ internal static class Program
             return;
         }
 
+        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") is "motion" or "applicant")
+        {
+            var two = new[] { "Dark", "Light" }.ToDictionary(
+                s => s, s => new ResourceDictionary { Source = new Uri($"pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.{s}.xaml") });
+            var ownProps = new PropertyHandler();
+            if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "motion")
+            {
+                MeterMotionPreview.Run(two, outDir);
+            }
+            else
+            {
+                ApplicantMemoPreview.Run(two, outDir, new MeterSettings(ownProps), new MeterColorTheme(ownProps));
+            }
+
+            return;
+        }
+
         if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "guidance")
         {
             var guidanceProps = new PropertyHandler();
@@ -90,12 +107,6 @@ internal static class Program
         if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "uipolish")
         {
             UiPolishPreview.Run(skins["Dark"], outDir, settings, theme);
-            return;
-        }
-
-        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "applicant")
-        {
-            ApplicantMemoPreview.Run(skins, outDir, settings, theme);
             return;
         }
 

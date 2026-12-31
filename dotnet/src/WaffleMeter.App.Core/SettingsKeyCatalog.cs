@@ -179,6 +179,7 @@ public static class SettingsKeyCatalog
         new("refreshIntervalMs", F, "성능", "갱신 주기", PERF),
         new("lowSpecMode", F, "성능", "저사양 모드", PERF),
         new("overlayRingInterpolation", F, "성능", "버프·쿨 링 부드럽게", PERF),
+        new("meterMotion", F, "성능", "미터 움직임", PERF),
 
         // ── 창 동작 ────────────────────────────────────────────────────────────────
         new("isAutoHide", F, "창 동작", "아이온 활성화 시 표시", WIN, External: true),

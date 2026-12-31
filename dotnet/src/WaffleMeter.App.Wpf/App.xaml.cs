@@ -851,6 +851,7 @@ public partial class App : Application
                 services.Data.MemberProfileRoster(PreCombatPartyTtlMs));
             viewModel.SetRoster(partyRoster);
             viewModel.SetRosterResurface(true); // Feature 1: 라이브 idle 경로 — 파티(닉/서버) 변경 시 로스터 프리뷰 재노출 허용
+            viewModel.MotionVisible ??= () => _overlayWindow is { Opacity: > 0 } || _splitRows is { Opacity: > 0 } || _splitBoss is { Opacity: > 0 };
             viewModel.SetLiveFeed(true); // 라이브 리포트 — 어비스 필드보스 처치까지(HP 기울기)는 이 경로의 HP 로만 잰다
             viewModel.Update(report);
             _detailViewModel?.Refresh(report); // live-refresh the open detail window
