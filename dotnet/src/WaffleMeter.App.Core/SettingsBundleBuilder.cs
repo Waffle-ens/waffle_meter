@@ -7,7 +7,8 @@ namespace WaffleMeter.App.Core;
 /// <param name="Label">What the setting is called.</param>
 /// <param name="From">Current value, formatted for display.</param>
 /// <param name="To">Value the code would apply.</param>
-public sealed record SettingsChange(string Group, string Label, string From, string To);
+/// <param name="Key">The storage key.</param>
+public sealed record SettingsChange(string Group, string Label, string From, string To, string Key);
 
 /// <summary>
 /// What applying a code would actually do. Built before anything is written, so the user agrees to a specific
@@ -40,6 +41,38 @@ public sealed class SettingsBundlePlan
     /// <summary>Catalogued keys to delete so a restore really lands on the pre-import state. Ordered, so the
     /// preview and the write agree on what "되돌리기" is about to do.</summary>
     public required IReadOnlyList<string> Clear { get; init; }
+
+    /// <summary>고른 묶음의 변경만 남긴 계획. 고르지 않은 것은 쓰지도 지우지도 않는다. 모르는 키는 어차피 적용되지
+    /// 않으므로 그대로 둔다(건너뛴 개수를 계속 말할 수 있게).</summary>
+    public SettingsBundlePlan Only(IReadOnlySet<string> groups)
+    {
+        bool Keep(string key) => SettingsKeyCatalog.Find(key) is not { } known || groups.Contains(known.Group);
+        var bundle = new SettingsBundle
+        {
+            Version = Bundle.Version, Profile = Bundle.Profile, App = Bundle.App, CreatedAt = Bundle.CreatedAt,
+        };
+        foreach ((string key, string value) in Bundle.Data.Where(d => Keep(d.Key)))
+        {
+            bundle.Data[key] = value;
+        }
+
+        foreach (string key in Bundle.Absent.Where(Keep))
+        {
+            bundle.Absent.Add(key);
+        }
+
+        string[] clear = Clear.Where(Keep).ToArray();
+        return new SettingsBundlePlan
+        {
+            Bundle = bundle,
+            Changes = Changes.Where(c => groups.Contains(c.Group)).ToArray(),
+            UnchangedCount = UnchangedCount,
+            UnknownCount = UnknownCount,
+            MissingCount = MissingCount,
+            ClearedCount = clear.Length,
+            Clear = clear,
+        };
+    }
 }
 
 /// <summary>
@@ -128,7 +161,7 @@ public static class SettingsBundleBuilder
                 continue;
             }
 
-            changes.Add(new SettingsChange(known.Group, known.Label, Display(current), Display(value)));
+            changes.Add(new SettingsChange(known.Group, known.Label, Display(current), Display(value), key));
         }
 
         // Keys the bundle says were never configured. Deleting one is a real change and has to be previewed as
@@ -150,7 +183,7 @@ public static class SettingsBundleBuilder
             }
 
             clear.Add(key);
-            changes.Add(new SettingsChange(known.Group, known.Label, Display(current), Unset));
+            changes.Add(new SettingsChange(known.Group, known.Label, Display(current), Unset, key));
         }
 
         // "이 코드가 말하지 않은 키". 백업은 절대 침묵하지 않는다 — 값으로 말하거나 '없었음' 으로 말하므로

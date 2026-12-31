@@ -33,6 +33,28 @@
         <Setter Property="Foreground" Value="{DynamicResource Skin.MutedFg}"/>
     </Style>
 
+    <!-- 설정 줄 제목 옆의 작은 되돌리기. 줄 높이를 바꾸지 않아야 표시가 떴다 사라져도 아래가 안 밀린다. -->
+    <Style x:Key="InlineResetButton" TargetType="Button">
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.Accent}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="6,1">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Skin.ControlBg}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <DataTemplate x:Key="OptionItemTemplate">
         <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Skin.Fg}"/>
     </DataTemplate>

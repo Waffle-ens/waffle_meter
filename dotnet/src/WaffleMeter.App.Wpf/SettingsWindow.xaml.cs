@@ -12,6 +12,9 @@ public partial class SettingsWindow : Window
 {
     private readonly SettingsViewModel _viewModel;
     private readonly DispatcherTimer _statusTimer;
+    /// <summary>줄마다 붙는 변경 표시와 되돌리기.</summary>
+    public SettingRowMarks RowMarks { get; }
+
     private string? _shownNav; // 지금 화면에 그려져 있는 탭 — SelectionChanged 때 스크롤 위치의 주인을 가린다
     private bool _reverting;
 
@@ -29,6 +32,9 @@ public partial class SettingsWindow : Window
         }
 
         DataContext = viewModel;
+        RowMarks = new SettingRowMarks(ContentScroll, viewModel, (section, labels) =>
+            new ResetDisplayDialog(labels, section) { Owner = this }.ShowDialog() == true);
+        Closed += (_, _) => RowMarks.Detach();
         // 첫 배치가 끝나야 내용 높이가 있다. 그 전에 옮기면 0 으로 잘린다.
         Loaded += (_, _) => ShowNav(_viewModel.SelectedNav);
         DarkTitleBar.Apply(this);
@@ -289,6 +295,8 @@ public partial class SettingsWindow : Window
     }
 
     private void OnPreviewImport(object sender, RoutedEventArgs e) => _viewModel.PreviewPastedCode();
+
+    private void OnToggleImportGroups(object sender, RoutedEventArgs e) => _viewModel.ToggleImportGroups();
 
     private void OnApplyImport(object sender, RoutedEventArgs e) => _viewModel.ApplyPreviewedCode();
 

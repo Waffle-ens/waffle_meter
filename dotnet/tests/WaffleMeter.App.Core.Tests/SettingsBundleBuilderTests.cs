@@ -319,6 +319,31 @@ public sealed class SettingsBundleBuilderTests : IDisposable
     }
 
     [Fact]
+    public void Taking_only_some_groups_leaves_the_rest_untouched()
+    {
+        PropertyHandler props = NewHandler();
+        props.SetProperty("rowHeight", "44");
+        props.SetProperty("barStyle", "glass");
+        props.SetProperty("memo.opacity", "0.5");
+        var incoming = new SettingsBundle { Version = 1, Profile = "full", App = "test", CreatedAt = Now.ToString("O") };
+        incoming.Data["rowHeight"] = "50";
+        incoming.Data["memo.opacity"] = "0.9";
+        incoming.Data["someday.newKey"] = "1";
+        incoming.Absent.Add("barStyle");
+        SettingsBundlePlan plan = SettingsBundleBuilder.Plan(props, incoming);
+
+        SettingsBundlePlan memo = plan.Only(new HashSet<string> { SettingsKeyCatalog.Find("memo.opacity")!.Group });
+        Assert.Equal("memo.opacity", Assert.Single(memo.Changes).Key);
+        Assert.False(memo.Bundle.Data.ContainsKey("rowHeight"));
+        Assert.Empty(memo.Clear); // 고르지 않은 묶음은 지우지도 않는다
+        Assert.True(memo.Bundle.Data.ContainsKey("someday.newKey")); // 건너뛴 개수를 계속 말할 수 있게
+
+        Assert.False(plan.Only(new HashSet<string>()).HasWork);
+        Assert.Equal(plan.Changes, plan.Only(plan.Changes.Select(c => c.Group).ToHashSet()).Changes);
+        Assert.Equal(3, incoming.Data.Count); // 원본 코드는 그대로
+    }
+
+    [Fact]
     public void A_restore_that_would_change_nothing_says_so_instead_of_reporting_success()
     {
         // M-28 의 무게중심. 상태줄이 "되돌렸습니다"를 말해도 되는지는 이 값으로 갈린다.
