@@ -109,6 +109,13 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _showPreCombatRoster = ReadBool("showPreCombatRoster", true);
         _recordReplay = ReadBool("replay.recordMovement", false);
         _multiMonitorMode = ReadBool("multiMonitorMode", false);
+        _snapToEdges = ReadBool("snapToEdges", true);
+        _combatOnly = ReadBool("combatOnly", false);
+        _combatOnlyDelaySec = ReadInt("combatOnly.delaySeconds", CombatVisibilityGate.DelayDefaultSec);
+        _idleDim = ReadBool("idleDim", false);
+        _idleDimDelaySec = ReadInt("idleDim.delaySeconds", MeterIdleLook.DelayDefaultSec);
+        _idleDimOpacity = ReadInt("idleDim.opacityPercent", MeterIdleLook.OpacityDefault);
+        _headerButtonsAlways = ReadBool("headerButtonsAlways", true);
         _taskbarMode = ReadBool("taskbarMode", false);
         _captureBackend = ReadEnum("captureBackend", "windivert", CaptureBackends);
         _targetInfoDisplayMode = ReadEnum("targetInfoDisplayMode", "hp_full_percent", TargetInfoDisplayModes);
@@ -374,6 +381,47 @@ public sealed class MeterSettings : INotifyPropertyChanged
 
     private bool _multiMonitorMode;
     public bool MultiMonitorMode { get => _multiMonitorMode; set => SetBool(ref _multiMonitorMode, "multiMonitorMode", value); }
+
+    private bool _snapToEdges;
+    /// <summary>미터를 끌 때 모니터 작업 영역 가장자리에 붙인다(<see cref="WindowEdgeSnap"/>).</summary>
+    public bool SnapToEdges { get => _snapToEdges; set => SetBool(ref _snapToEdges, "snapToEdges", value); }
+
+    private bool _combatOnly;
+    /// <summary>전투 중에만 표시 — 전투가 끝나고 <see cref="CombatOnlyDelaySec"/> 초 뒤 숨기고, 전투가 시작되면
+    /// 띄운다. 사용자가 직접 숨긴 미터는 띄우지 않는다(<see cref="CombatVisibilityGate"/>).</summary>
+    public bool CombatOnly { get => _combatOnly; set => SetBool(ref _combatOnly, "combatOnly", value); }
+
+    private int _combatOnlyDelaySec;
+    public int CombatOnlyDelaySec
+    {
+        get => CombatVisibilityGate.ClampDelay(_combatOnlyDelaySec);
+        set => SetInt(ref _combatOnlyDelaySec, "combatOnly.delaySeconds", CombatVisibilityGate.ClampDelay(value));
+    }
+
+    private bool _idleDim;
+    /// <summary>대기 중 자동 투명화(<see cref="MeterIdleLook"/>). 배경만 흐리는 <see cref="MeterOpacity"/> 와
+    /// 달리 글자까지 함께 흐려진다.</summary>
+    public bool IdleDim { get => _idleDim; set => SetBool(ref _idleDim, "idleDim", value); }
+
+    private int _idleDimDelaySec;
+    public int IdleDimDelaySec
+    {
+        get => Math.Clamp(_idleDimDelaySec, MeterIdleLook.DelayMinSec, MeterIdleLook.DelayMaxSec);
+        set => SetInt(ref _idleDimDelaySec, "idleDim.delaySeconds",
+            Math.Clamp(value, MeterIdleLook.DelayMinSec, MeterIdleLook.DelayMaxSec));
+    }
+
+    private int _idleDimOpacity;
+    /// <summary>흐려졌을 때 남는 진하기(%).</summary>
+    public int IdleDimOpacity
+    {
+        get => MeterIdleLook.ClampOpacity(_idleDimOpacity);
+        set => SetInt(ref _idleDimOpacity, "idleDim.opacityPercent", MeterIdleLook.ClampOpacity(value));
+    }
+
+    private bool _headerButtonsAlways;
+    /// <summary>헤더 버튼을 항상 보인다. 끄면 커서를 미터에 올렸을 때만 나온다(자리는 그대로 비워 둔다).</summary>
+    public bool HeaderButtonsAlways { get => _headerButtonsAlways; set => SetBool(ref _headerButtonsAlways, "headerButtonsAlways", value); }
 
     private bool _showJoinPanel;
     /// <summary>Auto-show the party join-request panel when a request arrives. Off = stay hidden; the

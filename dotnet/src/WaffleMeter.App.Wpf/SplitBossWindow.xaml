@@ -62,8 +62,10 @@
                            Visibility="{Binding ClickThroughVisibility}"/>
                 <!-- 계기판은 판때기 대신 스크림이라 회색 아이콘이 게임 화면에 묻힌다. 그 레이아웃에서만
                      잠금 인디케이터와 같은 노란색으로 올린다(다른 레이아웃은 판이 있어 지금도 읽힌다). -->
+                <StackPanel Orientation="Horizontal" Style="{StaticResource HeaderButtonGroup}">
                 <Button Click="OnHistory" ToolTip="전투 기록" Content="{StaticResource Meter.History}" Style="{StaticResource SplitHeaderButton}"/>
                 <Button Click="OnSettings" ToolTip="설정" Content="{StaticResource Meter.Settings}" Style="{StaticResource SplitHeaderButton}"/>
+                </StackPanel>
             </StackPanel>
         </Grid>
     </Border>

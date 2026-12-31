@@ -21,9 +21,11 @@ public sealed class TrayIconController : IDisposable
     /// <param name="recoverInput">'오버레이 입력 복구' 때 미터 말고도 풀어야 할 잠금(메모 잠금). 메모의 Ctrl+클릭
     /// 해제는 GetAsyncKeyState 에 기대는데, 그게 GameGuard 아래에서 막히면 잠긴 메모를 풀 길이 이 메뉴와 설정
     /// 탭뿐이다.</param>
+    /// <param name="openSettings">헤더 버튼은 미터가 숨었거나 화면 밖이면 누를 수 없다.</param>
+    /// <param name="resetPosition">미터를 기본 자리로 옮기고 띄운다.</param>
     public TrayIconController(OverlayWindow window, OverlayController controller, Action exit,
         Action? openReplay = null, Action? loadPacketLog = null, Action? openAetherList = null,
-        Action? recoverInput = null)
+        Action? recoverInput = null, Action? openSettings = null, Action? resetPosition = null)
     {
         _icon = new WinForms.NotifyIcon
         {
@@ -34,6 +36,16 @@ public sealed class TrayIconController : IDisposable
 
         var menu = new WinForms.ContextMenuStrip();
         menu.Items.Add("보이기/숨기기", null, (_, _) => window.Dispatcher.Invoke(controller.ToggleVisibility));
+        if (openSettings is not null)
+        {
+            menu.Items.Add("환경설정 열기", null, (_, _) => window.Dispatcher.Invoke(openSettings));
+        }
+
+        if (resetPosition is not null)
+        {
+            menu.Items.Add("미터 위치 초기화", null, (_, _) => window.Dispatcher.Invoke(resetPosition));
+        }
+
         menu.Items.Add("오버레이 입력 복구", null, (_, _) => window.Dispatcher.Invoke(() =>
         {
             window.SetClickThrough(false);

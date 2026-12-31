@@ -23,6 +23,8 @@
         <Setter Property="CornerRadius" Value="10"/>
         <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
         <Setter Property="Padding" Value="{Binding Layout.PanelPadding}"/>
+        <!-- 대기 중 자동 투명화. 창이 아니라 이 껍데기를 흐린다 — Window.Opacity 의 주인은 자동 숨김이다. -->
+        <Setter Property="local:SmoothOpacity.Target" Value="{Binding DimOpacity, FallbackValue=1}"/>
         <Setter Property="TextElement.FontFamily"
                 Value="{Binding Settings.FontFamily, Converter={StaticResource Chrome.FontConv}}"/>
         <Setter Property="Background">
@@ -58,6 +60,16 @@
                 </MultiDataTrigger.Conditions>
                 <Setter Property="Background" Value="Transparent"/>
             </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 헤더 버튼 묶음. 안 보일 때는 눌리지도 않는다 — 안 보이는 종료 버튼이 눌리면 안 된다. -->
+    <Style x:Key="HeaderButtonGroup" TargetType="Panel">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HeaderButtonsShown}" Value="False">
+                <Setter Property="local:SmoothOpacity.Target" Value="0"/>
+                <Setter Property="IsHitTestVisible" Value="False"/>
+            </DataTrigger>
         </Style.Triggers>
     </Style>
 

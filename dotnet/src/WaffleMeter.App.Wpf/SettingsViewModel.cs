@@ -1903,6 +1903,20 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         set { _controller.SetAutoHide(value); OnPropertyChanged(); }
     }
 
+    public bool CombatOnly { get => _settings.CombatOnly; set { _settings.CombatOnly = value; OnPropertyChanged(); } }
+
+    public int CombatOnlyDelaySec { get => _settings.CombatOnlyDelaySec; set { _settings.CombatOnlyDelaySec = value; OnPropertyChanged(); } }
+
+    public bool IdleDim { get => _settings.IdleDim; set { _settings.IdleDim = value; OnPropertyChanged(); } }
+
+    public int IdleDimDelaySec { get => _settings.IdleDimDelaySec; set { _settings.IdleDimDelaySec = value; OnPropertyChanged(); } }
+
+    public int IdleDimOpacity { get => _settings.IdleDimOpacity; set { _settings.IdleDimOpacity = value; OnPropertyChanged(); } }
+
+    public bool HeaderButtonsAlways { get => _settings.HeaderButtonsAlways; set { _settings.HeaderButtonsAlways = value; OnPropertyChanged(); } }
+
+    public bool SnapToEdges { get => _settings.SnapToEdges; set { _settings.SnapToEdges = value; OnPropertyChanged(); } }
+
     public bool KeepOverlayWhenMeterHidden
     {
         get => _controller.KeepOverlayWhenHidden;
