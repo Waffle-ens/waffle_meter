@@ -78,6 +78,16 @@ public sealed class ScheduleTimersTests
     }
 
     [Theory]
+    [InlineData(true, true, 1, true, false, true)]
+    [InlineData(false, true, 1, true, false, false)]
+    [InlineData(true, false, 1, false, false, false)] // 게임이 뒤로 갔거나 미터를 숨겼다
+    [InlineData(true, true, 0, false, false, false)] // 보여 줄 줄이 없다
+    [InlineData(true, true, 1, true, true, false)]
+    [InlineData(true, true, 1, false, true, true)]
+    public void The_window_shows_only_when_it_has_something_to_say(bool show, bool overlays, int rows, bool hide, bool combat, bool expected) =>
+        Assert.Equal(expected, ScheduleTimers.IsVisible(show, overlays, rows, hide, combat));
+
+    [Theory]
     [InlineData(1, "0:01")]
     [InlineData(59_001, "1:00")]
     [InlineData(258_000, "4:18")]

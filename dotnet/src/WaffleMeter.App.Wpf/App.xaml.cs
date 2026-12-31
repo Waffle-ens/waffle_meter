@@ -713,6 +713,9 @@ public partial class App : Application
         // 전투 보조: 무적 화면 효과 · 공격 방향 오버레이(설정 '전투 보조' 탭, 둘 다 기본 꺼짐).
         WireCombatAssist(services, window);
 
+        // 일정 타이머: 설정 '알림' 탭의 토글이 켜고 끈다(기본 꺼짐).
+        WireScheduleTimer(services);
+
         // Capture runs in the elevated CaptureHost; the UI connects over the pipe (no admin here).
         // EnsureServing (below) already launches the helper, absorbs any UAC prompt, and WAITS for the
         // pipe to appear before we connect — so by connect time a healthy helper accepts in milliseconds.
@@ -3076,6 +3079,9 @@ public partial class App : Application
                 }
 
                 break;
+            case "schedule":
+                ResetScheduleTimerPosition(services);
+                break;
             case "memo":
                 services.Props.SetProperty("memoPanelX", string.Empty);
                 services.Props.SetProperty("memoPanelY", string.Empty);
@@ -3208,6 +3214,7 @@ public partial class App : Application
 
         ReflowBuffOverlay();     // 폭 상한까지 다시 잡아야 하는 두 창은 자기 경로로 간다
         ReflowCooldownOverlay();
+        ReflowScheduleTimer();
     }
 
     /// <summary>버프 오버레이의 폭 상한과 실제 위치를 "집"(사용자가 정한 좌표)에서 다시 계산한다. 이 창만
@@ -4171,6 +4178,7 @@ public partial class App : Application
         _buffPresets?.Dispose();
         _memoTimer?.Stop();
         StopCombatAssist();
+        _scheduleTimer?.Stop();
         _memoViewModel?.Flush(); // 디바운스 중인 메모 본문(마지막 0.7초)
         _joinPanel?.CommitPendingMemo();
         _tray?.Dispose();

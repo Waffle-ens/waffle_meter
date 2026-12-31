@@ -72,6 +72,18 @@ public static class ScheduleTimers
             .ToArray();
     }
 
+    /// <summary>창을 띄울지. 보여 줄 줄이 없으면 숨는다.</summary>
+    public static bool IsVisible(bool show, bool overlaysShown, int rows, bool hideInCombat, bool inCombat) =>
+        show && overlaysShown && rows > 0 && !(hideInCombat && inCombat);
+
+    /// <summary>시각 뒤에 붙는 말: "20:00 시작", "21:00 출현".</summary>
+    public static string VerbOf(ScheduleKind kind) => kind switch
+    {
+        ScheduleKind.Shugo => "시작",
+        ScheduleKind.Custom => "알람",
+        _ => "출현",
+    };
+
     public static ScheduleStage StageOf(long targetMs, long nowMs) => (targetMs - nowMs) switch
     {
         <= 0 => ScheduleStage.Now,

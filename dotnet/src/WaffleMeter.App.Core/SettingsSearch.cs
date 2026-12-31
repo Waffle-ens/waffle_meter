@@ -52,6 +52,7 @@ public static class SettingsSearch
         ["alarms.fieldBossEnabled"] = "필보 젠 시간",
         ["alarms.groggyEnabled"] = "무력화 기절",
         ["alarms.custom"] = "타이머 예약 시간",
+        ["schedule.show"] = "남은 시간 다음 이벤트 시계 카운트다운 오버레이",
         ["showPreCombatRoster"] = "파티원 미리 보기 명단",
         ["dummy.testMode"] = "샌드백 연습 dps 측정",
         ["replay.recordMovement"] = "다시 보기 녹화 이동",

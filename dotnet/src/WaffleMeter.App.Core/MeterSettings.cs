@@ -194,6 +194,13 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _memoOpacity = ReadDouble("memo.opacity", MemoOpacityDefault);
         _memoTextColor = ReadString("memo.textColor", "#FFFFFF");
         _memoLocked = ReadBool("memo.locked", false);
+        _scheduleShow = ReadBool("schedule.show", false);
+        _scheduleShugo = ReadBool("schedule.shugo", true);
+        _scheduleFieldBoss = ReadBool("schedule.fieldBoss", true);
+        _scheduleKaira = ReadBool("schedule.kaira", true);
+        _scheduleCustom = ReadBool("schedule.custom", true);
+        _scheduleWithinMinutes = ReadInt("schedule.withinMinutes", 60);
+        _scheduleHideInCombat = ReadBool("schedule.hideInCombat", true);
         _invulnEdge = ReadBool("assist.invulnEdge", false);
         _invulnEdgeSalvation = ReadBool("assist.invulnEdge.salvation", true);
         _invulnEdgeBarrier = ReadBool("assist.invulnEdge.barrier", true);
@@ -826,6 +833,40 @@ public sealed class MeterSettings : INotifyPropertyChanged
     /// 미터의 클릭 통과(Ctrl+T)와는 <b>독립</b>이다. 푸는 길은 셋: Ctrl+잠금 버튼 클릭, 설정 '메모' 탭의 잠금
     /// 토글, 트레이 '오버레이 입력 복구'.</summary>
     public bool MemoLocked { get => _memoLocked; set => SetBool(ref _memoLocked, "memo.locked", value); }
+
+    // ---- 일정 타이머 ----
+    /// <summary>한 번에 보여 주는 줄 수. 게임 화면을 덮지 않을 만큼만.</summary>
+    public const int ScheduleMaxRows = 5;
+
+    private bool _scheduleShow;
+    /// <summary>다음 일정까지 남은 시간을 게임 위에 띄운다. 기본 꺼짐. 알림(소리)과는 따로 켜고 끈다.</summary>
+    public bool ScheduleShow { get => _scheduleShow; set => SetBool(ref _scheduleShow, "schedule.show", value); }
+
+    private bool _scheduleShugo;
+    public bool ScheduleShugo { get => _scheduleShugo; set => SetBool(ref _scheduleShugo, "schedule.shugo", value); }
+
+    private bool _scheduleFieldBoss;
+    public bool ScheduleFieldBoss { get => _scheduleFieldBoss; set => SetBool(ref _scheduleFieldBoss, "schedule.fieldBoss", value); }
+
+    private bool _scheduleKaira;
+    public bool ScheduleKaira { get => _scheduleKaira; set => SetBool(ref _scheduleKaira, "schedule.kaira", value); }
+
+    private bool _scheduleCustom;
+    public bool ScheduleCustom { get => _scheduleCustom; set => SetBool(ref _scheduleCustom, "schedule.custom", value); }
+
+    private int _scheduleWithinMinutes;
+    /// <summary>이 시간 안에 오는 일정만 보인다. 0 = 언제나.</summary>
+    public int ScheduleWithinMinutes
+    {
+        get => Math.Clamp(_scheduleWithinMinutes, 0, 24 * 60);
+        set => SetInt(ref _scheduleWithinMinutes, "schedule.withinMinutes", Math.Clamp(value, 0, 24 * 60));
+    }
+
+    private bool _scheduleHideInCombat;
+    public bool ScheduleHideInCombat { get => _scheduleHideInCombat; set => SetBool(ref _scheduleHideInCombat, "schedule.hideInCombat", value); }
+
+    public ScheduleTimerOptions ScheduleOptions =>
+        new(ScheduleShugo, ScheduleFieldBoss, ScheduleKaira, ScheduleCustom, ScheduleWithinMinutes, ScheduleMaxRows);
 
     // ---- 전투 보조: 무적 화면 효과 · 공격 방향 ----
     private bool _invulnEdge;
