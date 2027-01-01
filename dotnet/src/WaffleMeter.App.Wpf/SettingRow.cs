@@ -17,10 +17,13 @@ public static class SettingRow
     public static string? GetKeys(DependencyObject d) => (string?)d.GetValue(KeysProperty);
 
     public static void SetKeys(DependencyObject d, string? value) => d.SetValue(KeysProperty, value);
+
+    internal static string[] SplitKeys(DependencyObject d) =>
+        (GetKeys(d) ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
 
 /// <summary>
-/// 기본값과 다른 줄에 점과 ↺ 를, 섹션 제목 옆에 "섹션 초기화 (N)" 을 붙인다. 줄마다 XAML 에 버튼을 적지 않고 이름표가
+/// 기본값과 다른 줄에 점과 ↺ 를, 카드 머리 오른쪽에 "↺ 초기화 N" 을 붙인다. 줄마다 XAML 에 버튼을 적지 않고 이름표가
 /// 붙은 제목을 찾아 감싼다 — 새 줄은 이름표만 달면 된다.
 /// </summary>
 public sealed class SettingRowMarks
@@ -48,12 +51,10 @@ public sealed class SettingRowMarks
         foreach (TextBlock title in SettingTitles.In(root).ToArray())
         {
             bool isSection = SettingTitles.IsSection(title);
-            string[] keys = (SettingRow.GetKeys(title) ?? string.Empty)
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Where(SettingsDefaults.CanReset).ToArray();
+            string[] keys = SettingRow.SplitKeys(title).Where(SettingsDefaults.CanReset).ToArray();
             if (isSection)
             {
-                var reset = new Button { Style = _buttonStyle, Margin = new Thickness(6, 0, 0, 0), Visibility = Visibility.Collapsed };
+                var reset = new Button { Style = _buttonStyle, Margin = new Thickness(6, 0, -6, 0), Visibility = Visibility.Collapsed };
                 section = new Section(title, reset, [.. keys]);
                 Section current = section;
                 reset.Click += (_, _) =>
@@ -65,7 +66,10 @@ public sealed class SettingRowMarks
                     }
                 };
                 _sections.Add(section);
-                Wrap(title, reset);
+                // 카드 머리의 오른쪽, 스위치가 있으면 그 왼쪽.
+                var head = (DockPanel)title.Parent;
+                DockPanel.SetDock(reset, Dock.Right);
+                head.Children.Insert(head.Children.IndexOf(title), reset);
             }
             else if (keys.Length > 0)
             {
@@ -81,6 +85,13 @@ public sealed class SettingRowMarks
         viewModel.Theme.Changed += OnChanged;
         Refresh();
     }
+
+    /// <summary>표시를 다시 센 뒤.</summary>
+    public event Action? Refreshed;
+
+    /// <summary>이 쪽에서 되돌릴 수 있는 설정 키 전부.</summary>
+    public static IReadOnlyList<string> KeysIn(DependencyObject page) =>
+        [.. SettingTitles.In(page).SelectMany(t => SettingRow.SplitKeys(t)).Where(SettingsDefaults.CanReset).Distinct()];
 
     public int RowCount => _rows.Count;
 
@@ -104,9 +115,11 @@ public sealed class SettingRowMarks
         foreach (Section section in _sections)
         {
             int count = section.Keys.Distinct().Count(modified.Contains);
-            section.Reset.Content = $"섹션 초기화 ({count})";
+            section.Reset.Content = $"↺ 초기화 {count}";
             section.Reset.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        Refreshed?.Invoke();
     }
 
     private void OnChanged(object? sender, EventArgs e) => Queue();
@@ -217,7 +230,7 @@ public static class SettingSearchIndex
 
                 bool isSection = SettingTitles.IsSection(title);
                 section = isSection ? title.Text : section;
-                string[] keys = (SettingRow.GetKeys(title) ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries);
+                string[] keys = SettingRow.SplitKeys(title);
                 hits.Add(new SettingSearchHit(
                     new SettingsSearchEntry(tab, tabLabel(tab), isSection ? string.Empty : section, title.Text, Description(title), keys), title));
             }
@@ -244,9 +257,16 @@ public static class SettingSearchIndex
     {
         // 변경 표시가 제목을 한 겹 감싸고 있을 수 있다.
         FrameworkElement anchor = title.Parent is DockPanel { Name: SettingRowMarks.HostName } host ? host : title;
-        return anchor.Parent is not Panel parent
-            ? string.Empty
-            : parent.Children.OfType<UIElement>().SkipWhile(c => !ReferenceEquals(c, anchor)).Skip(1)
-                .OfType<TextBlock>().FirstOrDefault(t => SettingTitles.HasStyle(t, "SettingDesc"))?.Text ?? string.Empty;
+        return (After(anchor).FirstOrDefault(IsDescription)
+            // 카드 제목 옆에 설명이 없으면 카드 머리 바로 아래의 안내 글이 그 설명이다.
+            ?? (SettingTitles.IsSection(title) && anchor.Parent is FrameworkElement head
+                ? (After(head).FirstOrDefault() as StackPanel)?.Children.OfType<TextBlock>().FirstOrDefault(IsDescription)
+                : null) as UIElement) is TextBlock found ? found.Text : string.Empty;
+
+        static IEnumerable<UIElement> After(FrameworkElement at) => at.Parent is Panel parent
+            ? parent.Children.OfType<UIElement>().SkipWhile(c => !ReferenceEquals(c, at)).Skip(1) : [];
+
+        static bool IsDescription(UIElement e) =>
+            e is TextBlock t && (SettingTitles.HasStyle(t, "SettingDesc") || SettingTitles.HasStyle(t, "SectionNote"));
     }
 }

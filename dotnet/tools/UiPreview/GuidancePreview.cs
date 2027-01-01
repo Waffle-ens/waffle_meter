@@ -144,11 +144,11 @@ internal static class GuidancePreview
 
         svm.ApplyUpdateStatus(new UpdateService.CheckStatus(UpdateService.CheckState.Idle, string.Empty));
         Check($"{skin}: 재시작 뒤 지난 실패가 보인다", svm.LastUpdateFailureText.Contains("네트워크 N3"));
-        Shot("display", "last");
+        Shot("about", "last");
         svm.ApplyUpdateStatus(new UpdateService.CheckStatus(UpdateService.CheckState.Failed, failure.Summary, failure));
         Check($"{skin}: 지금 실패에는 분류 코드가 붙고 지난 실패 줄은 비운다",
             svm.UpdateStatusDetail.StartsWith("디스크·권한 D1") && svm.LastUpdateFailureText.Length == 0);
-        Shot("display", "failed");
+        Shot("about", "failed");
         Shot("advanced", "advanced");
     }
 

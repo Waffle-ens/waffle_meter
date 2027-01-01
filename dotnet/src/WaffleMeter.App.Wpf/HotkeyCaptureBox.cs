@@ -67,6 +67,7 @@ public sealed class HotkeyCaptureBox : TextBox
             ClearValue(ForegroundProperty);
             UpdateText();
         };
+        UpdateText(); // 미지정(null)으로 시작하면 값이 바뀐 적이 없어 "미지정" 이 안 적힌다
     }
 
     /// <summary>

@@ -44,6 +44,9 @@ public sealed class ImportGroupViewModel(string name, IReadOnlyList<SettingsChan
 /// <summary>A label/value choice for a settings ComboBox.</summary>
 public sealed record SettingOption(string Label, string Value);
 
+/// <summary>레이아웃 카드 한 장. 두 비율은 카드에 그리는 작은 그림의 막대 길이다.</summary>
+public sealed record LayoutOption(string Label, string Value, string Summary, double BossShare, double RowShare);
+
 /// <summary>One row of the per-character consent management list (immutable; the collection is rebuilt on
 /// change). The public toggle binds <c>IsPublic</c> one-way and routes the change through a Click handler.</summary>
 public sealed class ConsentCharacterRow
@@ -322,8 +325,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     /// <summary>레이아웃 3종. 목록 정본은 <see cref="MeterLayout.All"/> 하나다 — 여기에 리터럴로
     /// 다시 적으면 MeterSettings 의 허용값(같은 곳에서 가져온다)과 조용히 어긋난다.</summary>
-    public IReadOnlyList<SettingOption> MeterLayouts { get; } =
-        MeterLayout.All.Select(l => new SettingOption(l.Label, l.Id)).ToArray();
+    public IReadOnlyList<LayoutOption> MeterLayouts { get; } = MeterLayout.All.Select(l => l.Id switch
+    {
+        "battlefield" => new LayoutOption(l.Label, l.Id, "보스 정보 아래 순위 카드", 1, 0.64),
+        "dashboard" => new LayoutOption(l.Label, l.Id, "투명 배경 · 큰 체력 비율", 0.7, 0.52),
+        _ => new LayoutOption(l.Label, l.Id, "틈 없이 붙인 행", 0.7, 0.64),
+    }).ToArray();
 
     public IReadOnlyList<SettingOption> TierEffectModes { get; } = new[]
     {
@@ -493,7 +500,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 _ => "시스템 글꼴",
             };
             string hangul = GlyphFallback.CanRender(name, "가") ? string.Empty : " · 한글 미지원(이름은 맑은 고딕으로 대체)";
-            return $"현재 글꼴 — {name} ({where}){hangul}";
+            return $"지금 글꼴 · {name} ({where}){hangul}";
         }
     }
 
@@ -574,14 +581,14 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>슬라이더 제목. 배율과 **지금 레이아웃에서의 실제 높이**를 함께 보여 준다.</summary>
+    /// <summary>슬라이더 설명. 배율이 **지금 레이아웃에서** 실제로 몇 px 인지 말한다.</summary>
     public string BossSlotHeightHint
     {
         get
         {
             MeterLayout layout = MeterLayout.For(_settings.MeterLayoutId);
             double px = MeterLayout.BossSlotHeight(layout.BossStyle, _settings.BossSlotScalePercent);
-            return $"보스칸 높이 — {_settings.BossSlotScalePercent}% ({px:0}px)";
+            return $"지금 레이아웃에서는 높이가 {px:0}px입니다.";
         }
     }
 
@@ -601,12 +608,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
             _settings.MeterScalePercent = p;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(MeterScaleTitle));
             OnPropertyChanged(nameof(MeterScaleHint));
         }
     }
-
-    public string MeterScaleTitle => $"미터 크기 — {_settings.MeterScalePercent}%";
 
     /// <summary>
     /// 지금 화면과 지금 미터가 실제로 어떤 관계인지 보고한다 — "현재 화면 1920×1080 · 미터 폭 490px (화면의 25.5%)".
@@ -631,7 +635,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     {
         _rollback.Rebase(_services.Props, "meterScalePercent");
         OnPropertyChanged(nameof(MeterScalePercent));
-        OnPropertyChanged(nameof(MeterScaleTitle));
         OnPropertyChanged(nameof(MeterScaleHint));
     }
 
@@ -2482,16 +2485,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     // ---- nav rail + footer ----
 
-    /// <summary>
-    /// The canonical tab keys, in nav-rail order. This is the SOURCE OF TRUTH — the XAML's
-    /// <c>ListBoxItem.Tag</c> and each panel's <c>ConverterParameter</c> must agree with it, and
-    /// <see cref="SettingsWindow"/> checks that at construction (see <c>VerifyNavContract</c>).
-    /// </summary>
-    public static readonly string[] NavKeys =
-    {
-        "display", "theme", "window", "buffs", "cooldown", "memo", "assist", "alarms",
-        "battle", "hotkeys", "stats", "mystats", "gameopt", "advanced",
-    };
+    /// <summary>쪽 키, 왼쪽 탐색 순서대로. 목록의 정본은 <see cref="SettingsPages"/> 이고, 창이 만들어질 때 각 패널의
+    /// <c>ConverterParameter</c> 와 맞는지 검사한다(<c>SettingsWindow.VerifyNavContract</c>).</summary>
+    public static readonly string[] NavKeys = [.. SettingsPages.All.Select(p => p.Key)];
 
     private string _selectedNav = NavKeys[0];
 
@@ -2588,7 +2584,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     // ---- skin (overall style preset) ----
-    public IReadOnlyList<SkinManager.SkinOption> Skins => SkinManager.Skins;
+    public IReadOnlyList<SkinManager.SkinCard> Skins => SkinManager.Cards;
 
     /// <summary>Active skin preset; applied + persisted live (swaps the Skin.* palette app-wide).</summary>
     public string Skin

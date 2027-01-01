@@ -51,9 +51,10 @@ internal static class Program
             return;
         }
 
-        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") is "motion" or "applicant" or "namefx" or "rows" or "schedule" or "layout" or "web")
+        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") is "motion" or "applicant" or "namefx" or "rows" or "pages" or "schedule" or "layout" or "web")
         {
-            var two = new[] { "Dark", "Light" }.ToDictionary(
+            bool everySkin = Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "pages";
+            var two = (everySkin ? new[] { "Dark", "Midnight", "Slate", "Light" } : ["Dark", "Light"]).ToDictionary(
                 s => s, s => new ResourceDictionary { Source = new Uri($"pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.{s}.xaml") });
             var ownProps = new PropertyHandler();
             if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "motion")
@@ -67,6 +68,10 @@ internal static class Program
             else if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "rows")
             {
                 SettingRowsPreview.Run(two, outDir);
+            }
+            else if (everySkin)
+            {
+                SettingsPagesPreview.Run(two, outDir);
             }
             else if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "schedule")
             {
@@ -1000,7 +1005,7 @@ internal static class Program
         Check("null from the card grid does not erase the font", settings.FontFamily == "Segoe UI");
         vm.SystemFontSelection = null; // and the mirror case
         Check("null from the system dropdown does not erase the font", settings.FontFamily == "Segoe UI");
-        Check("현재 글꼴 line names the system font", vm.CurrentFontStatus.Contains("Segoe UI") && vm.CurrentFontStatus.Contains("시스템"));
+        Check("지금 글꼴 line names the system font", vm.CurrentFontStatus.Contains("Segoe UI") && vm.CurrentFontStatus.Contains("시스템"));
 
         vm.FontFamily = SettingsViewModel.DefaultFontFamily;
         Check("default font is a real card", vm.FontCards.Any(c => c.Value == SettingsViewModel.DefaultFontFamily && c.IsDefault));
@@ -1048,8 +1053,8 @@ internal static class Program
         //    가장 헷갈리는 실패가 된다.
         vm.BossSlotScalePercent = 80;
         Check("BossSlotScalePercent", settings.BossSlotScalePercent == 80 && props.GetProperty("bossSlotScale") == "80");
-        Check($"보스칸 높이 라벨이 실제 px 를 말한다 ({vm.BossSlotHeightHint})",
-            vm.BossSlotHeightHint.Contains("80%") && vm.BossSlotHeightHint.Contains("px"));
+        Check($"보스칸 높이 설명이 지금 레이아웃의 실제 px 를 말한다 ({vm.BossSlotHeightHint})",
+            vm.BossSlotHeightHint.Contains(MeterLayout.BossSlotHeight(MeterLayout.For("battlefield").BossStyle, 80).ToString("0") + "px"));
         var bossProbe = new OverlayViewModel("1.7.8", settings, theme);
         bossProbe.RefreshLayout();
         double bossAt80 = bossProbe.Layout.BossHeight;
@@ -1769,18 +1774,15 @@ internal static class Program
             }
         }
 
-        // Only Dark and Light get shots: those two are the pair that actually disagree about contrast
-        // (Skin.AccentSoft over the near-white Light RowBg is where selection states go invisible).
-        // Midnight/Slate are Dark's palette with different hues and have never regressed independently.
         bool contractChecked = false;
-        foreach (string skinName in new[] { "Dark", "Light" })
+        foreach (string skinName in new[] { "Dark", "Light", "Midnight", "Slate" })
         {
             SettingsWindow? window = null;
             try
             {
                 // 팔레트만 주입하면 VM 은 스킨이 바뀐 걸 모른다 — 닉네임 효과 미리보기가 라이트 화면에서도
                 // 다크 변형을 그려, 라이트 색이 배경에 묻히는지 판단할 수 없었다(실제로 그렇게 오판했다).
-                vm.Skin = skinName == "Light" ? "light" : "dark";
+                vm.Skin = skinName.ToLowerInvariant();
                 window = new SettingsWindow(vm);
                 window.Resources.MergedDictionaries.Insert(0, skins[skinName]);
                 window.Left = -10000;
@@ -1788,34 +1790,34 @@ internal static class Program
                 window.Show();
                 Drain(window.Dispatcher);
 
-                var nav = FindVisualChild<System.Windows.Controls.ListBox>(window);
+                var nav = window.FindName("NavRail") as System.Windows.Controls.ListBox;
                 var scroll = window.FindName("ContentScroll") as System.Windows.Controls.ScrollViewer;
-                var panelHost = scroll?.Content as System.Windows.Controls.Grid;
+                var panelHost = window.FindName("Pages") as System.Windows.Controls.Grid;
 
                 if (nav is null || panelHost is null)
                 {
-                    Check($"{skinName}: nav ListBox + ContentScroll>Grid found", false);
+                    Check($"{skinName}: NavRail + Pages found", false);
                     continue;
                 }
 
                 List<string> navKeys = nav.Items
-                    .OfType<System.Windows.Controls.ListBoxItem>()
-                    .Select(i => i.Tag as string)
-                    .Where(t => !string.IsNullOrEmpty(t))
-                    .Select(t => t!)
+                    .OfType<SettingsNavItem>()
+                    .Select(i => i.Key)
                     .ToList();
 
                 if (!contractChecked)
                 {
+                    vm.SelectedNav = "look"; // 글꼴 카드가 있는 쪽. 접혀 있으면 아직 만들어지지 않는다
+                    Drain(window.Dispatcher);
                     // The font grid must not host its own ScrollViewer. WPF's ScrollViewer marks MouseWheel
                     // Handled whether or not it can actually scroll, so a nested one inside the shared
                     // ContentScroll means the settings window stops scrolling whenever the cursor is over the
                     // cards. ScrollBarVisibility="Disabled" does NOT fix it — only removing the scroll host does.
                     if (window.FindName("FontCardList") is DependencyObject cards)
                     {
-                        // The WrapPanel proves the visual tree is actually built — without it a null
+                        // The CardGrid proves the visual tree is actually built — without it a null
                         // ScrollViewer would mean "nothing realized yet", not "no scroll host".
-                        bool realized = FindVisualChild<System.Windows.Controls.WrapPanel>(cards) is not null;
+                        bool realized = FindVisualChild<CardGrid>(cards) is not null;
                         Check("font card grid is realized", realized);
                         Check("font card grid hosts no ScrollViewer (mouse wheel reaches the page)",
                             realized && FindVisualChild<System.Windows.Controls.ScrollViewer>(cards) is null);
@@ -1920,7 +1922,7 @@ internal static class Program
                     // The font grid sits below the fold. Capture it in BOTH skins: Skin.AccentSoft over the
                     // near-white Light RowBg is exactly where a selection state goes invisible, and the whole
                     // point of the cards is that you can tell which one is picked.
-                    if (key == "display"
+                    if (key == "look"
                         && window.FindName("FontSectionHeader") is FrameworkElement fontHeader
                         && scroll is not null)
                     {
@@ -1942,7 +1944,7 @@ internal static class Program
                     // 레이아웃 미리보기 — 세 레이아웃을 돌며 미리보기 카드와 '정하는 것 / 잠기는 설정'이
                     // 함께 바뀌는지. 카드는 **진짜** BossBarView·MeterRowsView 를 그리므로, 여기서 비는
                     // 것은 미터에서도 빈다.
-                    if (key == "display" && skinName == "Dark" && scroll is not null)
+                    if (key == "look" && skinName == "Dark" && scroll is not null)
                     {
                         string savedLayout = vm.MeterLayoutId;
                         foreach (var lay in WaffleMeter.App.Core.MeterLayout.All)
@@ -1963,7 +1965,7 @@ internal static class Program
 
                             if (layHeader is not null)
                             {
-                                double y = layHeader.TransformToAncestor(panelHost).Transform(new Point(0, 0)).Y;
+                                double y = layHeader.TransformToAncestor((System.Windows.Media.Visual)scroll.Content).Transform(new Point(0, 0)).Y;
                                 scroll.ScrollToVerticalOffset(Math.Max(0.0, y - 12.0));
                                 scroll.UpdateLayout();
                             }
@@ -1973,7 +1975,7 @@ internal static class Program
                             // 다 안 들어가므로 따로 잡는다 — 접히는 쪽(전장엔 잠금이 없다)을 봐야 한다.
                             if (window.FindName("LayoutNotesAnchor") is FrameworkElement notes)
                             {
-                                double ny = notes.TransformToAncestor(panelHost).Transform(new Point(0, 0)).Y;
+                                double ny = notes.TransformToAncestor((System.Windows.Media.Visual)scroll.Content).Transform(new Point(0, 0)).Y;
                                 scroll.ScrollToVerticalOffset(Math.Max(0.0, ny - 12.0));
                                 scroll.UpdateLayout();
                                 RenderToPng(window, Path.Combine(outDir, $"settings_layout_notes_{lay.Id}_Dark.png"), fixedSize: true);
@@ -2737,7 +2739,7 @@ internal static class Program
         var ssettings = new MeterSettings(sp);
         var svm = new SettingsViewModel(new MeterServices(sp), ssettings, new MeterColorTheme(sp), new SkinManager(sp),
             new OverlayController(new OverlayWindow(), sp), new HotkeyHandler(sp),
-            new BuffPresetManager(ssettings, _ => { }, _ => { }), new GameOptimizerService()) { SelectedNav = "display" };
+            new BuffPresetManager(ssettings, _ => { }, _ => { }), new GameOptimizerService()) { SelectedNav = "about" };
 
         void Shot(string name, string skin)
         {
@@ -2843,6 +2845,13 @@ internal static class Program
         }
 
         var rtb = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        var back = new DrawingVisual(); // 창 배경은 내용 밖에 있어 따로 칠한다
+        using (DrawingContext dc = back.RenderOpen())
+        {
+            dc.DrawRectangle(window.Background, null, new Rect(0, 0, width, height));
+        }
+
+        rtb.Render(back);
         rtb.Render(content);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(rtb));
