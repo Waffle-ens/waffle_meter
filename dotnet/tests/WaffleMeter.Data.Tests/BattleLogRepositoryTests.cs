@@ -75,4 +75,24 @@ public sealed class BattleLogRepositoryTests
         Assert.Equal(30, repo.GetAll().Count(l => l.Report.Target!.Mob.IsDummy));  // 허수아비 정원 30
         Assert.Single(repo.GetAll(), l => !l.Report.Target!.Mob.IsDummy);          // 보스 전투는 살아 있다
     }
+
+    [Fact]
+    public void Lowering_the_limit_drops_the_oldest_of_each_kind()
+    {
+        var repo = new BattleLogRepository();
+        repo.SetLimit(50);
+        for (int i = 0; i < 40; i++)
+        {
+            repo.Save(Log(100 + i, 2301008, 1_000_000 + i, 1_030_000 + i, damage: 100));
+            repo.Save(Log(200, 2300229, 1_000_000 + i, 1_030_000 + i, damage: 100, isDummy: true));
+        }
+
+        Assert.Equal(80, repo.GetAll().Count);
+
+        repo.SetLimit(30);
+
+        Assert.Equal(30, repo.GetAll().Count(l => l.Report.Target!.Mob.IsDummy));
+        Assert.Equal(1_000_010, repo.GetAll().First(l => !l.Report.Target!.Mob.IsDummy).Report.BattleStart);
+        Assert.Equal(60, repo.GetAll().Count);
+    }
 }

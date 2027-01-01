@@ -82,7 +82,7 @@ public partial class App
     /// <summary>전투가 끝났어도 미터를 숨기면 안 되는 동안 — 사용자가 미터에서 연 창을 쓰는 중이거나 미터를
     /// 들여다보는 중이다.</summary>
     private bool KeepMeterUp() =>
-        _settingsWindow is not null || _viewingHistory || _historyPanelVisible || _detailWindow is not null || _webBattles is not null
+        _settingsWindow is not null || _viewingHistory || _historyPanelVisible || _detailWindow is not null
         || CursorOverMeter();
 
     private void RefreshIdleLook(OverlayViewModel viewModel, MeterSettings settings)

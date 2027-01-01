@@ -55,6 +55,7 @@ public static class SettingsSearch
         ["schedule.show"] = "남은 시간 다음 이벤트 시계 카운트다운 오버레이",
         ["showPreCombatRoster"] = "파티원 미리 보기 명단",
         ["dummy.testMode"] = "샌드백 연습 dps 측정",
+        [BattleHistoryRetention.Key] = "히스토리 저장 최대 지난 전투 삭제",
         ["replay.recordMovement"] = "다시 보기 녹화 이동",
         ["hotkey"] = "핫키 키보드 리셋 단축",
         ["hideHotkey"] = "핫키 키보드 숨기기 단축",

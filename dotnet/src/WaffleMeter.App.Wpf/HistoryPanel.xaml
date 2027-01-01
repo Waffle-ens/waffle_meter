@@ -9,115 +9,411 @@
         Topmost="True"
         ResizeMode="CanResize"
         SizeToContent="Manual"
-        Width="320" Height="640" MaxHeight="640" MinWidth="260" MinHeight="160"
+        Width="800" Height="640" MinWidth="760" MinHeight="440"
         Left="40" Top="40"
         FontFamily="Segoe UI">
     <Window.Resources>
-        <local:FontFamilyConverter x:Key="FontConv"/>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/HistoryChrome.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <local:FontFamilyConverter x:Key="FontConv"/>
 
-        <!-- Replay: a round accent-tinted play button on the row, matching the meter's transport chrome.
-             Only present on rows whose battle actually has a recording (see BattleHistoryRowViewModel). -->
-        <Style x:Key="RowReplayButton" TargetType="Button">
-            <Setter Property="Width" Value="26"/>
-            <Setter Property="Height" Value="26"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
-            <Setter Property="FontSize" Value="10"/>
-            <Setter Property="ToolTip" Value="이 전투 리플레이 보기"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="bg" CornerRadius="13" Background="#38000000"
-                                BorderBrush="{DynamicResource Skin.SoftBorder}" BorderThickness="1">
-                            <TextBlock Text="▶" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}"
-                                       Margin="2,0,0,0"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource Skin.AccentSoft}"/>
-                                <Setter TargetName="bg" Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource Skin.Accent}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+            <!-- ── 목록 ── -->
+            <DataTemplate DataType="{x:Type local:BattleDayRow}">
+                <StackPanel Orientation="Horizontal" Margin="6,6,6,6">
+                    <TextBlock Text="{Binding Label}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Skin.NoteFg}"/>
+                    <TextBlock Text="{Binding CountText}" FontSize="11.5" Margin="6,0,0,0" Foreground="{DynamicResource Skin.FaintFg}"/>
+                </StackPanel>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:BattleRow}">
+                <DockPanel MinHeight="34" Margin="8,7">
+                    <Viewbox DockPanel.Dock="Left" Width="26" Height="26" Margin="0,0,9,0" VerticalAlignment="Center">
+                        <ContentPresenter Content="{Binding Item}" ContentTemplate="{StaticResource BattleTile}"/>
+                    </Viewbox>
+                    <StackPanel VerticalAlignment="Center">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding DpsText}" FontSize="13" FontWeight="Bold" Margin="8,0,0,0" Foreground="{DynamicResource Skin.Fg}"/>
+                            <!-- 자리가 모자라면 이름이 먼저 줄어든다 -->
+                            <DockPanel HorizontalAlignment="Left">
+                                <TextBlock x:Name="Tag" DockPanel.Dock="Right" Text="{Binding Tag}" TextTrimming="CharacterEllipsis" FontSize="11" Margin="6,0,0,1" VerticalAlignment="Bottom" Foreground="{DynamicResource Skin.NoteFg}"/>
+                                <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Skin.Fg}"/>
+                            </DockPanel>
+                        </DockPanel>
+                        <DockPanel Margin="0,2,0,0" MinHeight="16">
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource TierText}" Text="{Binding TierText}" FontSize="11" Margin="8,0,0,0"/>
+                            <DockPanel HorizontalAlignment="Left">
+                                <Viewbox DockPanel.Dock="Left" Width="11" Height="11" Margin="0,0,5,0" TextElement.Foreground="{DynamicResource Skin.GroupMe}"
+                                         Visibility="{Binding IsKilled, Converter={StaticResource Show}}">
+                                    <Path Style="{StaticResource IconPath}" StrokeThickness="2.8" Data="{StaticResource Icon.Check}"/>
+                                </Viewbox>
+                                <Border x:Name="Wipe" DockPanel.Dock="Left" Style="{StaticResource Chip}" Margin="0,0,5,0" Background="{DynamicResource Skin.WarnSoft}">
+                                    <TextBlock Text="{Binding WipeText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Skin.WarnFg}"/>
+                                </Border>
+                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding IsShown, Converter={StaticResource Show}}">
+                                    <Ellipse Width="6" Height="6" Margin="0,0,4,0" Fill="{DynamicResource Skin.Accent}"/>
+                                    <TextBlock Text="표시 중" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Fg}"/>
+                                    <TextBlock Text=" · " FontSize="11" Foreground="{DynamicResource Skin.NoteFg}"/>
+                                </StackPanel>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource Chip}" Margin="5,0,0,0" Background="{DynamicResource Skin.NavSelected}"
+                                        Visibility="{Binding IsBest, Converter={StaticResource Show}}">
+                                    <TextBlock Text="최고" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Fg}"/>
+                                </Border>
+                                <TextBlock Text="{Binding Meta}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Skin.NoteFg}"/>
+                            </DockPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </DockPanel>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsTagPlace}" Value="True"><Setter TargetName="Tag" Property="MaxWidth" Value="84"/></DataTrigger>
+                    <DataTrigger Binding="{Binding WipeText}" Value=""><Setter TargetName="Wipe" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+            <Style x:Key="BattleItem" TargetType="ListBoxItem">
+                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="AutomationProperties.Name" Value="{Binding}"/>
+                <EventSetter Event="MouseDoubleClick" Handler="OnRowDoubleClick"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem">
+                            <Grid Background="Transparent">
+                                <Border x:Name="bar" Width="3" Margin="0,10" HorizontalAlignment="Left" CornerRadius="0,3,3,0" Background="{DynamicResource Skin.Accent}" Visibility="Collapsed"/>
+                                <Border x:Name="b" Margin="6,0" CornerRadius="8" Background="Transparent"><ContentPresenter/></Border>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.NavHover}"/></Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.NavSelected}"/>
+                                    <Setter TargetName="bar" Property="Visibility" Value="Visible"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Converter={x:Static local:IsDayRowConverter.Instance}}" Value="True">
+                        <Setter Property="IsEnabled" Value="False"/>
+                        <Setter Property="Cursor" Value="Arrow"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
+            <!-- ── 미리보기 ── -->
+            <Style x:Key="StatLabel" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11"/>
+                <Setter Property="Foreground" Value="{DynamicResource Skin.NoteFg}"/>
+            </Style>
+            <Style x:Key="StatValue" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="15"/>
+                <Setter Property="FontWeight" Value="Bold"/>
+                <Setter Property="Margin" Value="0,1,0,0"/>
+                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+            </Style>
+            <Style x:Key="StatCell" TargetType="Border">
+                <Setter Property="Padding" Value="12,9,8,10"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource Skin.CardLine}"/>
+                <Setter Property="BorderThickness" Value="1,0,0,0"/>
+            </Style>
+            <DataTemplate x:Key="PartyLine">
+                <Button x:Name="row" Style="{StaticResource TableRow}" Height="28" Click="OnPartyRow" AutomationProperties.Name="{Binding Spoken}" ToolTip="상세 보기">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="92"/><ColumnDefinition Width="126"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Row.Rank}" FontSize="11.5" Width="22" HorizontalAlignment="Left" TextAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Skin.NoteFg}"/>
+                        <DockPanel Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,7,0" Fill="{Binding JobBrush}"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding JobText}" FontSize="11" Margin="7,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Skin.NoteFg}"/>
+                            <TextBlock x:Name="name" Text="{Binding Name}" FontSize="12.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Skin.Fg}"/>
+                        </DockPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding DpsText}" FontSize="12.5" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Skin.Fg}"/>
+                        <DockPanel Grid.Column="3" Margin="8,0,0,0" VerticalAlignment="Center">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding ContributionText}" Width="46" FontSize="11.5" TextAlignment="Right" Foreground="{DynamicResource Skin.NoteFg}"/>
+                            <Border Height="5" CornerRadius="2.5" Background="{DynamicResource Skin.NavHover}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="{Binding Filled}"/><ColumnDefinition Width="{Binding Rest}"/></Grid.ColumnDefinitions>
+                                    <Border x:Name="fill" CornerRadius="2.5" Background="{DynamicResource Skin.NoteFg}"/>
+                                </Grid>
+                            </Border>
+                        </DockPanel>
+                    </Grid>
+                </Button>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Row.IsSelf}" Value="True">
+                        <Setter TargetName="row" Property="Background" Value="{DynamicResource Skin.AccentSoft}"/>
+                        <Setter TargetName="name" Property="FontWeight" Value="SemiBold"/>
+                        <Setter TargetName="fill" Property="Background" Value="{DynamicResource Skin.Accent}"/>
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </ResourceDictionary>
     </Window.Resources>
-    <Border CornerRadius="6" BorderThickness="1"
-            Background="{DynamicResource Skin.PanelBg}"
-            BorderBrush="{DynamicResource Skin.Border}"
-            TextElement.FontFamily="{Binding Settings.FontFamily, Converter={StaticResource FontConv}}">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="18" ShadowDepth="6" Opacity="0.32" Color="#000000"/>
-        </Border.Effect>
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
 
-            <!-- Header (drag handle) -->
-            <Border Grid.Row="0" Background="{DynamicResource Skin.StatBg}" CornerRadius="6,6,0,0"
-                    BorderBrush="{DynamicResource Skin.Border}" BorderThickness="0,0,0,1"
-                    MouseLeftButtonDown="OnDragHandle">
-                <Grid Margin="12,8">
-                    <TextBlock Text="전투 기록" Foreground="{DynamicResource Skin.Fg}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
-                    <Button Content="&#xE8BB;" Click="OnCloseButton" ToolTip="닫기" HorizontalAlignment="Right" Style="{StaticResource HeaderCloseButton}"/>
-                </Grid>
+    <Border CornerRadius="12" BorderThickness="1" Background="{DynamicResource Skin.WindowBg}" BorderBrush="{DynamicResource Skin.Border}"
+            TextElement.FontFamily="{Binding Settings.FontFamily, Converter={StaticResource FontConv}}">
+        <DockPanel>
+            <!-- 머리 -->
+            <Border DockPanel.Dock="Top" Height="42" CornerRadius="11,11,0,0" Background="{DynamicResource Skin.SideBg}"
+                    BorderBrush="{DynamicResource Skin.CardLine}" BorderThickness="0,0,0,1" MouseLeftButtonDown="OnDragHandle">
+                <DockPanel Margin="12,0,8,0">
+                    <Border DockPanel.Dock="Left" Width="22" Height="22" CornerRadius="6" Background="{DynamicResource Skin.BossChipBg}">
+                        <Viewbox Width="14" Height="14" TextElement.Foreground="{DynamicResource Skin.BossIconFg}">
+                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.List}"/>
+                        </Viewbox>
+                    </Border>
+                    <Button DockPanel.Dock="Right" Content="&#xE8BB;" Click="OnCloseButton" ToolTip="닫기" AutomationProperties.Name="닫기" Width="28" Height="28"
+                            Style="{StaticResource HeaderCloseButton}"/>
+                    <TextBlock Text="전투 기록" Margin="8,0,0,0" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Skin.Fg}"/>
+                </DockPanel>
             </Border>
 
-            <!-- 탭: 전투 / 허수아비 -->
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="10,8,10,2">
-                <RadioButton Style="{StaticResource HistoryTab}" GroupName="HistoryTabs" Content="전투"
-                             IsChecked="{Binding IsBattleTab, Mode=TwoWay}"/>
-                <RadioButton Style="{StaticResource HistoryTab}" GroupName="HistoryTabs" Content="허수아비"
-                             IsChecked="{Binding IsDummyTab, Mode=TwoWay}"/>
-                <Button Style="{StaticResource PillButton}" Content="웹 기록" Click="OnWebClick" ToolTip="통계 웹에 올라간 내 대표 전투를 찾아봅니다"/>
-            </StackPanel>
+            <!-- 탭 줄 -->
+            <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Skin.CardLine}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Padding" Value="12,10"/>
+                        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                        <Style.Triggers>
+                            <!-- 웹 기록은 고르는 줄이 바로 아래 한 줄 더 이어진다 -->
+                            <DataTrigger Binding="{Binding IsWebTab}" Value="True">
+                                <Setter Property="Padding" Value="12,10,12,0"/>
+                                <Setter Property="BorderThickness" Value="0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <DockPanel Height="30">
+                    <Border DockPanel.Dock="Left" CornerRadius="9" Padding="2" BorderThickness="1" Background="{DynamicResource Skin.ControlFill}" BorderBrush="{DynamicResource Skin.CardLine}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource SegTab}" GroupName="HistoryTabs" IsChecked="{Binding IsBattleTab}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="전투"/>
+                                    <TextBlock Style="{StaticResource SegCount}" Text="{Binding BattleCount}"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource SegTab}" GroupName="HistoryTabs" IsChecked="{Binding IsDummyTab}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="허수아비"/>
+                                    <TextBlock Style="{StaticResource SegCount}" Text="{Binding DummyCount}"/>
+                                </StackPanel>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource SegTab}" GroupName="HistoryTabs" IsChecked="{Binding IsWebTab}" Content="웹 기록"
+                                         ToolTip="통계 웹에 올라간 내 대표 전투"/>
+                        </StackPanel>
+                    </Border>
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Visibility="{Binding CanFilter, Converter={StaticResource Show}}">
+                            <Grid Margin="8,0">
+                                <ComboBox ItemsSource="{Binding Bosses}" SelectedItem="{Binding Boss}" AutomationProperties.Name="보스"
+                                          Width="Auto" MinWidth="98" MaxWidth="210" Height="30" FontSize="12">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel HorizontalAlignment="Left">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Skin.NoteFg}"/>
+                                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <!-- 보스를 골라 둔 상태 -->
+                                <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Skin.Accent}" IsHitTestVisible="False"
+                                        Visibility="{Binding IsBossPicked, Converter={StaticResource Show}}"/>
+                            </Grid>
+                            <local:SearchField Width="210" Hint="보스·던전 검색" Text="{Binding Search}"/>
+                        </StackPanel>
+                        <ItemsControl x:Name="PeriodPills" ItemsSource="{Binding Web.Periods}" HorizontalAlignment="Right" VerticalAlignment="Center" Focusable="False"
+                                      Visibility="{Binding IsWebTab, Converter={StaticResource Show}}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Style="{StaticResource SegTab}" GroupName="WebPeriod" Content="{Binding Label}" Margin="2,0,0,0"
+                                                 IsChecked="{Binding IsChecked}" Checked="OnPeriod"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </DockPanel>
+            </Border>
 
-            <!-- Body -->
-            <Grid Grid.Row="2">
-                <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource Skin.MutedFg}" FontSize="12"
-                           HorizontalAlignment="Center" Margin="0,26" Visibility="{Binding EmptyVisibility}"/>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,4">
-                    <ItemsControl ItemsSource="{Binding Rows}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border CornerRadius="8" Margin="8,3" ClipToBounds="True" Cursor="Hand"
-                                        Background="{DynamicResource Skin.StatBg}" MinHeight="52"
-                                        MouseLeftButtonUp="OnRowClick">
+            <Grid>
+                <local:WebBattlesView DataContext="{Binding Web}"
+                                      Visibility="{Binding DataContext.IsWebTab, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Show}}"/>
+
+                <!-- 기록이 없을 때 · 조건에 맞는 것이 없을 때 -->
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24" Visibility="{Binding IsEmpty, Converter={StaticResource Show}}">
+                    <Border Width="40" Height="40" CornerRadius="10" HorizontalAlignment="Center" Background="{DynamicResource Skin.NavSelected}">
+                        <Viewbox Width="22" Height="22" TextElement.Foreground="{DynamicResource Skin.NoteFg}">
+                            <Path Style="{StaticResource IconPath}" StrokeThickness="2" Data="{StaticResource Icon.List}"/>
+                        </Viewbox>
+                    </Border>
+                    <TextBlock Text="{Binding EmptyTitle}" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,10,0,0" Foreground="{DynamicResource Skin.Fg}"/>
+                    <TextBlock Text="{Binding EmptyBody}" FontSize="12.5" TextAlignment="Center" LineHeight="20" Margin="0,8,0,0" Foreground="{DynamicResource Skin.NoteFg}"/>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24" Visibility="{Binding IsNoMatch, Converter={StaticResource Show}}">
+                    <TextBlock Text="조건에 맞는 전투가 없습니다." FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{DynamicResource Skin.Fg}"
+                               AutomationProperties.LiveSetting="Polite"/>
+                    <Button Style="{StaticResource BarButton}" Content="조건 지우기" Click="OnFooterAction" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                </StackPanel>
+
+                <DockPanel Visibility="{Binding HasRows, Converter={StaticResource Show}}">
+                    <!-- 목록 -->
+                    <Border DockPanel.Dock="Left" Width="304" CornerRadius="0,0,0,11" Background="{DynamicResource Skin.SideBg}"
+                            BorderBrush="{DynamicResource Skin.CardLine}" BorderThickness="0,0,1,0">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Bottom" Height="40" Padding="12,0,8,0" BorderBrush="{DynamicResource Skin.CardLine}" BorderThickness="0,1,0,0">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource MoreButton}" VerticalAlignment="Center" Content="{Binding FooterAction}" Click="OnFooterAction"/>
+                                    <TextBlock Style="{StaticResource Note}" TextTrimming="CharacterEllipsis"
+                                               ><Run Text="{Binding FooterCount, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Fg}"/><Run Text="{Binding FooterRest, Mode=OneWay}"/></TextBlock>
+                                </DockPanel>
+                            </Border>
+                            <ListBox x:Name="List" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource BattleItem}"
+                                     AutomationProperties.Name="전투 기록" Background="Transparent" BorderThickness="0"
+                                     VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.VirtualizationMode="Recycling">
+                                <ListBox.Template>
+                                    <ControlTemplate TargetType="ListBox">
+                                        <ScrollViewer Style="{StaticResource ThinScroll}" CanContentScroll="True">
+                                            <ItemsPresenter Margin="0,4"/>
+                                        </ScrollViewer>
+                                    </ControlTemplate>
+                                </ListBox.Template>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- 미리보기 -->
+                    <DockPanel DataContext="{Binding Preview}">
+                        <Border DockPanel.Dock="Bottom" Height="48" Padding="16,0" BorderBrush="{DynamicResource Skin.CardLine}" BorderThickness="0,1,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource BarPrimary}" Margin="0,0,8,0" Click="OnShow" Visibility="{Binding CanShow, Converter={StaticResource Show}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Viewbox Width="13" Height="13" Margin="0,0,6,0"><Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Meter}"/></Viewbox>
+                                        <TextBlock Text="미터에 띄우기"/>
+                                    </StackPanel>
+                                </Button>
+                                <!-- 이미 떠 있으면 누를 것이 없다. 단추가 아니라 상태다. -->
+                                <Border Height="28" Padding="10,0" Margin="0,0,8,0" CornerRadius="8" BorderThickness="1" VerticalAlignment="Center"
+                                        BorderBrush="{DynamicResource Skin.CardLine}" Visibility="{Binding IsShown, Converter={StaticResource Show}}">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Viewbox Width="13" Height="13" Margin="0,0,6,0" TextElement.Foreground="{DynamicResource Skin.NoteFg}">
+                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Check}"/>
+                                        </Viewbox>
+                                        <TextBlock Text="미터에 표시 중" FontSize="12" Foreground="{DynamicResource Skin.NoteFg}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Button Style="{StaticResource BarButton}" Margin="0,0,8,0" Click="OnMyDetail" Visibility="{Binding HasSelf, Converter={StaticResource Show}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="내 상세"/>
+                                        <Viewbox Width="13" Height="13" Margin="6,0,0,0"><Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Right}"/></Viewbox>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource BarButton}" Click="OnReplay" Visibility="{Binding HasReplay, Converter={StaticResource Show}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Viewbox Width="13" Height="13" Margin="0,0,6,0"><Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Play}"/></Viewbox>
+                                        <TextBlock Text="리플레이"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+
+                        <DockPanel Margin="16,14,16,12">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                <ContentPresenter DockPanel.Dock="Left" Content="{Binding Item}" ContentTemplate="{StaticResource BattleTile}" Margin="0,0,12,0"/>
+                                <Grid DockPanel.Dock="Right" VerticalAlignment="Top" Margin="12,3,0,0">
+                                    <!-- 창 바탕에 바로 얹으면 밝은 스킨에서 글자 대비가 모자라(4.43) 카드 바탕을 깐다 -->
+                                    <Border CornerRadius="9" Background="{DynamicResource Skin.CardBg}" Visibility="{Binding IsKilled, Converter={StaticResource Show}}"/>
+                                    <Border Style="{StaticResource Chip}" Padding="9,2" Background="{DynamicResource Skin.GroupMeSoft}" Visibility="{Binding IsKilled, Converter={StaticResource Show}}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Viewbox Width="11" Height="11" Margin="0,0,4,0" TextElement.Foreground="{DynamicResource Skin.GroupMe}">
+                                                <Path Style="{StaticResource IconPath}" StrokeThickness="2.6" Data="{StaticResource Icon.Check}"/>
+                                            </Viewbox>
+                                            <TextBlock Text="처치" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Skin.GroupMe}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource Chip}" Padding="9,2" Background="{DynamicResource Skin.WarnSoft}" Visibility="{Binding IsWiped, Converter={StaticResource Show}}">
+                                        <TextBlock Text="미처치" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Skin.WarnFg}"/>
+                                    </Border>
+                                </Grid>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="Bold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" Foreground="{DynamicResource Skin.Fg}"/>
+                                    <TextBlock Text="{Binding Where}" FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Where}" Foreground="{DynamicResource Skin.NoteFg}"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <DockPanel DockPanel.Dock="Top" Margin="0,-4,0,10" Visibility="{Binding IsWiped, Converter={StaticResource Show}}">
+                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource Note}"
+                                           ><Run Text="보스 체력 "/><Run Text="{Binding RemainText, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Skin.Fg}"/><Run Text=" 남음"/></TextBlock>
+                                <Border Height="6" Margin="10,0,0,0" CornerRadius="3" VerticalAlignment="Center" Background="{DynamicResource Skin.NavHover}">
                                     <Grid>
-                                        <Border Background="{Binding BackgroundBrush}" CornerRadius="8"/>
-                                        <Grid Margin="12,8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <Image Grid.Column="0" Source="{Binding BossIcon}" Width="32" Height="32"
-                                                   Opacity="{Binding IconOpacity}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding MobName}" Foreground="White" FontWeight="Bold"
-                                                           FontSize="13" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{Binding DateTimeText}" Foreground="#80FFFFFF" FontSize="11" Margin="0,1,0,0"/>
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="2" Text="{Binding DurationText}" Foreground="{Binding DurationBrush}"
-                                                       FontWeight="Bold" FontSize="13" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                                            <Button Grid.Column="3" Style="{StaticResource RowReplayButton}" Margin="10,0,0,0"
-                                                    VerticalAlignment="Center" Visibility="{Binding ReplayVisibility}"
-                                                    Click="OnReplayClick"/>
-                                        </Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="{Binding RemainFilled}"/><ColumnDefinition Width="{Binding RemainRest}"/></Grid.ColumnDefinitions>
+                                        <Border CornerRadius="3" Background="{DynamicResource Skin.WarnFg}"/>
                                     </Grid>
                                 </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                            </DockPanel>
+
+                            <Border DockPanel.Dock="Top" Margin="0,0,0,10" CornerRadius="10" BorderThickness="1" Background="{DynamicResource Skin.CardBg}" BorderBrush="{DynamicResource Skin.CardLine}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="0.8*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="1.35*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource StatCell}" BorderThickness="0">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource StatLabel}" Text="전투 시간"/>
+                                            <TextBlock Style="{StaticResource StatValue}" Text="{Binding Duration}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="1" Style="{StaticResource StatCell}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource StatLabel}" Text="내 DPS"/>
+                                            <TextBlock Style="{StaticResource StatValue}" Text="{Binding Dps}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="2" Style="{StaticResource StatCell}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource StatLabel}" Text="기여도"/>
+                                            <TextBlock Style="{StaticResource StatValue}"
+                                                       ><Run Text="{Binding Contribution, Mode=OneWay}"/><Run Text="{Binding RankText, Mode=OneWay}" FontSize="11" FontWeight="Normal" Foreground="{DynamicResource Skin.NoteFg}"/></TextBlock>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="3" Style="{StaticResource StatCell}" Background="Transparent"
+                                            ToolTip="지금 기준으로 다시 매긴 등급이라, 전투 직후 미터에 보인 등급과 다를 수 있습니다.">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource StatLabel}" Text="전투 등급"/>
+                                            <TextBlock Style="{StaticResource TierText}" FontSize="14" FontWeight="Bold" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                                       ><Run Text="{Binding TierText, Mode=OneWay}"/><Run Text="{Binding TierPercentText, Mode=OneWay}" FontSize="11" FontWeight="Normal" Foreground="{DynamicResource Skin.NoteFg}"/></TextBlock>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <!-- 파티 표. 자리가 모자라면 표 안에서 스크롤한다. -->
+                            <Border VerticalAlignment="Top" CornerRadius="10" BorderThickness="1" Background="{DynamicResource Skin.CardBg}" BorderBrush="{DynamicResource Skin.CardLine}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Top" Height="26" Padding="12,0" BorderBrush="{DynamicResource Skin.CardLine}" BorderThickness="0,0,0,1">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="92"/><ColumnDefinition Width="126"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="1" Style="{StaticResource Head}" FontSize="11" TextAlignment="Left" Text="캐릭터"/>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource Head}" FontSize="11" Text="DPS"/>
+                                            <TextBlock Grid.Column="3" Style="{StaticResource Head}" FontSize="11" Text="기여도"/>
+                                        </Grid>
+                                    </Border>
+                                    <ScrollViewer x:Name="PartyScroll" Style="{StaticResource ThinScroll}" SizeChanged="OnPartySize">
+                                        <ItemsControl ItemsSource="{Binding Party}" ItemTemplate="{StaticResource PartyLine}" Focusable="False" Margin="0,0,0,-1"/>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Border>
+                        </DockPanel>
+                    </DockPanel>
+                </DockPanel>
             </Grid>
-        </Grid>
+        </DockPanel>
     </Border>
 </local:OverlayPanelWindow>

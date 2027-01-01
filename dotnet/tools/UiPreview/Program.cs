@@ -51,9 +51,9 @@ internal static class Program
             return;
         }
 
-        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") is "motion" or "applicant" or "namefx" or "rows" or "pages" or "schedule" or "layout" or "web")
+        if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") is "motion" or "applicant" or "namefx" or "rows" or "pages" or "schedule" or "layout" or "history")
         {
-            bool everySkin = Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "pages";
+            bool everySkin = Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") is "pages" or "history";
             var two = (everySkin ? new[] { "Dark", "Midnight", "Slate", "Light" } : ["Dark", "Light"]).ToDictionary(
                 s => s, s => new ResourceDictionary { Source = new Uri($"pack://application:,,,/WaffleMeter.App.Wpf;component/Themes/Skin.{s}.xaml") });
             var ownProps = new PropertyHandler();
@@ -69,6 +69,10 @@ internal static class Program
             {
                 SettingRowsPreview.Run(two, outDir);
             }
+            else if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "history")
+            {
+                HistoryPreview.Run(two, outDir);
+            }
             else if (everySkin)
             {
                 SettingsPagesPreview.Run(two, outDir);
@@ -76,10 +80,6 @@ internal static class Program
             else if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "schedule")
             {
                 ScheduleTimerPreview.Run(two, outDir);
-            }
-            else if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "web")
-            {
-                WebBattlesPreview.Run(two, outDir);
             }
             else if (Environment.GetEnvironmentVariable("WAFFLE_PREVIEW_ONLY") == "layout")
             {
@@ -180,10 +180,6 @@ internal static class Program
                 join.Rows[1].ApplyTier((4, "플래티넘", 24.8));
                 Capture(() => new JoinRequestPanel { DataContext = join }, palette, Path.Combine(outDir, $"join_tier_{skin}.png"));
             }
-
-            var history = new BattleHistoryViewModel(theme, settings);
-            history.SetBattles(SampleBattles(now));
-            Capture(() => new HistoryPanel { DataContext = history }, palette, Path.Combine(outDir, $"history_{skin}.png"));
 
             // 컨텐츠 관리: characters with their 오드 and their weekly 성역 clears. The sample deliberately
             // covers all three states a chip can be in — un-cleared, cleared, and a character with no record
@@ -2869,13 +2865,6 @@ internal static class Program
         }
     }
 
-    private static List<(int Index, DpsReport Report)> SampleBattles(long now) => new()
-    {
-        Battle(0, "들판의 늑대", false, now - 600_000, now - 600_000 + 45_000, 120_000, 95_000),
-        Battle(1, "발탄 군주", true, now - 300_000, now - 300_000 + 183_000, 8_200_000, 6_400_000, 3_100_000),
-        Battle(2, "그림자 추적자", true, now - 120_000, now - 120_000 + 92_000, 4_200_000, 3_800_000),
-    };
-
     /// <summary>
     /// 컨텐츠 관리 패널의 두 탭. 탭 알약이 뷰모델에 닿는지, 재화 관리 탭이 컨텐츠 탭과 같은 캐릭터를 같은 순서로
     /// 그리는지, 빈 상태가 언제 뜨는지, 그리고 가장 긴 값이 기본 폭(320)과 최소 폭(260) 어디서도 잘리지 않는지.
@@ -3464,21 +3453,4 @@ internal static class Program
         new(174000401, "대지의 징벌", null, "지속 피해", 96.0, 4, 17400000, 17),
         new(152000421, "빙결 폭발", null, "물 속성 지속 피해", 32.2, 1, 15200000, 15),
     ];
-
-    private static (int, DpsReport) Battle(int idx, string mob, bool boss, long start, long end, params double[] amounts)
-    {
-        var info = new Dictionary<int, DpsInformation>();
-        for (int i = 0; i < amounts.Length; i++)
-        {
-            info[i + 1] = new DpsInformation(amounts[i], 0, 0, 0);
-        }
-
-        return (idx, new DpsReport
-        {
-            BattleStart = start,
-            BattleEnd = end,
-            Target = new MobInfo(idx + 1, new Mob(100 + idx, mob, boss)),
-            Information = info,
-        });
-    }
 }

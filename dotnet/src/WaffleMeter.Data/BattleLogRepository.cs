@@ -1,8 +1,8 @@
 ﻿namespace WaffleMeter.Data;
 
 /// <summary>
-/// Ported from Kotlin BattleLogRepository: a bounded history of saved battles (cap 30 — the history panel
-/// shows them newest-first in a scrollable list). A new log that matches an existing battle (same target id
+/// Ported from Kotlin BattleLogRepository: a bounded history of saved battles (<see cref="Limit"/> — the history
+/// panel shows them newest-first in a scrollable list). A new log that matches an existing battle (same target id
 /// + mob code, within a 120s gap) replaces it with the "preferred" of the two (higher damage, but keep the
 /// existing one if the new is a longer idle-extended run with ~no extra damage). Order preserved (oldest first).
 /// <para><b>허수아비 런은 두 규칙에서 모두 예외다.</b> ① 병합하지 않는다 — 허수아비는 인스턴스 id 도 몹 코드도
@@ -15,8 +15,10 @@ public sealed class BattleLogRepository
 {
     private const long SameBattleMergeWindowMs = 120_000L;
     private const long IdleExtensionGraceMs = 30_000L;
-    /// <summary>Per-kind cap: 30 real battles AND 30 dummy runs, counted separately.</summary>
-    private const int MaxSize = 30;
+    public const int DefaultLimit = 30;
+
+    /// <summary>Per-kind cap: this many real battles AND this many dummy runs, counted separately.</summary>
+    public int Limit { get; private set; } = DefaultLimit;
 
     /// <summary>한 칸 = 기록 한 건 + 그 건을 담은 파일 이름(<see cref="BattleHistoryStore"/>). 번호는 저장 순서대로
     /// 커지며, 정원 초과로 밀려난 번호는 다시 쓰지 않는다.</summary>
@@ -45,6 +47,14 @@ public sealed class BattleLogRepository
         TrimToCap(dummy: true);
     }
 
+    /// <summary>보관 개수를 바꾼다. 줄이면 넘치는 기록이 오래된 것부터 파일까지 바로 지워진다.</summary>
+    public void SetLimit(int limit)
+    {
+        Limit = Math.Max(1, limit);
+        TrimToCap(dummy: false);
+        TrimToCap(dummy: true);
+    }
+
     public void Save(DpsLog data)
     {
         int existingIndex = _storage.FindLastIndex(it => IsSameBattle(it.Log, data));
@@ -65,7 +75,7 @@ public sealed class BattleLogRepository
         // 정원은 종류별로 센다 — 허수아비 연습이 보스 전투 기록을 밀어내지 않도록. 밀어내는 것도
         // 같은 종류 중 가장 오래된 것 하나다.
         bool incomingIsDummy = IsDummy(data);
-        TrimToCap(incomingIsDummy, MaxSize - 1);
+        TrimToCap(incomingIsDummy, Limit - 1);
 
         var entry = new Entry(_nextId++, data);
         _storage.Add(entry);
@@ -75,7 +85,7 @@ public sealed class BattleLogRepository
     /// <summary>한 종류의 기록을 <paramref name="keep"/>건까지 줄인다. 밀려난 건은 파일도 같이 사라진다.</summary>
     private void TrimToCap(bool dummy, int? keep = null)
     {
-        int limit = keep ?? MaxSize;
+        int limit = keep ?? Limit;
         while (_storage.Count(e => IsDummy(e.Log) == dummy) > limit)
         {
             int oldest = _storage.FindIndex(e => IsDummy(e.Log) == dummy);

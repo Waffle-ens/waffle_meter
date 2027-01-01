@@ -218,6 +218,7 @@ public sealed class MeterSettings : INotifyPropertyChanged
         _accountObservations = ReadString("content.accountObservations", "");
         _dummyTestMode = ReadBool("dummy.testMode", false);
         _dummyDurationSec = ReadInt("dummy.durationSeconds", 60);
+        _battleHistoryLimit = BattleHistoryRetention.Normalize(ReadInt(BattleHistoryRetention.Key, BattleHistoryRetention.Default));
         _patchNotesLastShownVersion = ReadString("patchNotes.lastShownVersion", "");
         OnPropertyChanged(string.Empty);
     }
@@ -1103,6 +1104,14 @@ public sealed class MeterSettings : INotifyPropertyChanged
     /// <summary>Dummy test run length in seconds (30/60/90/120/180/300). When it elapses the live battle is
     /// hard-cut so continued hits stop counting until the DPS is reset.</summary>
     public int DummyDurationSec { get => _dummyDurationSec; set => SetInt(ref _dummyDurationSec, "dummy.durationSeconds", value); }
+
+    private int _battleHistoryLimit;
+    /// <summary>전투와 허수아비 기록을 각각 몇 개까지 남길지.</summary>
+    public int BattleHistoryLimit
+    {
+        get => _battleHistoryLimit;
+        set => SetInt(ref _battleHistoryLimit, BattleHistoryRetention.Key, BattleHistoryRetention.Normalize(value));
+    }
 
     // Assigned in Reload(), which the constructor calls — the compiler cannot see through that, hence the seed.
     private string _patchNotesLastShownVersion = string.Empty;

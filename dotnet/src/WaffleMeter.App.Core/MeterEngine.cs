@@ -26,6 +26,7 @@ public sealed class MeterEngine : IDisposable
     private volatile bool _running;
     private volatile bool _resetRequested;
     private volatile bool _dummyResetRequested;
+    private int _historyLimitRequested; // 0 = 바꿀 것 없음
     private volatile bool _disposed;
 
     // Buff-tracking diagnostics: segment throughput counters (written on the backend's pipe-reader thread,
@@ -116,6 +117,10 @@ public sealed class MeterEngine : IDisposable
     /// on the consumer thread that solely owns the meter state.</summary>
     public void RequestDummyReset() => _dummyResetRequested = true;
 
+    /// <summary>Changes how many battles (and, separately, dummy runs) are kept. Lowering it deletes the oldest ones,
+    /// so the caller confirms first. Applied on the consumer thread, which solely owns the saved list.</summary>
+    public void RequestHistoryLimit(int limit) => Interlocked.Exchange(ref _historyLimitRequested, limit);
+
     public void Start() => Start(_services.BuildCaptureConfig());
 
     public void Start(CaptureConfig config)
@@ -187,6 +192,19 @@ public sealed class MeterEngine : IDisposable
 
                 ResetCompleted?.Invoke(); // let the UI drop derived party state before the cleared report
                 ReportUpdated?.Invoke(_services.GetReport());
+            }
+
+            if (Interlocked.Exchange(ref _historyLimitRequested, 0) is > 0 and var historyLimit)
+            {
+                try
+                {
+                    _services.Data.SetBattleHistoryLimit(historyLimit);
+                    _services.NotifyBattleListChanged();
+                }
+                catch
+                {
+                    // never let a retention change kill the consumer
+                }
             }
 
             // 허수아비 DPS 초기화: clears ONLY the live dummy report (no history/roster/exclusion changes), then

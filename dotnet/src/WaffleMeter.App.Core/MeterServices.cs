@@ -354,7 +354,7 @@ public sealed class MeterServices
         Data = new DataManager { OfficialLookup = OfficialLookup };
         // 전투 기록을 디스크에 남긴다 — 종전에는 메모리 리스트 하나라, 리플레이 파일은 남는데 그 전투의
         // 기록 행은 없는 상태가 재시작마다 나왔다. 실패는 스토어가 삼킨다(영속화는 편의지 집계의 전제가 아니다).
-        Data.EnableBattleHistoryPersistence(Path.Combine(props.AppDirectory(), "battle-history"));
+        Data.EnableBattleHistoryPersistence(Path.Combine(props.AppDirectory(), "battle-history"), BattleHistoryRetention.Read(props));
 
         // Pipeline (single consumer owns these; the calculator's flush resets framing + ordering of
         // every live stream). The debug logger is the processor sink so a diagnostic session captures

@@ -312,4 +312,25 @@ public sealed class BattleHistoryPersistenceTests : IDisposable
         Assert.Single(repo.GetAll());
         Assert.False(Directory.Exists(_dir));
     }
+
+    /// <summary>불러온 직후 정원을 재므로, 늘려 둔 보관 개수를 늦게 알려 주면 그 기록은 이미 지워진 뒤다.</summary>
+    [Fact]
+    public void A_raised_limit_survives_a_restart()
+    {
+        var repo = new BattleLogRepository();
+        repo.SetLimit(50);
+        repo.AttachStore(new BattleHistoryStore(_dir));
+        for (int i = 0; i < 40; i++)
+        {
+            repo.Save(Battle(100 + i, 2301008, 1_000_000 + i, 1_030_000 + i));
+        }
+
+        var data = new DataManager();
+        data.EnableBattleHistoryPersistence(_dir, 50);
+        Assert.Equal(40, data.RecentBattleList().Count);
+
+        data.SetBattleHistoryLimit(30);
+        Assert.Equal(30, data.RecentBattleList().Count);
+        Assert.Equal(30, Directory.GetFiles(_dir, "*.json.gz").Length);
+    }
 }

@@ -109,6 +109,13 @@ internal static class SettingRowsPreview
         theme.UserBarFrom = "#123456";
         Pump(150);
         Check($"테마 색을 바꾸면 섹션에 표시된다 ({skin})", svm.ModifiedLabels(["theme"]).Count == 1);
+        window.GoToSetting(BattleHistoryRetention.Key);
+        Pump(300);
+        TextBlock keep = Titles(window).First(t => t.IsVisible && t.Text == "보관 개수");
+        var page = (FrameworkElement)window.FindName("ContentScroll");
+        Point at = keep.TransformToAncestor(window).Transform(default), top = page.TransformToAncestor(window).Transform(default);
+        Check("전투 기록의 「변경」이 보관 개수 줄을 연다", keep.IsVisible && at.Y > top.Y && at.Y < top.Y + page.ActualHeight);
+        Save(window, palette, Path.Combine(outDir, $"rows_keep_{skin}.png"));
         window.Close();
 
         var dialog = new ResetDisplayDialog(["행 높이", "내 캐릭터 최상단 고정"], "크기와 글꼴");
@@ -229,6 +236,18 @@ internal static class SettingRowsPreview
             foreach (Button found in Buttons(child))
             {
                 yield return found;
+            }
+        }
+    }
+
+    private static IEnumerable<TextBlock> Titles(DependencyObject root)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(root, i);
+            foreach (TextBlock hit in child is TextBlock t ? [t] : Titles(child))
+            {
+                yield return hit;
             }
         }
     }
