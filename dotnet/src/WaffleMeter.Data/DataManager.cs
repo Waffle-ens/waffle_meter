@@ -5023,8 +5023,16 @@ public sealed class DataManager : ICaptureGameData
     /// <para>기동 때 한 번만 부른다. 부르지 않으면 기록은 예전처럼 메모리에만 산다 — 테스트와 진단 도구가
     /// 그 모양을 그대로 쓴다.</para>
     /// </summary>
-    public void EnableBattleHistoryPersistence(string directory) =>
+    /// <param name="limit">보관 개수. 불러온 직후 이 수로 정원을 재므로, 나중에 <see cref="SetBattleHistoryLimit"/> 로
+    /// 늘리면 이미 지워진 뒤다.</param>
+    public void EnableBattleHistoryPersistence(string directory, int limit = BattleLogRepository.DefaultLimit)
+    {
+        _battleLogRepository.SetLimit(limit);
         _battleLogRepository.AttachStore(new BattleHistoryStore(directory));
+    }
+
+    /// <summary>전투와 허수아비 기록을 각각 몇 개까지 남길지. 줄이면 넘치는 기록은 바로 지워진다.</summary>
+    public void SetBattleHistoryLimit(int limit) => _battleLogRepository.SetLimit(limit);
 
     /// <summary>사라진 보스 판정 상태와 사망 기록을 비운다(두 리셋 공통).</summary>
     private void ClearWithdrawnBossState()

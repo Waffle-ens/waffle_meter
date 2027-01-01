@@ -295,6 +295,7 @@ public static class SettingsKeyCatalog
         new("showPreCombatRoster", F, "전투 집계", "전투 전 파티원 표시", S),
         new("dummy.testMode", F, "전투 집계", "허수 테스트", DUM),
         new("dummy.durationSeconds", F, "전투 집계", "허수아비 측정 시간", DUM),
+        new(BattleHistoryRetention.Key, F, "전투 집계", "전투 기록 보관 개수", S),
         new("replay.recordMovement", F, "전투 집계", "리플레이 자동 저장", RPL, External: true),
 
         // ── 단축키 ─────────────────────────────────────────────────────────────────
@@ -364,8 +365,9 @@ public static class SettingsKeyCatalog
         ["joinPanelX"] = "창 위치", ["joinPanelY"] = "창 위치",
         ["skillFlyoutWidth"] = "창 크기", ["skillFlyoutHeight"] = "창 크기",
         ["cooldownPickerWidth"] = "창 크기", ["cooldownPickerHeight"] = "창 크기",
-        ["historyPanelWidth"] = "창 크기", ["historyPanelHeight"] = "창 크기",
-        ["webBattlesWidth"] = "창 크기", ["webBattlesHeight"] = "창 크기",
+        ["historyWidth"] = "창 크기", ["historyHeight"] = "창 크기",
+        ["historyPanelWidth"] = "창 크기", ["historyPanelHeight"] = "창 크기", // 옛 좁은 패널 것. 읽지 않지만 파일에는 남아 있다
+        ["webBattlesWidth"] = "창 크기", ["webBattlesHeight"] = "창 크기", // 없어진 창 것
         ["historyPanelX"] = "창 위치", ["historyPanelY"] = "창 위치",
         ["aetherPanelWidth"] = "창 크기", ["aetherPanelHeight"] = "창 크기",
         ["aetherPanelX"] = "창 위치", ["aetherPanelY"] = "창 위치",

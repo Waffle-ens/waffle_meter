@@ -102,4 +102,8 @@
     <SolidColorBrush x:Key="Skin.DonateFg" Color="#FCD34D"/>
     <SolidColorBrush x:Key="Skin.DonateSoft" Color="#1FF59E0B"/>
     <SolidColorBrush x:Key="Skin.DonateBorder" Color="#57F59E0B"/>
+    <!-- 전투 기록. 보스 아이콘(바탕은 BossChipBg)과 미처치 표시. 처치는 GroupMe 를 쓴다. -->
+    <SolidColorBrush x:Key="Skin.BossIconFg" Color="#FB7185"/>
+    <SolidColorBrush x:Key="Skin.WarnFg" Color="#FBBF24"/>
+    <SolidColorBrush x:Key="Skin.WarnSoft" Color="#24F59E0B"/>
 </ResourceDictionary>

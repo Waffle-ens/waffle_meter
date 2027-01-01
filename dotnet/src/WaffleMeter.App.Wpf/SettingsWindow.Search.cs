@@ -176,6 +176,15 @@ public partial class SettingsWindow
         return SettingSearchIndex.Build(panels, tab => SettingsPages.Find(tab).Title);
     }
 
+    /// <summary>다른 창에서 이 설정의 줄을 연다.</summary>
+    public void GoToSetting(string key) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+    {
+        if (BuildSearchIndex().FirstOrDefault(h => SettingRow.SplitKeys(h.Title).Contains(key)) is { } hit)
+        {
+            GoTo(hit);
+        }
+    });
+
     private void GoTo(SettingSearchHit hit)
     {
         CloseSearch();

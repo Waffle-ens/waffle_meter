@@ -144,8 +144,6 @@ public partial class App : Application
     /// <c>CurrentCharacterHash()</c> already names the INCOMING character — stopping against that would leave
     /// the outgoing one burning forever while crediting the new one with a corridor it never entered.</summary>
     private string? _corridorClockHash;
-    private bool _viewingHistory;
-    private long _historyBaselineBattleStart;
     // Pre-combat party preview: the roster = recent boss-combat contributors (the party). Combat is the only
     // reliable party signal — a 0x3645 nickname snapshot fires for EVERY nearby player, so in town that lists
     // strangers. A member fades after this long with no combat (leaving the party / lingering in town).
@@ -531,7 +529,7 @@ public partial class App : Application
         // Stop/Start 를 타게 되면서 그 창이 좋은 편이라 닫아 둔다. 전부 '토글 한 번' 이라 동기일 이유가 없다.
         _hotkeys = new HotkeyHandler(services.Props)
         {
-            OnReset = () => { _viewingHistory = false; _engine?.RequestReset(); }, // clears saved battles + live data, keeps recognized characters (consumer thread)
+            OnReset = () => { LeaveHistory(); _engine?.RequestReset(); }, // clears saved battles + live data, keeps recognized characters (consumer thread)
             OnVisibility = () => Dispatcher.BeginInvoke(controller.ToggleVisibility),
             OnClickThrough = () => Dispatcher.BeginInvoke(() =>
             {
@@ -682,7 +680,7 @@ public partial class App : Application
             if (dlg.Choice == CloseActionDialog.CloseChoice.Tray) { controller.HideToTray(); }
             else { ExitApp(); }
         };
-        window.ResetRequested += () => { _viewingHistory = false; _engine?.RequestReset(); };
+        window.ResetRequested += () => { LeaveHistory(); _engine?.RequestReset(); };
         window.ThemeRequested += () => skin.Cycle(); // 테마 버튼: cycle dark → midnight → slate
         window.TaskbarToggleRequested += () =>
         {
@@ -695,7 +693,18 @@ public partial class App : Application
         window.DummyTestToggleRequested += () => settings.DummyTestMode = !settings.DummyTestMode;
 
         // Row click -> open/close the detail window for that player.
-        viewModel.SelectionToggled += uid => ToggleDetail(uid, services, window, viewModel);
+        viewModel.SelectionToggled += uid =>
+        {
+            // Resolve the clicked player against the report the OVERLAY IS CURRENTLY SHOWING (the live battle,
+            // or a saved battle while replaying from history) — NOT the live _lastReport. A row clicked while
+            // a saved battle is on screen carries a uid from that saved battle; resolving it against the live
+            // report (a different, possibly unrelated battle) is what produced the "15485 상세내역" raw-uid
+            // title, all-zero stats/skills, and the meter-vs-detail combat-time mismatch.
+            if ((viewModel.CurrentReport ?? _lastReport) is { } shown)
+            {
+                ToggleDetail(uid, shown, pinned: false, services, PanelAnchor(window), viewModel);
+            }
+        };
 
         // Party join-request panel (Kotlin JoinRequest family -> React JoinRequestPanel).
         WireJoinPanel(services, window);
@@ -816,7 +825,7 @@ public partial class App : Application
             {
                 if (report.BattleStart > _historyBaselineBattleStart)
                 {
-                    _viewingHistory = false;
+                    LeaveHistory();
                 }
                 else
                 {
@@ -824,7 +833,7 @@ public partial class App : Application
                     // detail against the SAME displayed (saved) report. Refreshing with the LIVE `report`
                     // here is what made a detail opened on a history row blank out into a raw-uid title +
                     // all-zero stats once the live battle moved on.
-                    _detailViewModel?.Refresh(viewModel.CurrentReport ?? report);
+                    RefreshDetail(viewModel.CurrentReport ?? report);
                     return;
                 }
             }
@@ -861,7 +870,7 @@ public partial class App : Application
             viewModel.MotionVisible ??= () => _overlayWindow is { Opacity: > 0 } || _splitRows is { Opacity: > 0 } || _splitBoss is { Opacity: > 0 };
             viewModel.SetLiveFeed(true); // 라이브 리포트 — 어비스 필드보스 처치까지(HP 기울기)는 이 경로의 HP 로만 잰다
             viewModel.Update(report);
-            _detailViewModel?.Refresh(report); // live-refresh the open detail window
+            RefreshDetail(report); // live-refresh the open detail window
             StatsOwnCharacter own = services.StatsBuilder.OwnCharacter();
             // Pass the executor's known job (from its User) so the VM can recover 본인 when it re-instances and
             // its new id's own-load packet (0x3633) is missing — see OverlayRowBuilder lost-executor recovery.
@@ -1578,32 +1587,33 @@ public partial class App : Application
         props.SetProperty("uiY", top.ToString("0", CultureInfo.InvariantCulture));
     }
 
-    private void ToggleDetail(int uid, MeterServices services, Window owner, OverlayViewModel meterVm)
-    {
-        // Resolve the clicked player against the report the OVERLAY IS CURRENTLY SHOWING (the live battle,
-        // or a saved battle while replaying from history) — NOT the live _lastReport. A row clicked while
-        // a saved battle is on screen carries a uid from that saved battle; resolving it against the live
-        // report (a different, possibly unrelated battle) is what produced the "15485 상세내역" raw-uid
-        // title, all-zero stats/skills, and the meter-vs-detail combat-time mismatch.
-        DpsReport? source = meterVm.CurrentReport ?? _lastReport;
-        if (source == null)
-        {
-            return;
-        }
+    /// <summary>열려 있는 상세가 전투 기록에서 연 것이면 그 기록. 미터가 다른 전투로 넘어가도 상세는 거기 머문다.</summary>
+    private DpsReport? _detailPinned;
 
+    private void RefreshDetail(DpsReport onMeter) => _detailViewModel?.Refresh(_detailPinned ?? onMeter);
+
+    /// <param name="source">이 사람을 찾을 전투.</param>
+    /// <param name="pinned">전투 기록에서 열었다 — 상세가 미터를 따라가지 않는다.</param>
+    /// <param name="anchor">옆에 붙여 띄울 창. 눈에 보이는 창이어야 한다 — 분리모드에선 본체가 투명하게 내려가 있다.</param>
+    private void ToggleDetail(int uid, DpsReport source, bool pinned, MeterServices services, Window anchor, OverlayViewModel meterVm)
+    {
         if (_detailWindow != null && _detailViewModel is { } open)
         {
-            if (open.Uid == uid)
+            DpsReport? shown = _detailPinned ?? meterVm.CurrentReport ?? _lastReport;
+            if (open.Uid == uid && ReferenceEquals(shown, source))
             {
                 _detailWindow.Close(); // re-click same row -> close (toggle)
             }
             else
             {
+                _detailPinned = pinned ? source : null;
                 open.SelectMember(uid, source); // 창을 새로 만들지 않는다 — 보던 탭과 스크롤이 남는다
             }
 
             return;
         }
+
+        _detailPinned = pinned ? source : null;
 
         string name = source.Contributors.FirstOrDefault(c => c.Id == uid)?.Nickname ?? uid.ToString();
 
@@ -1618,7 +1628,8 @@ public partial class App : Application
                 return TierDetailLine.None;
             }
 
-            if (meterVm.TierResolver is not { } resolve || !resolve(rep).TryGetValue(viewed, out RowTier row))
+            Func<DpsReport, IReadOnlyDictionary<int, RowTier>>? resolve = _detailPinned is null ? meterVm.TierResolver : r => RecordTiers(services, r);
+            if (resolve is null || !resolve(rep).TryGetValue(viewed, out RowTier row))
             {
                 return TierDetailLine.None; // 전투력 미확보·미지원 보스 등 — 애초에 모집단 밖이다
             }
@@ -1629,7 +1640,9 @@ public partial class App : Application
 
         _detailViewModel = new DetailsViewModel(
             source, uid, services.Calculator, name, _theme!, _settings!.FontFamily, tierLineOf: tierLineOf,
-            settings: _settings, shownPlayers: () => meterVm.ShownPlayers, lightSkin: _skin?.IsLight ?? false);
+            settings: _settings, shownPlayers: () => _detailPinned is { } saved
+                ? BattleHistory.Party(saved).Select(p => new ShownPlayer(p.Uid, p.Name, p.Job, p.IsSelf)).ToList()
+                : meterVm.ShownPlayers, lightSkin: _skin?.IsLight ?? false);
         _detailWindow = new DetailWindow
         {
             DataContext = _detailViewModel,
@@ -1644,11 +1657,10 @@ public partial class App : Application
 
             _detailWindow = null;
             _detailViewModel = null;
+            _detailPinned = null;
         };
         LoadWindowSize(services.Props, "detailWidth", "detailHeight", _detailWindow);
-        // 분리모드에선 owner(본체)가 투명하게 내려가 있다 — 그 자리를 기준으로 잡으면 사용자가 보지도 못한
-        // 좌표에 상세창이 뜬다. 눈에 보이는 창(보스칸)을 기준으로 삼는다.
-        PlaceDetailWindow(PanelAnchor(owner as OverlayWindow), _detailWindow); // right of the meter, flipping left if it would clip off-screen
+        PlaceDetailWindow(anchor, _detailWindow); // to its right, flipping left if it would clip off-screen
         _detailWindow.Show();
         _controller?.RegisterOverlay(_detailWindow); // poll re-claims its topmost on alt-tab return to the game
         AttachScreenClamp(_detailWindow);
@@ -1879,88 +1891,6 @@ public partial class App : Application
             _skillFlyout.Top = _joinPanel.Top;
             _skillFlyoutVisible = true;
             _skillFlyout.Present(true);
-        };
-    }
-
-    private void WireHistoryPanel(MeterServices services, OverlayWindow overlay, OverlayViewModel meterViewModel)
-    {
-        _historyViewModel = new BattleHistoryViewModel(_theme!, _settings!, services.Data.Encounters);
-        _historyPanel = new HistoryPanel { DataContext = _historyViewModel };
-        LoadWindowSize(services.Props, "historyPanelWidth", "historyPanelHeight", _historyPanel);
-        _historyPanel.Show();
-        _historyPanel.Park();
-        _controller?.RegisterOverlay(_historyPanel);
-        AttachScreenClamp(_historyPanel);
-        AttachResize(_historyPanel, services.Props, "historyPanelWidth", "historyPanelHeight");
-
-        if (LoadPanelPosition(services.Props, _historyPanel, "historyPanelX", "historyPanelY"))
-        {
-            _historyPanelPositioned = true;
-        }
-
-        ClampWhenLoaded(_historyPanel); // a persisted off-screen panel position should restore reachable
-
-        _historyPanel.PositionChanged += (left, top) =>
-        {
-            _historyPanelPositioned = true;
-            services.Props.SetProperty("historyPanelX", left.ToString("0", CultureInfo.InvariantCulture));
-            services.Props.SetProperty("historyPanelY", top.ToString("0", CultureInfo.InvariantCulture));
-        };
-        _historyPanel.CloseRequested += () =>
-        {
-            _historyPanelVisible = false;
-            _historyPanel.Park();
-        };
-
-        // Saved-battle snapshots arrive on the consumer thread; cache them on the UI thread. BeginInvoke
-        // (not Invoke) so the consumer never blocks on the UI thread — during app shutdown the UI thread is
-        // itself joining the consumer, and a synchronous Invoke there would mutually deadlock (and stall the
-        // shutdown save). A history-panel refresh is not latency-critical; if the dispatcher is already
-        // shutting down the post simply doesn't run.
-        services.BattleListChanged += battles => Dispatcher.BeginInvoke(() => _historyViewModel.SetBattles(battles));
-
-        // Clicking a saved battle replays it in the meter until the next live battle starts.
-        _historyViewModel.BattleSelected += report =>
-        {
-            _viewingHistory = true;
-            _historyBaselineBattleStart = _lastReport?.BattleStart ?? 0;
-            meterViewModel.SetRosterResurface(false); // Feature 1: 기록 재생은 라이브 로스터 불일치로 절대 비우지 않는다
-            meterViewModel.SetLiveFeed(false); // 저장 전투는 HP 한 점으로 얼어 있다 — HP 기울기 표본에 섞지 않는다
-            meterViewModel.Update(report);
-        };
-
-        // ▶ on a row: the positional replay for THAT battle (the tray entry only opens the last one). The
-        // button is only rendered for battles that actually have a recording.
-        _historyViewModel.HasReplay = report => FindRecording(services, report) is not null;
-        _historyViewModel.ReplayRequested += report =>
-        {
-            if (FindRecording(services, report) is { } rec)
-            {
-                ShowReplayWindow(rec, _historyPanel);
-            }
-        };
-
-        _historyPanel.WebRequested += () => ToggleWebBattles(services, overlay);
-
-        // The 기록 header button toggles the panel.
-        overlay.HistoryRequested += () =>
-        {
-            if (_historyPanelVisible)
-            {
-                _historyPanelVisible = false;
-                _historyPanel.Park();
-                return;
-            }
-
-            if (!_historyPanelPositioned)
-            {
-                Window anchor = PanelAnchor(overlay);
-                _historyPanel.Left = anchor.Left + anchor.ActualWidth + 8;
-                _historyPanel.Top = anchor.Top;
-            }
-
-            _historyPanelVisible = true;
-            _historyPanel.Present(true);
         };
     }
 
@@ -3057,8 +2987,7 @@ public partial class App : Application
                 if (_historyPanel is { } hp && _historyPanelVisible)
                 {
                     Window anchor = PanelAnchor(overlay);
-                    hp.Left = anchor.Left + anchor.ActualWidth + 8;
-                    hp.Top = anchor.Top;
+                    PlaceDetailWindow(anchor, hp);
                 }
 
                 break;
@@ -3215,7 +3144,7 @@ public partial class App : Application
     {
         bool allow = _settings?.MultiMonitorMode ?? false;
         foreach (Window? w in new Window?[]
-                 { _overlayWindow, _splitBoss, _splitRows, _joinPanel, _historyPanel, _aetherPanel, _memoPanel, _skillFlyout, _cooldownFlyout, _detailWindow, _webBattles })
+                 { _overlayWindow, _splitBoss, _splitRows, _joinPanel, _historyPanel, _aetherPanel, _memoPanel, _skillFlyout, _cooldownFlyout, _detailWindow })
         {
             if (w != null)
             {

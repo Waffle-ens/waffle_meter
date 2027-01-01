@@ -16,7 +16,7 @@ public sealed class WebBattlesPeriod(string label, int days, Action<int> pick)
     public string Label { get; } = label;
     public int Days { get; } = days;
 
-    /// <summary>창을 열 때 눌려 있는 알약.</summary>
+    /// <summary>처음에 눌려 있는 알약.</summary>
     public bool IsChecked { get; set; } = days == MyBattlesService.Days;
 
     public void Pick() => pick(Days);
@@ -31,7 +31,7 @@ public sealed record WebBattlesRow(MyBattleRow Text, Brush? TierInk)
 }
 
 /// <summary>
-/// 웹 전투 기록 창. 목록은 <see cref="MyBattlesService"/> 가 받아 오고, 여기는 고른 조건으로 거르기만 한다 — 조건을
+/// 전투 기록 패널의 「웹 기록」 탭. 목록은 <see cref="MyBattlesService"/> 가 받아 오고, 여기는 고른 조건으로 거르기만 한다 — 조건을
 /// 바꿔도 웹을 다시 부르지 않는다. UI 스레드에서만 쓴다.
 /// </summary>
 public sealed class WebBattlesViewModel : INotifyPropertyChanged
@@ -40,22 +40,22 @@ public sealed class WebBattlesViewModel : INotifyPropertyChanged
 
     private readonly MyBattlesService _service;
     private readonly Func<IReadOnlyList<WebBattlesCharacter>> _characters;
-    private readonly bool _isLight;
+    private readonly Func<bool> _isLight;
     private readonly Func<DateTimeOffset> _now;
     private readonly DispatcherTimer _hold = new();
     private MyBattlesResult _result = new([], false);
     private MyBattlesFilter _filter = new();
     private WebBattlesCharacter? _character;
     private bool _loading;
+    private bool _opened;
     private int _request;
 
     public WebBattlesViewModel(
-        MyBattlesService service, Func<IReadOnlyList<WebBattlesCharacter>> characters, MeterSettings settings, bool isLight,
+        MyBattlesService service, Func<IReadOnlyList<WebBattlesCharacter>> characters, Func<bool> isLight,
         Func<DateTimeOffset>? now = null)
     {
         _service = service;
         _characters = characters;
-        Settings = settings;
         _isLight = isLight;
         _now = now ?? (() => DateTimeOffset.Now);
         Periods = [new("오늘", 1, SetDays), new("7일", 7, SetDays), new("30일", MyBattlesService.Days, SetDays)];
@@ -68,8 +68,8 @@ public sealed class WebBattlesViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <summary>창이 쓰는 글꼴 바인딩용.</summary>
-    public MeterSettings Settings { get; }
+    /// <summary>줄을 눌렀다(App 이 웹 상세를 연다).</summary>
+    public event Action<MyBattle>? DetailRequested;
 
     public IReadOnlyList<WebBattlesPeriod> Periods { get; }
     public IReadOnlyList<WebBattlesCharacter> Characters { get; private set; } = [];
@@ -79,12 +79,24 @@ public sealed class WebBattlesViewModel : INotifyPropertyChanged
     /// <summary>목록이 비었을 때 그 자리에 보일 말.</summary>
     public string EmptyText { get; private set; } = string.Empty;
 
+    public string EmptyTitle => EmptyText.Split('\n')[0];
+
+    public string EmptyBody => EmptyText.Length > EmptyTitle.Length ? EmptyText[(EmptyTitle.Length + 1)..] : string.Empty;
+
+    public bool HasNoCharacter => Characters.Count == 0;
+
     /// <summary>받아 둔 목록 위에 보일 말(새로 받지 못한 이유).</summary>
     public string Notice { get; private set; } = string.Empty;
 
     public string CountText { get; private set; } = string.Empty;
     public Visibility EmptyVisibility => Rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility CountVisibility => CountText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility TableVisibility => Rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>개수 뒤에 이어지는 말.</summary>
+    public string FooterText => CountText.Length > 0
+        ? " · 통계에 반영된 전투만 최근 30일까지 보입니다. 줄을 누르면 웹에서 자세히 봅니다"
+        : "통계에 반영된 전투만 최근 30일까지 보입니다";
+
     public Visibility NoticeVisibility => Notice.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility MoreVisibility => _result.HasMore ? Visibility.Visible : Visibility.Collapsed;
 
@@ -138,9 +150,43 @@ public sealed class WebBattlesViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>캐릭터 목록을 다시 읽고 고른 캐릭터의 전투를 부른다. 창을 열 때와 동의를 철회했을 때.</summary>
+    /// <summary>탭을 눌렀다. 처음이거나 그사이 동의한 캐릭터가 달라졌을 때만 부른다.</summary>
+    public void Open()
+    {
+        if (!_opened || !_characters().Select(c => c.Hash).SequenceEqual(Characters.Select(c => c.Hash)))
+        {
+            _ = Reload();
+        }
+        else
+        {
+            Show(); // 「오늘」이 날짜를 넘겼을 수 있다
+        }
+    }
+
+    /// <summary>동의를 철회했다. 아직 연 적이 없으면 부를 것이 없다.</summary>
+    public void OnConsentWithdrawn()
+    {
+        if (_opened)
+        {
+            _ = Reload();
+        }
+    }
+
+    /// <summary>패널을 닫았다. 고른 조건을 처음으로 되돌린다.</summary>
+    public void ResetFilter()
+    {
+        _filter = new MyBattlesFilter();
+        Show();
+        ResetPeriods();
+    }
+
+    /// <summary>스킨이 바뀌었다. 등급 글자색을 다시 고른다.</summary>
+    public void Restyle() => Show();
+
+    /// <summary>캐릭터 목록을 다시 읽고 고른 캐릭터의 전투를 부른다.</summary>
     public Task Reload()
     {
+        _opened = true;
         Characters = _characters();
         _character = Characters.FirstOrDefault(c => c.Hash == _character?.Hash) ?? Characters.FirstOrDefault();
         _result = new([], false);
@@ -167,22 +213,28 @@ public sealed class WebBattlesViewModel : INotifyPropertyChanged
         Raise(nameof(Search));
         if (_filter.Apply(_result.Battles, _now()).Count == 0)
         {
-            Periods[^1].IsChecked = true;
             _filter = new MyBattlesFilter();
         }
 
         Show();
+        ResetPeriods();
+    }
+
+    private void ResetPeriods()
+    {
+        // 탭이 가려진 동안에는 알약이 없어 화면이 서로를 풀어 주지 못한다. 둘 다 눌린 채 나타나지 않게 여기서 맞춘다.
+        foreach (WebBattlesPeriod period in Periods)
+        {
+            period.IsChecked = period.Days == _filter.Days;
+        }
+
         PeriodsReset?.Invoke();
     }
 
-    /// <summary>코드가 기간을 되돌렸다. 알약은 창이 다시 그린다.</summary>
+    /// <summary>코드가 기간을 되돌렸다. 알약은 화면이 다시 그린다.</summary>
     public event Action? PeriodsReset;
 
-    public void Stop()
-    {
-        _request++;
-        _hold.Stop();
-    }
+    public void OpenDetail(WebBattlesRow row) => DetailRequested?.Invoke(row.Text.Battle);
 
     private void SetDays(int days)
     {
@@ -201,7 +253,7 @@ public sealed class WebBattlesViewModel : INotifyPropertyChanged
         MyBattlesResult result = await Task.Run(work);
         if (mine != _request)
         {
-            return; // 그사이 다른 캐릭터를 골랐거나 창을 닫았다
+            return; // 그사이 다른 캐릭터를 골랐다
         }
 
         _loading = false;
@@ -226,7 +278,8 @@ public sealed class WebBattlesViewModel : INotifyPropertyChanged
     {
         DateTimeOffset now = _now();
         IReadOnlyList<MyBattle> found = _filter.Apply(_result.Battles, now);
-        Rows = found.Select(b => new WebBattlesRow(MyBattleRow.From(b, now), TierPalette.TextInk(b.BattleTier?.TierRank ?? 0, _isLight))).ToList();
+        bool light = _isLight();
+        Rows = found.Select(b => new WebBattlesRow(MyBattleRow.From(b, now), TierPalette.TextInk(b.BattleTier?.TierRank ?? 0, light))).ToList();
         string? fault = MyBattlesText.Notice(_result);
         bool any = _result.Battles.Count > 0;
         Notice = any ? fault ?? string.Empty : string.Empty;

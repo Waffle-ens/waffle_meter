@@ -203,8 +203,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         // 미리보기는 '무엇이 바뀌었나'를 가리지 않는다 — 글꼴·투명도·티어·닉네임 효과·행 높이가 전부
         // 생김새를 바꾸는데, 세터마다 손으로 호출을 심으면 새 설정을 더할 때 하나씩 빠진다. 아직 안 만든
         // 미리보기는 그냥 통과하므로(RefreshLayoutPreview 의 null 가드) 평소엔 비용이 0 이다.
-        _settingsChanged = (_, _) =>
+        _settingsChanged = (_, e) =>
         {
+            if (e.PropertyName == nameof(MeterSettings.BattleHistoryLimit))
+            {
+                OnPropertyChanged(nameof(BattleHistoryLimitValue)); // 확인 창에서 그만두면 App 이 되돌린다
+            }
+
             RefreshLayoutPreview();
             _nameFxPicker?.Refresh();
         };
@@ -273,6 +278,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         new SettingOption("3분", "180"),
         new SettingOption("5분", "300"),
     };
+
+    /// <summary>전투 기록 보관 개수.</summary>
+    public IReadOnlyList<SettingOption> BattleHistoryLimits { get; } =
+        BattleHistoryRetention.Choices.Select(n => new SettingOption($"{n}개", n.ToString(CultureInfo.InvariantCulture))).ToArray();
 
     public IReadOnlyList<SettingOption> DamageValueModes { get; } = new[]
     {
@@ -3016,6 +3025,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             {
                 _settings.DummyDurationSec = seconds;
                 OnPropertyChanged();
+            }
+        }
+    }
+
+    /// <summary>보관 개수. 줄여서 지워질 기록이 있으면 App 이 물어본 뒤에 지우고, 그만두면 값을 되돌린다.</summary>
+    public string BattleHistoryLimitValue
+    {
+        get => _settings.BattleHistoryLimit.ToString(CultureInfo.InvariantCulture);
+        set
+        {
+            if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int count))
+            {
+                _settings.BattleHistoryLimit = count;
             }
         }
     }

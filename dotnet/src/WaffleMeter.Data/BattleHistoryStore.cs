@@ -55,18 +55,17 @@ public sealed class BattleHistoryStore(string directory)
             return loaded;
         }
 
-        foreach (string file in files)
+        // 한 건에 10ms 안팎이 걸리고 기동이 이 함수를 기다린다. 파일끼리는 서로 무관하니 나눠 읽는다.
+        Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 4) }, file =>
         {
-            if (!long.TryParse(Path.GetFileName(file)[..^Extension.Length], out long id))
+            if (long.TryParse(Path.GetFileName(file)[..^Extension.Length], out long id) && Read(file) is { } log)
             {
-                continue;
+                lock (loaded)
+                {
+                    loaded.Add((id, log));
+                }
             }
-
-            if (Read(file) is { } log)
-            {
-                loaded.Add((id, log));
-            }
-        }
+        });
 
         // 파일 이름은 저장 순서대로 커지는 번호다 — 정렬이 곧 기록 순서(오래된 것 먼저)다.
         loaded.Sort((a, b) => a.Id.CompareTo(b.Id));
