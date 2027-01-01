@@ -289,7 +289,7 @@
                                                                 <TextBlock x:Name="keyCount" Text="{Binding CountText}"
                                                                            FontSize="10" FontWeight="SemiBold"
                                                                            Margin="4,0,0,0" VerticalAlignment="Center"
-                                                                           Foreground="#7EE7FF"/>
+                                                                           Foreground="{DynamicResource Skin.MeterAether}"/>
                                                             </StackPanel>
                                                         </Border>
                                                         <DataTemplate.Triggers>
@@ -312,9 +312,9 @@
                                             <Image Source="pack://application:,,,/WaffleMeter.App.Wpf;component/Icons/ode.png"
                                                    Width="13" Height="13" VerticalAlignment="Center" Margin="0,0,4,0"
                                                    RenderOptions.BitmapScalingMode="HighQuality"/>
-                                            <TextBlock Text="{Binding BaseText}" Foreground="#7EE7FF"
+                                            <TextBlock Text="{Binding BaseText}" Foreground="{DynamicResource Skin.MeterAether}"
                                                        FontWeight="Bold" FontSize="13" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding BonusText}" Foreground="#7EE7FF" Opacity="0.66"
+                                            <TextBlock Text="{Binding BonusText}" Foreground="{DynamicResource Skin.MeterAether}" Opacity="0.88"
                                                        FontSize="11" Margin="3,0,0,0" VerticalAlignment="Center"
                                                        Visibility="{Binding BonusVisibility}"/>
                                         </StackPanel>

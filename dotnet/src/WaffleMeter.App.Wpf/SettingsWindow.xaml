@@ -2419,7 +2419,7 @@
                                                                             <Image Source="pack://application:,,,/WaffleMeter.App.Wpf;component/Icons/ode.png"
                                                                                    Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,4,0"
                                                                                    RenderOptions.BitmapScalingMode="HighQuality"/>
-                                                                            <TextBlock Text="{Binding AetherText}" Foreground="#7EE7FF" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                                            <TextBlock Text="{Binding AetherText}" Foreground="{DynamicResource Skin.MeterAether}" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                                         </StackPanel>
                                                                     </Border>
                                                                 </WrapPanel>

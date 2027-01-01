@@ -135,14 +135,14 @@ internal static class SettingsPagesPreview
 
         if (skin is "Dark" or "Light")
         {
-            Filled(svm, services, palette, skin, outDir);
+            Filled(svm, services, settings, palette, skin, outDir);
         }
 
         window.Close();
     }
 
     // 비어 있으면 안 보이는 목록들을 채워서 찍는다.
-    private static void Filled(SettingsViewModel svm, MeterServices services, ResourceDictionary palette, string skin, string outDir)
+    private static void Filled(SettingsViewModel svm, MeterServices services, MeterSettings settings, ResourceDictionary palette, string skin, string outDir)
     {
         foreach ((string label, string sub, bool current) in new[] { ("와플장인 [지그하르트]", "궁성 · 공개", true), ("와터기 [카이시넬]", "치유성 · 비공개 (익명 집계)", false) })
         {
@@ -163,6 +163,10 @@ internal static class SettingsPagesPreview
 
             svm.BuffPicker.Groups.Add(group);
         }
+
+        var content = new AetherPanelViewModel(settings);
+        content.SetRows(Program.SampleContentRows(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), out _));
+        Program.Capture(() => new AetherPanel { DataContext = content }, palette, Path.Combine(outDir, $"filled_content_{skin}.png"));
 
         svm.NewAlarmTitle = "주간 초기화 전 성역 가기";
         svm.AddCustomAlarm();

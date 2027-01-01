@@ -2774,7 +2774,7 @@ internal static class Program
         Shot("failed", "Light");
     }
 
-    private static void Capture(Func<Window> factory, ResourceDictionary palette, string path, bool fixedSize = false,
+    internal static void Capture(Func<Window> factory, ResourceDictionary palette, string path, bool fixedSize = false,
         double? exactHeight = null)
     {
         Window? window = null;
@@ -3088,7 +3088,7 @@ internal static class Program
     /// <summary>컨텐츠 관리 rows built through the real <see cref="AetherRoster"/> and
     /// <see cref="WeeklyContentStore"/>, so the preview exercises the same staleness rule the app does — the
     /// last character's clears are stamped before the previous reset and must therefore show as un-cleared.</summary>
-    private static IReadOnlyList<AetherRosterRow> SampleContentRows(
+    internal static IReadOnlyList<AetherRosterRow> SampleContentRows(
         long now, out IReadOnlyList<ServerKinaLine> serverKina, bool withCurrencies = true, bool twoAccounts = false)
     {
         var aether = AetherPerCharacterStore.Parse(null);
