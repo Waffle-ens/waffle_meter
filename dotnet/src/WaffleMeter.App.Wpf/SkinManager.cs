@@ -23,6 +23,17 @@ public sealed class SkinManager
         new SkinOption("light", "라이트"),
     };
 
+    /// <summary>설정 창의 스킨 카드. 색은 그 스킨의 팔레트에서 읽는다.</summary>
+    public sealed record SkinCard(string Name, string Label, object? Background, object? Accent, object? Text);
+
+    private static readonly Lazy<IReadOnlyList<SkinCard>> LazyCards = new(() => Skins.Select(s =>
+    {
+        ResourceDictionary? palette = TryLoad(s.Name);
+        return new SkinCard(s.Name, s.Label, palette?["Skin.WindowBg"], palette?["Skin.Accent"], palette?["Skin.Fg"]);
+    }).ToArray());
+
+    public static IReadOnlyList<SkinCard> Cards => LazyCards.Value;
+
     /// <summary>한 번도 고른 적 없을 때의 스킨.</summary>
     public const string DefaultSkin = "dark";
 

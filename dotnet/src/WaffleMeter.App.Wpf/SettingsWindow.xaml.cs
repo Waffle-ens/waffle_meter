@@ -25,6 +25,7 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         _viewModel = viewModel;
+        InitPages(); // 탐색 목록이 먼저 차 있어야 아래에서 고른 쪽이 그대로 선택된다
         ViewState = viewState ?? new SettingsViewState();
         if (ViewState.Tab is { } lastTab)
         {
@@ -34,6 +35,8 @@ public partial class SettingsWindow : Window
         DataContext = viewModel;
         RowMarks = new SettingRowMarks(ContentScroll, viewModel, (section, labels) =>
             new ResetDisplayDialog(labels, section) { Owner = this }.ShowDialog() == true);
+        RowMarks.Refreshed += RefreshPageReset;
+        SettingDescFold.Attach(Pages);
         Closed += (_, _) => RowMarks.Detach();
         // 첫 배치가 끝나야 내용 높이가 있다. 그 전에 옮기면 0 으로 잘린다.
         Loaded += (_, _) => ShowNav(_viewModel.SelectedNav);
@@ -63,53 +66,6 @@ public partial class SettingsWindow : Window
         VerifyNavContract();
     }
 
-    /// <summary>
-    /// The tab key table lives in three places — <see cref="SettingsViewModel.NavKeys"/>, the nav rail's
-    /// <c>ListBoxItem.Tag</c>s, and each content panel's <c>ConverterParameter</c> — and nothing makes them
-    /// agree. A typo in any one of them produces no error: <see cref="StringEqualsToVisibilityConverter"/>
-    /// reads "no match" as a legitimate answer and collapses the panel, so the symptom is a blank right-hand
-    /// side, or a tab that is simply unreachable. Neither the compiler nor a unit test sees it.
-    /// <para>DEBUG-only: the dangerous half (a stored key that matches nothing) is already structurally
-    /// impossible because <c>SelectedNav</c>'s setter absorbs unknown values. What is left is a panel or a
-    /// nav item that no longer lines up, and that is a development-time mistake — assert loudly there and
-    /// keep release builds free of the walk.</para>
-    /// </summary>
-    [Conditional("DEBUG")]
-    private void VerifyNavContract()
-    {
-        string?[] navTags = NavRail.Items
-            .OfType<System.Windows.Controls.ListBoxItem>()
-            .Select(i => i.Tag as string)
-            .ToArray();
-
-        Debug.Assert(
-            navTags.SequenceEqual(SettingsViewModel.NavKeys, StringComparer.Ordinal),
-            $"설정창 nav Tag 가 SettingsViewModel.NavKeys 와 어긋납니다.\n" +
-            $"  nav : {string.Join(", ", navTags)}\n" +
-            $"  keys: {string.Join(", ", SettingsViewModel.NavKeys)}");
-
-        if (ContentScroll?.Content is not System.Windows.Controls.Grid host)
-        {
-            Debug.Fail("ContentScroll 의 내용이 Grid 가 아닙니다 — 패널 계약을 검사할 수 없습니다.");
-            return;
-        }
-
-        // Each panel declares its own key as the Visibility binding's ConverterParameter. Read it back out
-        // rather than duplicating it into a Tag: the parameter IS the panel's identity, so checking the real
-        // thing keeps this honest even if someone adds a panel and forgets everything else.
-        string[] panelKeys = host.Children
-            .OfType<FrameworkElement>()
-            .Select(p => (BindingOperations.GetBinding(p, VisibilityProperty)?.ConverterParameter as string) ?? "<none>")
-            .ToArray();
-
-        Debug.Assert(
-            panelKeys.Order(StringComparer.Ordinal).SequenceEqual(
-                SettingsViewModel.NavKeys.Order(StringComparer.Ordinal), StringComparer.Ordinal),
-            $"설정창 패널 키가 SettingsViewModel.NavKeys 와 어긋납니다.\n" +
-            $"  panels: {string.Join(", ", panelKeys)}\n" +
-            $"  keys  : {string.Join(", ", SettingsViewModel.NavKeys)}");
-    }
-
     // 스크롤 상자 하나를 모든 탭이 같이 쓴다. 탭을 바꾸면 그 탭에서 보던 자리로 옮긴다 — 안 옮기면 긴 탭에서
     // 내려 둔 위치가 짧은 탭에 남아 빈 화면이 열린다.
     private void OnNavChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -129,6 +85,7 @@ public partial class SettingsWindow : Window
 
         RememberScroll();
         _shownNav = nav;
+        ShowPageHead(nav);
         if (NavRail.SelectedItem is { } item)
         {
             NavRail.ScrollIntoView(item); // 아래쪽 탭으로 열리면 왼쪽 목록에서 안 보인다
@@ -137,6 +94,7 @@ public partial class SettingsWindow : Window
         ContentScroll.UpdateLayout(); // 새 탭의 높이로 먼저 배치해야 그 높이 안에서 잘린다
         ContentScroll.ScrollToVerticalOffset(ViewState.OffsetOf(nav));
         ContentScroll.UpdateLayout();
+        MarkCurrentSection();
     }
 
     private void RememberScroll()
@@ -376,7 +334,19 @@ public partial class SettingsWindow : Window
         if (e.Key == System.Windows.Input.Key.Enter && sender is System.Windows.Controls.TextBox box)
         {
             box.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
+            (box == BuffPresetRenameBox ? BuffPresetRename : CooldownPresetRename).IsChecked = false;
             e.Handled = true;
+        }
+    }
+
+    private void OnRenamePreset(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Primitives.ToggleButton { IsChecked: true } button)
+        {
+            TextBox box = button == BuffPresetRename ? BuffPresetRenameBox : CooldownPresetRenameBox;
+            box.UpdateLayout(); // 방금 펼친 칸이라 배치 전에는 포커스를 못 받는다
+            box.Focus();
+            box.SelectAll();
         }
     }
 

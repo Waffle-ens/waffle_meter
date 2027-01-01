@@ -145,10 +145,10 @@ public readonly record struct CaptureGuideText(string Title, string Body)
                 string.IsNullOrWhiteSpace(failure) ? "앱을 다시 시작해 주세요." : failure),
             CaptureGuideKind.NoTraffic => new("들어오는 통신이 없습니다",
                 "캐릭터로 접속했는데도 이 안내가 남아 있으면, 보안 프로그램이 캡처를 막고 있는지 확인해 주세요. "
-                + $"그래도 같으면 설정 › 고급 · 진단에서 캡처 방식을 {other} 바꿔 보세요."),
+                + $"그래도 같으면 설정 › 성능 · 호환에서 캡처 방식을 {other} 바꿔 보세요."),
             CaptureGuideKind.NoGameTraffic => new("게임 통신을 찾지 못했습니다",
                 "캐릭터로 접속했는데도 이 안내가 남아 있으면, VPN이나 게임 가속기를 끄고 다시 접속해 주세요. "
-                + $"그래도 같으면 설정 › 고급 · 진단에서 캡처 방식을 {other} 바꿔 보세요."),
+                + $"그래도 같으면 설정 › 성능 · 호환에서 캡처 방식을 {other} 바꿔 보세요."),
             CaptureGuideKind.NotRecognized => new("아직 내 캐릭터를 모릅니다",
                 "게임 중에 미터를 켜면 이럴 수 있습니다. 지역을 이동하거나 부활하면 인식합니다."),
             _ => default,

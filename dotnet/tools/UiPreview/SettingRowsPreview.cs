@@ -72,7 +72,7 @@ internal static class SettingRowsPreview
         settings.MeterOpacity = 0.55;
         Pump(100);
         Check($"바꾼 줄에만 표시가 뜬다 ({marks.ModifiedRowCount})", marks.ModifiedRowCount == 3);
-        svm.SelectedNav = "display";
+        svm.SelectedNav = "look";
         Pump(200);
         Check("가로로 넘치지 않는다", window.FindName("ContentScroll") is ScrollViewer { ScrollableWidth: 0 });
         Save(window, palette, Path.Combine(outDir, $"rows_{skin}.png"));
@@ -84,11 +84,12 @@ internal static class SettingRowsPreview
         undo.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Pump(100);
         Check($"↺ 는 그 줄만 되돌린다 ({marks.ModifiedRowCount})", marks.ModifiedRowCount == 2);
-        Button[] sections = Buttons(window).Where(b => b.IsVisible && b.Content is string s && s.StartsWith("섹션 초기화", StringComparison.Ordinal)).ToArray();
-        Check($"섹션 머리에 개수가 붙는다 ({string.Join(" | ", sections.Select(b => b.Content))})", sections.Length is 1 or 2 && sections.Sum(b => int.Parse(((string)b.Content).Split('(', ')')[1])) == 2);
+        Button[] sections = Buttons(window).Where(b => b.IsVisible && b.Content is string s && s.StartsWith("↺ 초기화", StringComparison.Ordinal)).ToArray();
+        Check($"섹션 머리에 개수가 붙는다 ({string.Join(" | ", sections.Select(b => b.Content))})", sections.Length == 1 && (string)sections[0].Content == "↺ 초기화 1");
+        Check($"쪽 머리가 그 쪽에서 바뀐 것만 센다 ({((TextBlock)window.FindName("PageResetCount")).Text})", ((TextBlock)window.FindName("PageResetCount")).Text == "1" && ((Button)window.FindName("PageReset")).IsEnabled);
         svm.ResetKeys(["rowHeight", "pinOwnRowToTop", "meterOpacity"]);
         Pump(100);
-        Check("전부 되돌리면 표시가 사라지고 저장 파일에서도 지워진다", marks.ModifiedRowCount == 0 && props.GetProperty("rowHeight") is null && settings.RowHeight != 52);
+        Check("전부 되돌리면 표시가 사라지고 저장 파일에서도 지워진다", marks.ModifiedRowCount == 0 && !((Button)window.FindName("PageReset")).IsEnabled && props.GetProperty("rowHeight") is null && settings.RowHeight != 52);
 
         settings.RowHeight = 52;
         settings.MeterOpacity = 0.55;
@@ -135,6 +136,8 @@ internal static class SettingRowsPreview
             Pump(60);
         }
 
+        int stolen = 0; // 검색 목록은 검색칸에 포커스가 있을 때만 열린다
+        box.LostKeyboardFocus += (_, e) => stolen += e.NewFocus is null ? 1 : 0;
         window.Activate();
         box.Focus();
         Pump(100);
@@ -199,11 +202,15 @@ internal static class SettingRowsPreview
                 results.SelectedItem = results.Items.OfType<SettingsSearchResult>().First(x => ReferenceEquals(x.Hit.Title, r.Hit.Title));
                 Press(System.Windows.Input.Key.Enter);
                 double at = r.Hit.Title.TranslatePoint(default, scroll).Y;
-                if (svm.SelectedNav != r.Hit.Entry.Tab || !r.Hit.Title.IsVisible || at < -1 || at > scroll.ViewportHeight) { bad++; Console.WriteLine($"  못 감: {r} y={at:0}"); }
+                if (svm.SelectedNav != r.Hit.Entry.Tab || !r.Hit.Title.IsVisible || at < -1 || at > scroll.ViewportHeight) { bad++; Console.WriteLine($"  못 감: {r} y={at:0} 포커스={box.IsKeyboardFocusWithin} 활성={window.IsActive}"); }
             }
         }
 
         Check($"어느 결과로도 갈 수 있다 (못 간 것 {bad})", bad == 0);
+        if (stolen > 0)
+        {
+            Console.WriteLine($"  ⚠️ 다른 창이 포커스를 {stolen}번 가져갔다 — 위 검색 실패는 혼자 다시 돌려 확인할 것");
+        }
         box.Clear();
         svm.SelectedNav = "display";
         Pump(2700); // 테두리가 스스로 사라질 때까지

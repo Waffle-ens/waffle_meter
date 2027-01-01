@@ -3,15 +3,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:WaffleMeter.App.Wpf.Controls"
              x:Name="Root">
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
-        <Border Grid.Column="0" x:Name="Preview" Height="28" CornerRadius="6" Margin="0,0,8,0"
-                BorderBrush="#22FFFFFF" BorderThickness="1"/>
-        <controls:ColorSwatchButton Grid.Column="1" Color="{Binding FromColor, ElementName=Root, Mode=TwoWay}" Margin="0,0,4,0"/>
-        <controls:ColorSwatchButton Grid.Column="2" Color="{Binding ToColor, ElementName=Root, Mode=TwoWay}"/>
-    </Grid>
+    <Border Height="32" CornerRadius="8" Padding="5,0" BorderThickness="1" VerticalAlignment="Center" HorizontalAlignment="Left"
+            Background="{DynamicResource Skin.ControlFill}" BorderBrush="{DynamicResource Skin.ControlEdge}">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <controls:ColorSwatchButton Label="" AutomationProperties.Name="시작 색" Color="{Binding FromColor, ElementName=Root, Mode=TwoWay}"/>
+            <Border x:Name="Preview" Width="64" Height="12" CornerRadius="6" Margin="4,0"/>
+            <controls:ColorSwatchButton Label="" AutomationProperties.Name="끝 색" Color="{Binding ToColor, ElementName=Root, Mode=TwoWay}"/>
+        </StackPanel>
+    </Border>
 </UserControl>

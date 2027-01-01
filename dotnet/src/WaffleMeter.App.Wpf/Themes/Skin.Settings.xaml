@@ -1,0 +1,636 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:core="clr-namespace:WaffleMeter.App.Core;assembly=WaffleMeter.App.Core"
+                    xmlns:local="clr-namespace:WaffleMeter.App.Wpf">
+    <!-- 설정 창 전용 부품. 창이 Skin.Controls.xaml 다음에 합치므로 같은 이름은 여기 것이 이긴다. 다른 창(상세·보스 선택·
+         메모 등)의 모양은 Skin.Controls.xaml 그대로다. -->
+
+    <!-- 좁은 창에서는 SettingsWindow 가 자기 리소스에 작은 값을 덮어쓴다. -->
+    <sys:Double x:Key="Settings.ComboWidth">176</sys:Double>
+    <sys:Double x:Key="Settings.SliderWidth">124</sys:Double>
+
+    <!-- 아이콘. 24×24 선 그림이고 이름은 SettingsPages 의 쪽 키다. -->
+    <Geometry x:Key="Icon.display">M4 6h16M4 12h10M4 18h13</Geometry>
+    <Geometry x:Key="Icon.look">M4 5h16v14H4zM4 10h16M10 10v9</Geometry>
+    <Geometry x:Key="Icon.theme">M12 3.5c3 3.6 5.5 6.3 5.5 9.5a5.5 5.5 0 0 1-11 0c0-3.2 2.5-5.9 5.5-9.5z</Geometry>
+    <Geometry x:Key="Icon.window">M4 5h16v14H4zM4 9h16</Geometry>
+    <Geometry x:Key="Icon.buffs">M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16V8M8.5 11.5L12 8l3.5 3.5</Geometry>
+    <Geometry x:Key="Icon.cooldown">M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2.5M9.5 2.5h5</Geometry>
+    <Geometry x:Key="Icon.memo">M6 3.5h9l4 4v13H6zM9 11h7M9 15h5</Geometry>
+    <Geometry x:Key="Icon.assist">M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6z</Geometry>
+    <Geometry x:Key="Icon.alarms">M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0</Geometry>
+    <Geometry x:Key="Icon.battle">M17 5H7l6 7-6 7h10</Geometry>
+    <Geometry x:Key="Icon.hotkeys">M3 7h18v10H3zM7 11h.01M11 11h.01M15 11h.01M8 14h8</Geometry>
+    <Geometry x:Key="Icon.stats">M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1-3.5 4-5 7.5-5s6.5 1.5 7.5 5</Geometry>
+    <Geometry x:Key="Icon.mystats">M4 20V4M4 20h16M8 16l3.5-4 3 2.5L19 8</Geometry>
+    <Geometry x:Key="Icon.system">M4.5 17a8.5 8.5 0 1 1 15 0M12 14l4-5</Geometry>
+    <Geometry x:Key="Icon.gameopt">M13 2.5L5 13.5h6l-1 8 8-11h-6z</Geometry>
+    <Geometry x:Key="Icon.advanced">M3 12h4l2.5-6 4 12 2.5-6H21</Geometry>
+    <Geometry x:Key="Icon.about">M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.5h.01</Geometry>
+    <Geometry x:Key="Icon.Search">M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4</Geometry>
+    <Geometry x:Key="Icon.External">M14 4h6v6M20 4l-9 9M18 14v6H4V6h6</Geometry>
+    <Geometry x:Key="Icon.Heart">M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z</Geometry>
+    <Geometry x:Key="Icon.Reset">M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5</Geometry>
+    <Geometry x:Key="Icon.Down">M6 9l6 6 6-6</Geometry>
+    <Geometry x:Key="Icon.Right">M9 6l6 6-6 6</Geometry>
+    <Geometry x:Key="Icon.Check">M5 12.5l4.5 4.5L19 7.5</Geometry>
+    <Geometry x:Key="Icon.Close">M6 6l12 12M18 6L6 18</Geometry>
+
+    <!-- 24×24 그림을 담는 틀. 크기는 바깥 Viewbox 가 정한다. -->
+    <Style x:Key="IconPath" TargetType="Path">
+        <Setter Property="Width" Value="24"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="StrokeThickness" Value="2.2"/>
+        <Setter Property="StrokeStartLineCap" Value="Round"/>
+        <Setter Property="StrokeEndLineCap" Value="Round"/>
+        <Setter Property="StrokeLineJoin" Value="Round"/>
+        <Setter Property="Stroke" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Viewbox}}"/>
+    </Style>
+
+    <!-- 키보드로 옮겨 다닐 때만 보이는 테두리 -->
+    <Style x:Key="FocusRing">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin="-3" RadiusX="9" RadiusY="9" StrokeThickness="2" Stroke="{DynamicResource Skin.Accent}"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="FocusRingInside">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle RadiusX="7" RadiusY="7" StrokeThickness="2" Stroke="{DynamicResource Skin.Accent}"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ── 카드와 줄 ── -->
+    <Style x:Key="Card" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Skin.CardBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Skin.CardLine}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="Margin" Value="0,0,0,16"/>
+    </Style>
+    <Style x:Key="CardHead" TargetType="DockPanel">
+        <Setter Property="Margin" Value="16,0"/>
+        <Setter Property="MinHeight" Value="46"/>
+    </Style>
+    <!-- 카드 제목. SettingTitles 가 이 스타일로 구역을 알아본다. -->
+    <Style x:Key="SectionHeader" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="SectionNote" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.NoteFg}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="LineHeight" Value="17"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="10,8,12,5"/>
+    </Style>
+    <Style x:Key="SettingTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="SettingDesc" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.NoteFg}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="0,2,0,0"/>
+    </Style>
+    <Style x:Key="BlockCaption" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.FaintFg}"/>
+        <Setter Property="Margin" Value="0,0,0,6"/>
+    </Style>
+    <Style TargetType="local:SettingRowPanel">
+        <Setter Property="LineBrush" Value="{DynamicResource Skin.CardLine}"/>
+        <Setter Property="ConnectorBrush" Value="{DynamicResource Skin.ControlEdge}"/>
+    </Style>
+    <!-- 목록·글 상자처럼 줄이 아닌 덩어리 -->
+    <Style x:Key="CardBlock" TargetType="StackPanel">
+        <Setter Property="Margin" Value="16,0,16,14"/>
+    </Style>
+    <Style x:Key="Badge" TargetType="Border">
+        <Setter Property="CornerRadius" Value="9"/>
+        <Setter Property="Padding" Value="7,1"/>
+        <Setter Property="Margin" Value="8,0,0,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Background" Value="{DynamicResource Skin.GroupOverlaySoft}"/>
+    </Style>
+
+    <!-- ── 단추 ── -->
+    <ControlTemplate x:Key="ButtonChrome" TargetType="ButtonBase">
+        <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
+            <Border x:Name="h" Background="Transparent" CornerRadius="7">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+            </Border>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="h" Property="Background" Value="{DynamicResource Skin.NavHover}"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="h" Property="Background" Value="{DynamicResource Skin.NavSelected}"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.42"/></Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style TargetType="Button">
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+        <Setter Property="Background" Value="{DynamicResource Skin.ControlFill}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Skin.ControlEdge}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template" Value="{StaticResource ButtonChrome}"/>
+    </Style>
+    <Style x:Key="QuietButton" TargetType="ButtonBase">
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.NoteFg}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Skin.CardLine}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template" Value="{StaticResource ButtonChrome}"/>
+    </Style>
+    <Style x:Key="AmberButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Background" Value="#F59E0B"/>
+        <Setter Property="BorderBrush" Value="#F59E0B"/>
+        <Setter Property="Foreground" Value="#3B2600"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="MoreButton" TargetType="Button">
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.AccentText}"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button"><Border Background="Transparent" Padding="0,1"><ContentPresenter/></Border></ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ── 스위치 ── -->
+    <Style x:Key="ToggleSwitch" TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Border x:Name="track" Width="40" Height="22" CornerRadius="11" Background="Transparent"
+                            BorderBrush="{DynamicResource Skin.ControlEdge}" BorderThickness="1.5">
+                        <Ellipse x:Name="thumb" Width="14" Height="14" Margin="2.5,0" HorizontalAlignment="Left" Fill="{DynamicResource Skin.ControlEdge}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="track" Property="Background" Value="{DynamicResource Skin.Accent}"/>
+                            <Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>
+                            <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right"/>
+                            <Setter TargetName="thumb" Property="Fill" Value="{DynamicResource Skin.OnAccent}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="track" Property="Opacity" Value="0.42"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 목록 안의 네모 체크. 테두리만 입력칸과 같은 세기로 올렸다. -->
+    <Style TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Border x:Name="box" Width="17" Height="17" CornerRadius="4" BorderThickness="1"
+                                Background="{DynamicResource Skin.ControlBg}" BorderBrush="{DynamicResource Skin.ControlEdge}"
+                                VerticalAlignment="Center">
+                            <Path x:Name="check" Data="M 3.5,8.5 L 7,11.5 L 13,4.5" Stroke="White" StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stretch="None" Visibility="Collapsed"/>
+                        </Border>
+                        <ContentPresenter x:Name="content" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="box" Property="Background" Value="{DynamicResource Skin.Accent}"/>
+                            <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>
+                            <Setter TargetName="check" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>
+                        </Trigger>
+                        <Trigger Property="Content" Value="{x:Null}">
+                            <Setter TargetName="content" Property="Margin" Value="0"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ── 칩: 여럿을 켜는 것(CheckBox)과 하나만 고르는 것(RadioButton)이 같은 모양이다 ── -->
+    <ControlTemplate x:Key="ChipChrome" TargetType="ToggleButton">
+        <Border x:Name="b" Height="28" CornerRadius="14" BorderThickness="1" Padding="11,0"
+                Background="Transparent" BorderBrush="{DynamicResource Skin.ControlEdge}">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Viewbox x:Name="c" Width="12" Height="12" Margin="0,0,5,0" Visibility="Collapsed" TextElement.Foreground="{DynamicResource Skin.AccentText}">
+                    <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Check}" StrokeThickness="2.8"/>
+                </Viewbox>
+                <ContentPresenter x:Name="t" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource Skin.NoteFg}"/>
+            </StackPanel>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.NavHover}"/></Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.AccentSoft}"/>
+                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>
+                <Setter TargetName="c" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="t" Property="TextElement.Foreground" Value="{DynamicResource Skin.AccentText}"/>
+                <Setter TargetName="t" Property="TextElement.FontWeight" Value="SemiBold"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.42"/></Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style x:Key="CheckChip" TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Margin" Value="8,3,0,3"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template" Value="{StaticResource ChipChrome}"/>
+    </Style>
+    <!-- 프리셋 칩. GroupName 을 달지 마라: WPF 는 GroupName 을 창 전체에서 묶으므로 버프 칩과 쿨타임 칩이 서로를 끈다.
+         켜짐 표시는 뷰모델이 직접 옮긴다. -->
+    <Style x:Key="PresetChip" TargetType="RadioButton">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Margin" Value="0,0,8,0"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template" Value="{StaticResource ChipChrome}"/>
+    </Style>
+
+    <!-- ── 슬라이더와 그 값 ── -->
+    <Style TargetType="Slider">
+        <Setter Property="Width" Value="{DynamicResource Settings.SliderWidth}"/>
+        <Setter Property="Height" Value="20"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="IsMoveToPointEnabled" Value="True"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid x:Name="g" VerticalAlignment="Center" Background="Transparent">
+                        <Border Height="4" CornerRadius="2" Background="{DynamicResource Skin.ControlEdge}" Opacity="0.5"/>
+                        <Track x:Name="PART_Track">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Grid Background="Transparent"><Border Height="4" CornerRadius="2" Background="{DynamicResource Skin.Accent}"/></Grid>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Focusable="False">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border Width="14" Height="14" CornerRadius="7" Cursor="Hand" Background="{DynamicResource Skin.ControlThumb}"
+                                                    BorderBrush="{DynamicResource Skin.Accent}" BorderThickness="2"/>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="g" Property="Opacity" Value="0.42"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="SliderValue" TargetType="TextBlock">
+        <Setter Property="MinWidth" Value="52"/>
+        <Setter Property="TextAlignment" Value="Right"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+    </Style>
+
+    <!-- ── 글 상자와 고르기 상자 ── -->
+    <Style TargetType="TextBox">
+        <Setter Property="Background" Value="{DynamicResource Skin.ControlFill}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Skin.ControlEdge}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource Skin.Fg}"/>
+        <Setter Property="Padding" Value="9,5"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8">
+                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ComboBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Padding" Value="9,6"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                    <Border x:Name="b" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="6"><ContentPresenter/></Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.AccentSoft}"/></Trigger>
+                        <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.NavSelected}"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ComboBox">
+        <Setter Property="Width" Value="{DynamicResource Settings.ComboWidth}"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid x:Name="g">
+                        <ToggleButton Focusable="False" ClickMode="Press"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border Background="{DynamicResource Skin.ControlFill}" BorderBrush="{DynamicResource Skin.ControlEdge}" BorderThickness="1" CornerRadius="8">
+                                        <Border x:Name="h" Background="Transparent" CornerRadius="7">
+                                            <Viewbox Width="13" Height="13" Margin="0,0,9,0" HorizontalAlignment="Right" TextElement.Foreground="{DynamicResource Skin.NoteFg}">
+                                                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Down}"/>
+                                            </Viewbox>
+                                        </Border>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="h" Property="Background" Value="{DynamicResource Skin.NavHover}"/></Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                          Margin="11,0,26,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True" Focusable="False">
+                            <Border Background="{DynamicResource Skin.ControlFill}" BorderBrush="{DynamicResource Skin.ControlEdge}" BorderThickness="1" CornerRadius="8" Padding="4"
+                                    MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ScrollViewer MaxHeight="280"><ItemsPresenter/></ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="g" Property="Opacity" Value="0.42"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ── 고르는 카드(레이아웃·스킨·글꼴) ──
+         ⚠️ 안 고른 카드를 흐리게 하지 마라. 칩에서는 흐림이 "꺼짐" 이지만 여기서는 카드마다 그 글꼴·그 스킨의 미리보기다. -->
+    <Style x:Key="OptionCard" TargetType="ListBoxItem">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="b" CornerRadius="8" BorderThickness="1" Padding="10,8,10,9"
+                            Background="{DynamicResource Skin.CardInset}" BorderBrush="{DynamicResource Skin.CardLine}">
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Skin.ControlEdge}"/></Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.AccentSoft}"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Skin.Accent}"/>
+                            <Setter TargetName="b" Property="BorderThickness" Value="2"/>
+                            <Setter TargetName="b" Property="Padding" Value="9,7,9,8"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- ⚠️ Template 을 ItemsPresenter 하나로 갈아끼운 건 동작 때문이다. 기본 템플릿의 ScrollViewer 는 스크롤할 내용이 없어도
+         MouseWheel 을 Handled 로 표시해서, 카드 위에 커서가 있으면 휠이 바깥 ContentScroll 까지 못 올라가고 설정창이 통째로
+         안 굴러간다. ScrollBarVisibility="Disabled" 로는 안 막힌다. -->
+    <Style x:Key="OptionList" TargetType="ListBox">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource OptionCard}"/>
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Once"/>
+        <Setter Property="KeyboardNavigation.DirectionalNavigation" Value="Contained"/>
+        <Setter Property="Template">
+            <Setter.Value><ControlTemplate TargetType="ListBox"><ItemsPresenter/></ControlTemplate></Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 좁은 창에서는 고른 값이 칸보다 길 수 있다. 펼친 목록에는 전부 나온다. -->
+    <DataTemplate x:Key="OptionItemTemplate">
+        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+    </DataTemplate>
+
+    <!-- ── 왼쪽 탐색 ── -->
+    <!-- 묶음 색. 글자(쪽 머리)와 아이콘 바탕(탐색)이 같은 표를 쓴다. -->
+    <Style x:Key="GroupTile" TargetType="Border">
+        <Setter Property="Width" Value="20"/>
+        <Setter Property="Height" Value="20"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Group}" Value="{x:Static core:SettingsPages.Meter}">
+                <Setter Property="Background" Value="{DynamicResource Skin.GroupMeterSoft}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource Skin.GroupMeter}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Group}" Value="{x:Static core:SettingsPages.Overlay}">
+                <Setter Property="Background" Value="{DynamicResource Skin.GroupOverlaySoft}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource Skin.GroupOverlay}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Group}" Value="{x:Static core:SettingsPages.Alert}">
+                <Setter Property="Background" Value="{DynamicResource Skin.GroupAlertSoft}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource Skin.GroupAlert}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Group}" Value="{x:Static core:SettingsPages.Me}">
+                <Setter Property="Background" Value="{DynamicResource Skin.GroupMeSoft}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource Skin.GroupMe}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Group}" Value="{x:Static core:SettingsPages.App}">
+                <Setter Property="Background" Value="{DynamicResource Skin.GroupAppSoft}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource Skin.GroupApp}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="GroupText" TargetType="TextBlock">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Group}" Value="{x:Static core:SettingsPages.Meter}"><Setter Property="Foreground" Value="{DynamicResource Skin.GroupMeter}"/></DataTrigger>
+            <DataTrigger Binding="{Binding Group}" Value="{x:Static core:SettingsPages.Overlay}"><Setter Property="Foreground" Value="{DynamicResource Skin.GroupOverlay}"/></DataTrigger>
+            <DataTrigger Binding="{Binding Group}" Value="{x:Static core:SettingsPages.Alert}"><Setter Property="Foreground" Value="{DynamicResource Skin.GroupAlert}"/></DataTrigger>
+            <DataTrigger Binding="{Binding Group}" Value="{x:Static core:SettingsPages.Me}"><Setter Property="Foreground" Value="{DynamicResource Skin.GroupMe}"/></DataTrigger>
+            <DataTrigger Binding="{Binding Group}" Value="{x:Static core:SettingsPages.App}"><Setter Property="Foreground" Value="{DynamicResource Skin.GroupApp}"/></DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <!-- 스크롤 막대 없이 굴린다. 아래에 더 있으면 창이 흐림을 얹어 알린다(NavMore). -->
+    <Style x:Key="NavList" TargetType="ListBox">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="ItemContainerStyle" Value="{DynamicResource NavItem}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
+                        <ItemsPresenter Margin="8,0"/>
+                    </ScrollViewer>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="NavItem" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource Skin.NoteFg}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+        <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid Height="29">
+                        <Border x:Name="bar" Width="3" Margin="-8,6,0,6" HorizontalAlignment="Left" CornerRadius="0,2,2,0"
+                                Background="{DynamicResource Skin.Accent}" Visibility="Collapsed"/>
+                        <Border x:Name="b" Background="Transparent" CornerRadius="7" Padding="6,0"><ContentPresenter VerticalAlignment="Center"/></Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.NavHover}"/></Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="bar" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.NavSelected}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsNarrow, RelativeSource={RelativeSource AncestorType=local:SettingsWindow}}" Value="True">
+                <Setter Property="ToolTip" Value="{Binding Title}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="NavLink" TargetType="Button">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.NoteFg}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInside}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="b" Height="30" CornerRadius="7" Padding="8,0" Background="Transparent"><ContentPresenter VerticalAlignment="Center"/></Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.NavHover}"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 쪽 머리의 구역 이동 칩 -->
+    <Style x:Key="JumpChip" TargetType="Button">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource Skin.NoteFg}"/>
+        <Setter Property="Margin" Value="0,0,6,6"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="b" Height="26" CornerRadius="13" Padding="10,0" BorderThickness="1" Background="Transparent" BorderBrush="{DynamicResource Skin.CardLine}">
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.NavHover}"/></Trigger>
+                        <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                            <Setter TargetName="b" Property="Background" Value="{DynamicResource Skin.NavSelected}"/>
+                            <Setter TargetName="b" Property="BorderBrush" Value="Transparent"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Skin.Fg}"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 접어 둔 안내 글 -->
+    <Style x:Key="HelpFold" TargetType="Expander">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <Border CornerRadius="8" BorderThickness="1" Background="{DynamicResource Skin.CardInset}" BorderBrush="{DynamicResource Skin.CardLine}">
+                        <StackPanel>
+                            <ToggleButton IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Cursor="Hand"
+                                          Content="{TemplateBinding Header}" FocusVisualStyle="{StaticResource FocusRingInside}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <DockPanel Background="Transparent" Height="36">
+                                            <Viewbox x:Name="arrow" DockPanel.Dock="Right" Width="13" Height="13" Margin="0,0,12,0" RenderTransformOrigin="0.5,0.5"
+                                                     TextElement.Foreground="{DynamicResource Skin.NoteFg}">
+                                                <Path Style="{StaticResource IconPath}" Data="{StaticResource Icon.Down}"/>
+                                            </Viewbox>
+                                            <ContentPresenter Margin="14,0,8,0" VerticalAlignment="Center" TextElement.FontSize="12" TextElement.Foreground="{DynamicResource Skin.NoteFg}"/>
+                                        </DockPanel>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="arrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="180"/></Setter.Value></Setter></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="body" Margin="14,0,14,12" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True"><Setter TargetName="body" Property="Visibility" Value="Visible"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

@@ -73,4 +73,33 @@
     <SolidColorBrush x:Key="Skin.SkillRank3" Color="#FF3AB9FD"/>
     <SolidColorBrush x:Key="Skin.SkillRank4" Color="#FF7EA4FD"/>
     <SolidColorBrush x:Key="Skin.SkillRank5" Color="#FFA78BFA"/>
+
+    <!-- 설정 창. 묶음 색 5개는 OKLCH 밝기를 맞추고(어두운 스킨 0.80 · 라이트 0.50) 색상만 달리했다. 아이콘과 쪽 머리의
+         묶음 이름에만 쓴다. 보조 글자는 카드 위 4.5:1, 입력칸·꺼진 스위치의 테두리는 3:1 이상이다. -->
+    <SolidColorBrush x:Key="Skin.SideBg" Color="#1E2126"/>
+    <SolidColorBrush x:Key="Skin.CardBg" Color="#2B2E33"/>
+    <SolidColorBrush x:Key="Skin.CardInset" Color="#24272C"/>
+    <SolidColorBrush x:Key="Skin.CardLine" Color="#21A8AEB8"/>
+    <SolidColorBrush x:Key="Skin.ControlFill" Color="#303439"/>
+    <SolidColorBrush x:Key="Skin.ControlEdge" Color="#7A8089"/>
+    <SolidColorBrush x:Key="Skin.ControlThumb" Color="#F1F5F9"/>
+    <SolidColorBrush x:Key="Skin.OnAccent" Color="#0C1C28"/>
+    <SolidColorBrush x:Key="Skin.AccentText" Color="#6FAEDA"/>
+    <SolidColorBrush x:Key="Skin.NoteFg" Color="#B2B8C2"/>
+    <SolidColorBrush x:Key="Skin.FaintFg" Color="#989EA7"/>
+    <SolidColorBrush x:Key="Skin.NavHover" Color="#17A8AEB8"/>
+    <SolidColorBrush x:Key="Skin.NavSelected" Color="#26A8AEB8"/>
+    <SolidColorBrush x:Key="Skin.GroupMeter" Color="#80C7F8"/>
+    <SolidColorBrush x:Key="Skin.GroupMeterSoft" Color="#2980C7F8"/>
+    <SolidColorBrush x:Key="Skin.GroupOverlay" Color="#C7AFF5"/>
+    <SolidColorBrush x:Key="Skin.GroupOverlaySoft" Color="#29C7AFF5"/>
+    <SolidColorBrush x:Key="Skin.GroupAlert" Color="#F89EC1"/>
+    <SolidColorBrush x:Key="Skin.GroupAlertSoft" Color="#29F89EC1"/>
+    <SolidColorBrush x:Key="Skin.GroupMe" Color="#6ED889"/>
+    <SolidColorBrush x:Key="Skin.GroupMeSoft" Color="#296ED889"/>
+    <SolidColorBrush x:Key="Skin.GroupApp" Color="#B1BFD1"/>
+    <SolidColorBrush x:Key="Skin.GroupAppSoft" Color="#29B1BFD1"/>
+    <SolidColorBrush x:Key="Skin.DonateFg" Color="#FCD34D"/>
+    <SolidColorBrush x:Key="Skin.DonateSoft" Color="#1FF59E0B"/>
+    <SolidColorBrush x:Key="Skin.DonateBorder" Color="#57F59E0B"/>
 </ResourceDictionary>

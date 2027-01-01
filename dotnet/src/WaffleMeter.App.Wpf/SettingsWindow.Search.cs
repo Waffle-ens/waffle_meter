@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -27,7 +26,7 @@ public sealed record SettingsSearchResult(SettingSearchHit Hit)
 // 창 위쪽 검색칸과 그 아래로 펼쳐지는 결과 목록. 포커스는 늘 검색칸에 두고 목록은 화살표로 옮긴다.
 public partial class SettingsWindow
 {
-    private IReadOnlyList<SettingSearchHit>? _searchIndex; // 목록이 닫히면 버린다 — 제목에 지금 값이 들어 있다("투명도 — 80%")
+    private IReadOnlyList<SettingSearchHit>? _searchIndex; // 목록이 닫히면 버린다 — 조건에 따라 접히는 줄이 있다
     private RowHighlight? _highlight;
 
     private void InitSearch()
@@ -44,17 +43,35 @@ public partial class SettingsWindow
         };
     }
 
+    // 좁은 창에서는 아이콘만 보이다가 쓰는 동안만 펴진다.
+    private void ApplySearchWidth()
+    {
+        bool folded = IsNarrow && !SearchBox.IsKeyboardFocusWithin && !IsSearchOpen;
+        SearchBar.Width = IsNarrow ? (folded ? 32 : 300) : 215;
+        SearchBar.Margin = new Thickness(IsNarrow ? 8 : 12, 12, 0, 0);
+        SearchDrop.Margin = new Thickness(IsNarrow ? 8 : 12, 50, 12, 12);
+        SearchHint.Visibility = folded || SearchBox.Text.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
+        SearchClear.Visibility = folded || SearchBox.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        SearchBox.Foreground = folded ? System.Windows.Media.Brushes.Transparent : (Brush)FindResource("Skin.Fg");
+        SearchBox.ToolTip = folded ? "설정 찾기 (Ctrl+K)" : null;
+    }
+
     public bool IsSearchOpen => SearchDrop.Visibility == Visibility.Visible;
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e) => UpdateSearch();
 
-    private void OnSearchFocused(object sender, KeyboardFocusChangedEventArgs e) => UpdateSearch();
+    private void OnSearchFocused(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        UpdateSearch();
+        ApplySearchWidth();
+    }
 
     private void OnSearchBlurred(object sender, KeyboardFocusChangedEventArgs e)
     {
         if (e.NewFocus is not null) // null = 다른 프로그램으로 넘어갔다. 돌아오면 이어서 고른다.
         {
             CloseSearch();
+            ApplySearchWidth();
         }
     }
 
@@ -116,8 +133,7 @@ public partial class SettingsWindow
     private void UpdateSearch()
     {
         string query = SearchBox.Text;
-        SearchHint.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        SearchClear.Visibility = query.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ApplySearchWidth();
         if (string.IsNullOrWhiteSpace(query) || !SearchBox.IsKeyboardFocusWithin)
         {
             CloseSearch();
@@ -156,12 +172,8 @@ public partial class SettingsWindow
 
     private IReadOnlyList<SettingSearchHit> BuildSearchIndex()
     {
-        Dictionary<string, string> labels = NavRail.Items.OfType<ListBoxItem>()
-            .ToDictionary(i => (string)i.Tag, i => FirstText(i)?.Text ?? string.Empty, StringComparer.Ordinal);
-        var panels = ((Grid)ContentScroll.Content).Children.OfType<FrameworkElement>()
-            .Select(p => (Tab: BindingOperations.GetBinding(p, VisibilityProperty)?.ConverterParameter as string ?? string.Empty, Panel: p))
-            .Where(p => labels.ContainsKey(p.Tab));
-        return SettingSearchIndex.Build(panels, tab => labels[tab]);
+        IEnumerable<(string Tab, FrameworkElement Panel)> panels = SettingsPages.All.Select(p => (p.Key, PanelOf(p.Key)));
+        return SettingSearchIndex.Build(panels, tab => SettingsPages.Find(tab).Title);
     }
 
     private void GoTo(SettingSearchHit hit)
@@ -199,19 +211,6 @@ public partial class SettingsWindow
         }
 
         return row;
-    }
-
-    private static TextBlock? FirstText(DependencyObject node)
-    {
-        foreach (DependencyObject child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
-        {
-            if ((child as TextBlock ?? FirstText(child)) is { } text)
-            {
-                return text;
-            }
-        }
-
-        return null;
     }
 
     private static bool IsInside(DependencyObject node, DependencyObject host)
@@ -259,7 +258,15 @@ public partial class SettingsWindow
         protected override void OnRender(DrawingContext dc)
         {
             var bounds = new Rect(AdornedElement.RenderSize);
-            bounds.Inflate(8, 6);
+            if (AdornedElement is SettingRowPanel)
+            {
+                bounds.Inflate(-6, -3); // 줄이 카드 폭을 다 쓴다. 바깥으로 넓히면 카드 밖으로 나간다
+            }
+            else
+            {
+                bounds.Inflate(8, 6);
+            }
+
             dc.DrawRoundedRectangle((Brush)FindResource("Skin.AccentSoft"), new Pen((Brush)FindResource("Skin.Accent"), 1.5), bounds, 6, 6);
         }
     }

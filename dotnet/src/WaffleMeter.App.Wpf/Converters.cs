@@ -52,6 +52,16 @@ public sealed class StringEqualsToVisibilityConverter : IValueConverter
         throw new NotSupportedException();
 }
 
+/// <summary>value == parameter (string) -&gt; true.</summary>
+public sealed class StringEqualsConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object? parameter, CultureInfo culture) =>
+        string.Equals(value as string, parameter as string, StringComparison.Ordinal);
+
+    public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>true -&gt; Collapsed, false -&gt; Visible (for "shown when false" hints).</summary>
 public sealed class InverseBooleanToVisibilityConverter : IValueConverter
 {

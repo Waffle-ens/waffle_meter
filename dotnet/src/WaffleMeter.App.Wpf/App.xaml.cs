@@ -645,7 +645,7 @@ public partial class App : Application
             svm.SetMeterWidthProbe(() => _overlayWindow?.ActualWidth ?? 0);
             var settingsWindow = new SettingsWindow(svm, SettingsViewState.Load(services.Props)) { Owner = window };
             svm.PatchHistoryRequested = () => ShowPatchHistory(settingsWindow, services.Version);
-            LoadWindowSize(services.Props, "settingsWidth", "settingsHeight", settingsWindow);
+            LoadSettingsWindowSize(services.Props, settingsWindow, window);
             settingsWindow.SizeChanged += (_, _) =>
             {
                 services.Props.SetProperty("settingsWidth", settingsWindow.ActualWidth.ToString("0", CultureInfo.InvariantCulture));
@@ -3339,6 +3339,18 @@ public partial class App : Application
             window.Width = w;
             window.Height = h;
         }
+    }
+
+    /// <summary>설정 창 크기. 직접 정한 적이 없으면 기본 크기를 미터가 있는 모니터에 맞춰 연다.</summary>
+    private static void LoadSettingsWindowSize(PropertyHandler props, Window window, Window meter)
+    {
+        (double, double)? saved =
+            double.TryParse(props.GetProperty("settingsWidth"), NumberStyles.Float, CultureInfo.InvariantCulture, out double w)
+            && double.TryParse(props.GetProperty("settingsHeight"), NumberStyles.Float, CultureInfo.InvariantCulture, out double h) ? (w, h) : null;
+        System.Drawing.Rectangle area = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(meter).Handle).WorkingArea;
+        DpiScale dpi = System.Windows.Media.VisualTreeHelper.GetDpi(meter);
+        (window.Width, window.Height) = SettingsWindowSize.Resolve(
+            saved, (window.MinWidth, window.MinHeight), (area.Width / dpi.DpiScaleX, area.Height / dpi.DpiScaleY));
     }
 
     /// <summary>Apply only a persisted WIDTH (for the meter, whose height auto-sizes to its content).</summary>
