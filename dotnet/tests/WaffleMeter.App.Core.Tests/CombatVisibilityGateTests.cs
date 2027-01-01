@@ -94,6 +94,64 @@ public sealed class CombatVisibilityGateTests
         Assert.False(Show(g, Hidden + 110_000));
     }
 
+    [Fact]
+    public void Logging_in_shows_it_for_one_delay()
+    {
+        CombatVisibilityGate g = Idle();
+        g.OnCharacter(null, 0, 0, 0, Hidden);
+        Assert.False(Show(g, Hidden));
+
+        g.OnCharacter("가", 1001, Hidden, 0, Hidden);
+        Assert.True(Show(g, Hidden + 9_999));
+        g.OnCharacter("가", 1001, Hidden, 0, Hidden + 10_000); // 폴마다 같은 값이 온다
+        Assert.False(Show(g, Hidden + 10_000));
+    }
+
+    [Theory]
+    [InlineData("나", 1001, true)]  // 다른 캐릭터
+    [InlineData("가", 1002, true)]  // 다른 서버의 같은 이름
+    [InlineData("가", 1001, false)] // 맵을 옮겨 새로 등록됐을 뿐
+    [InlineData("가", -1, false)]   // 서버를 못 읽었다
+    [InlineData(" ", 1001, false)]
+    public void Only_a_different_character_shows_it_again(string name, int server, bool shown)
+    {
+        CombatVisibilityGate g = Idle();
+        g.OnCharacter("가", 1001, Hidden, 0, Hidden);
+        long later = Hidden + 60_000;
+        Assert.False(Show(g, later));
+        g.OnCharacter(name, server, later, 0, later);
+        Assert.Equal(shown, Show(g, later));
+    }
+
+    [Fact]
+    public void An_unread_server_does_not_forget_the_known_one()
+    {
+        CombatVisibilityGate g = Idle();
+        g.OnCharacter("가", 1001, Hidden, 0, Hidden);
+        g.OnCharacter("가", -1, Hidden + 1, 0, Hidden + 1);
+        long later = Hidden + 60_000;
+        g.OnCharacter("가", 1001, later, 0, later);
+        Assert.False(Show(g, later));
+        g.OnCharacter("가", 1002, later, 0, later);
+        Assert.True(Show(g, later));
+    }
+
+    [Fact]
+    public void Coming_back_through_character_select_shows_the_same_character_once_it_enters()
+    {
+        CombatVisibilityGate g = Idle();
+        g.OnCharacter("가", 1001, Hidden, 0, Hidden);
+        long lobby = Hidden + 60_000, enter = lobby + 20_000;
+        g.OnCharacter("가", 1001, Hidden, lobby, lobby); // 아직 고르는 중
+        Assert.False(Show(g, lobby));
+        g.OnCharacter("가", 1001, enter, lobby, enter);
+        Assert.True(Show(g, enter));
+
+        long move = enter + 60_000;                      // 그 뒤의 맵 이동은 접속이 아니다
+        g.OnCharacter("가", 1001, move, lobby, move);
+        Assert.False(Show(g, move));
+    }
+
     [Theory]
     [InlineData(0, 3)]
     [InlineData(10, 10)]

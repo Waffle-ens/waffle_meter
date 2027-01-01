@@ -356,7 +356,8 @@ public static class SettingsKeyCatalog
         // 기기 고유 — 모니터 구성·네트워크 환경에 묶인다.
         ["uiX"] = "창 위치", ["uiY"] = "창 위치", ["windowX"] = "창 위치", ["windowY"] = "창 위치",
         ["meterWidth"] = "창 크기", ["meterHeight"] = "창 크기",
-        ["settingsWidth"] = "창 크기", ["settingsHeight"] = "창 크기",
+        ["settingsWidth"] = "창 크기", ["settingsHeight"] = "창 크기", // 옛 설정 창 것. 읽지 않지만 파일에는 남아 있다
+        [SettingsWindowSize.WidthKey] = "창 크기", [SettingsWindowSize.HeightKey] = "창 크기",
         ["settingsTab"] = "설정 창에서 마지막에 보던 자리", ["settingsScroll"] = "설정 창에서 마지막에 보던 자리",
         ["detailWidth"] = "창 크기", ["detailHeight"] = "창 크기",
         ["joinPanelWidth"] = "창 크기", ["joinPanelHeight"] = "창 크기",

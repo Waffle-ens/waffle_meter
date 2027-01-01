@@ -18,12 +18,24 @@ public partial class App
     private readonly CombatVisibilityGate _combatGate = new(NowMs());
     private readonly MeterIdleLook _idleLook = new(NowMs());
     private DispatcherTimer? _idleLookTimer; // 투명화나 버튼 숨김을 켠 동안만 돈다
+    private long _lobbySeenAtMs;             // 캐릭터 선택 목록을 마지막으로 받은 시각
     private long _lastCombatHitMs;           // 라이브 전투의 마지막 타격. 지난 전투를 보는 중에도 갱신된다
 
-    private void WireWindowBehavior(OverlayController controller, OverlayViewModel viewModel, MeterSettings settings)
+    private void WireWindowBehavior(
+        OverlayController controller, OverlayViewModel viewModel, MeterSettings settings, DataManager data)
     {
-        controller.MeterGate = () => _combatGate.ShouldShow(
-            settings.CombatOnly, settings.CombatOnlyDelaySec, settings.CombatOnly && KeepMeterUp(), NowMs());
+        void NoteCharacter()
+        {
+            User? self = data.User(data.ExecutorId());
+            _combatGate.OnCharacter(self?.Nickname, self?.Server ?? 0, data.ExecutorIdentityAtMs, _lobbySeenAtMs, NowMs());
+        }
+
+        controller.MeterGate = () =>
+        {
+            NoteCharacter();
+            return _combatGate.ShouldShow(
+                settings.CombatOnly, settings.CombatOnlyDelaySec, settings.CombatOnly && KeepMeterUp(), NowMs());
+        };
         controller.ShownByUser += () => _combatGate.OnShownByUser(NowMs());
 
         // 100ms: 커서를 올렸을 때 헤더 버튼이 바로 나오는 것으로 느껴지는 간격. 클릭 통과 중인 창에는 WPF 의
