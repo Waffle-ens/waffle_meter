@@ -516,7 +516,7 @@ public partial class App : Application
             resetPosition: () => RecoverMeterPosition(services, window),
             openLayout: () => OpenOverlayLayout(services, window));
         WindowEdgeSnapper.Attach(window, () => _settings.SnapToEdges);
-        WireWindowBehavior(_controller, viewModel, _settings);
+        WireWindowBehavior(_controller, viewModel, _settings, services.Data);
         window.PositionChanged += (left, top) => SavePosition(services.Props, left, top);
 
         // Single-instance: surface this (running) instance when a later launch signals us, so relaunching
@@ -646,10 +646,11 @@ public partial class App : Application
             var settingsWindow = new SettingsWindow(svm, SettingsViewState.Load(services.Props)) { Owner = window };
             svm.PatchHistoryRequested = () => ShowPatchHistory(settingsWindow, services.Version);
             LoadSettingsWindowSize(services.Props, settingsWindow, window);
-            settingsWindow.SizeChanged += (_, _) =>
+            // 열리면서 정해지는 크기는 저장하지 않는다 — 사용자가 바꾼 크기만 남긴다.
+            settingsWindow.Loaded += (_, _) => settingsWindow.SizeChanged += (_, _) =>
             {
-                services.Props.SetProperty("settingsWidth", settingsWindow.ActualWidth.ToString("0", CultureInfo.InvariantCulture));
-                services.Props.SetProperty("settingsHeight", settingsWindow.ActualHeight.ToString("0", CultureInfo.InvariantCulture));
+                services.Props.SetProperty(SettingsWindowSize.WidthKey, settingsWindow.ActualWidth.ToString("0", CultureInfo.InvariantCulture));
+                services.Props.SetProperty(SettingsWindowSize.HeightKey, settingsWindow.ActualHeight.ToString("0", CultureInfo.InvariantCulture));
             };
             settingsWindow.Closed += (_, _) =>
             {
@@ -1118,6 +1119,7 @@ public partial class App : Application
         services.Data.LobbyRosterReceived += (nicknames, atMs) =>
             Dispatcher.BeginInvoke(() =>
             {
+                _lobbySeenAtMs = atMs;
                 _pendingLobbyRoster = (nicknames, atMs);
                 FlushPendingLobbyRoster(services);
             });
@@ -3345,8 +3347,8 @@ public partial class App : Application
     private static void LoadSettingsWindowSize(PropertyHandler props, Window window, Window meter)
     {
         (double, double)? saved =
-            double.TryParse(props.GetProperty("settingsWidth"), NumberStyles.Float, CultureInfo.InvariantCulture, out double w)
-            && double.TryParse(props.GetProperty("settingsHeight"), NumberStyles.Float, CultureInfo.InvariantCulture, out double h) ? (w, h) : null;
+            double.TryParse(props.GetProperty(SettingsWindowSize.WidthKey), NumberStyles.Float, CultureInfo.InvariantCulture, out double w)
+            && double.TryParse(props.GetProperty(SettingsWindowSize.HeightKey), NumberStyles.Float, CultureInfo.InvariantCulture, out double h) ? (w, h) : null;
         System.Drawing.Rectangle area = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(meter).Handle).WorkingArea;
         DpiScale dpi = System.Windows.Media.VisualTreeHelper.GetDpi(meter);
         (window.Width, window.Height) = SettingsWindowSize.Resolve(

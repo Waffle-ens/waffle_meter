@@ -1106,7 +1106,7 @@
                                     <local:SettingRowPanel>
                                         <StackPanel>
                                             <TextBlock local:SettingRow.Keys="combatOnly" Text="전투 중에만 표시" Style="{StaticResource SettingTitle}"/>
-                                            <TextBlock Text="전투가 시작되면 미터를 띄우고, 끝나면 잠시 뒤 숨깁니다. 직접 숨긴 미터(단축키·트레이)는 전투가 시작돼도 뜨지 않습니다. 설정·전투 기록·상세 창을 열어 둔 동안에는 숨기지 않습니다." Style="{StaticResource SettingDesc}"/>
+                                            <TextBlock Text="전투가 시작되면 미터를 띄우고, 끝나면 잠시 뒤 숨깁니다. 캐릭터로 접속하거나 캐릭터를 바꿀 때도 같은 시간만큼 띄웁니다. 직접 숨긴 미터(단축키·트레이)는 전투가 시작돼도 뜨지 않습니다. 설정·전투 기록·상세 창을 열어 둔 동안에는 숨기지 않습니다." Style="{StaticResource SettingDesc}"/>
                                         </StackPanel>
                                         <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CombatOnly}"/>
                                     </local:SettingRowPanel>

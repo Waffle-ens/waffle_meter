@@ -4,11 +4,12 @@ namespace WaffleMeter.App.Core;
 public static class SettingsWindowSize
 {
     public const double DefaultWidth = 1200;
-    public const double DefaultHeight = 800;
+    public const double DefaultHeight = 900;
 
-    /// <summary>종전 기본 크기. 창은 열리기만 해도 크기를 저장하므로, 저장된 값이 정확히 이 크기면 직접 정한 것이 아니다.</summary>
-    private const double OldDefaultWidth = 760;
-    private const double OldDefaultHeight = 560;
+    /// <summary>크기를 저장하는 키. 종전 <c>settingsWidth</c>·<c>settingsHeight</c> 는 읽지 않는다 — 구성이 다른 옛 창에서
+    /// 정한 크기라, 바뀐 창은 모두 기본 크기로 한 번 열고 그 뒤에 직접 정한 크기만 남긴다.</summary>
+    public const string WidthKey = "settingsWindowWidth";
+    public const string HeightKey = "settingsWindowHeight";
 
     /// <summary>창을 이보다 좁히면 왼쪽 탐색이 아이콘만 남는다.</summary>
     public const double NarrowBelow = 760;
@@ -18,7 +19,7 @@ public static class SettingsWindowSize
     public static (double Width, double Height) Resolve(
         (double Width, double Height)? saved, (double Width, double Height) min, (double Width, double Height) work)
     {
-        if (saved is { } s && s.Width >= min.Width && s.Height >= min.Height && s != (OldDefaultWidth, OldDefaultHeight))
+        if (saved is { } s && s.Width >= min.Width && s.Height >= min.Height)
         {
             return s;
         }

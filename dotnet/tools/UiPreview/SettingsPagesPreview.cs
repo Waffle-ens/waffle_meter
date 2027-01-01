@@ -74,7 +74,7 @@ internal static class SettingsPagesPreview
         var pages = (Grid)window.FindName("Pages");
 
         Check($"탐색이 쪽 목록 그대로다 ({nav.Items.Count})", nav.Items.OfType<SettingsNavItem>().Select(i => i.Key).SequenceEqual(SettingsPages.All.Select(p => p.Key)));
-        foreach ((double width, double height, string size) in new[] { (1200d, 800d, ""), (640d, 440d, "_min") })
+        foreach ((double width, double height, string size) in new[] { (1200d, 900d, ""), (640d, 440d, "_min") })
         {
             window.Width = width;
             window.Height = height;
@@ -111,7 +111,7 @@ internal static class SettingsPagesPreview
         }
 
         window.Width = 1200;
-        window.Height = 800;
+        window.Height = 900;
         svm.SelectedNav = "alarms";
         Pump(200);
         var jumps = (ItemsControl)window.FindName("JumpBar");

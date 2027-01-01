@@ -32,18 +32,22 @@ public class SettingsWindowSizeTests
     private static readonly (double, double) Work = (1920, 1040);
 
     [Fact]
-    public void Nothing_saved_opens_at_the_default() => Assert.Equal((1200d, 800d), SettingsWindowSize.Resolve(null, Min, Work));
+    public void Nothing_saved_opens_at_the_default() => Assert.Equal((1200d, 900d), SettingsWindowSize.Resolve(null, Min, Work));
 
     [Fact]
-    public void The_old_default_is_not_a_choice() => Assert.Equal((1200d, 800d), SettingsWindowSize.Resolve((760, 560), Min, Work));
+    public void The_size_of_the_old_window_is_left_behind()
+    {
+        Assert.NotEqual("settingsWidth", SettingsWindowSize.WidthKey);
+        Assert.NotEqual("settingsHeight", SettingsWindowSize.HeightKey);
+    }
 
     [Theory]
-    [InlineData(761, 560), InlineData(760, 700), InlineData(640, 440), InlineData(2400, 1400)]
+    [InlineData(760, 560), InlineData(1200, 800), InlineData(640, 440), InlineData(2400, 1400)]
     public void A_size_the_user_chose_is_kept(double w, double h) => Assert.Equal((w, h), SettingsWindowSize.Resolve((w, h), Min, Work));
 
     [Theory]
     [InlineData(300, 800), InlineData(900, 100), InlineData(double.NaN, 800)]
-    public void A_broken_size_is_ignored(double w, double h) => Assert.Equal((1200d, 800d), SettingsWindowSize.Resolve((w, h), Min, Work));
+    public void A_broken_size_is_ignored(double w, double h) => Assert.Equal((1200d, 900d), SettingsWindowSize.Resolve((w, h), Min, Work));
 
     [Fact]
     public void The_default_shrinks_to_a_small_monitor_but_not_below_the_minimum()
